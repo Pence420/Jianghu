@@ -16,6 +16,7 @@ import {
   getCultivationRankDef,
   getEnemyPatternById,
   getGuardShieldAmount,
+  getWeaponClassDef,
 } from '../game/rogueliteEngine';
 import type {
   ActiveQTEState,
@@ -863,6 +864,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                             onUseConsumable(cid);
                             setSubmenu('root');
                           }}
+                          title={c.description}
                           className="group relative flex items-center gap-3.5 h-[50px] w-[274px] pl-2.5 pr-11 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
                         >
                           <InkBrushBackdrop direction="right" active accentHex={c.accentHex} />
@@ -872,7 +874,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                               {c.name}
                             </div>
                             <div className="text-[10px] text-[#a9c7cf] mt-0.5 font-mono-tabular">
-                              ×{qty} owned
+                              ×{qty} · {c.isOffensive ? selectedEnemy?.name : 'Self'}
                             </div>
                           </div>
                         </button>
@@ -1176,7 +1178,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           <div className="mt-1 border-t border-[#cbb06a]/20 pt-1 text-[9px] text-[#a59d90] space-y-0.5">
             <div className="flex items-center justify-between gap-2">
               <span style={{ color: rankDef.accentHex }} className="truncate">
-                {rankDef.name}
+                {rankDef.name} · {getWeaponClassDef(player).id.toUpperCase()}
               </span>
               {player.relics.length > 0 && (
                 <span className="font-mono-tabular shrink-0 text-[#cbb06a]">

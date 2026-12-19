@@ -167,6 +167,7 @@ interface CachedGlbEntry {
  * Reusable GLTFLoader + Cache + Disposal manager for rigged characters & weapons.
  */
 export class CharacterAssetCache {
+  private closed = false;
   private loader = new GLTFLoader();
   private cache = new Map<string, CachedGlbEntry>();
   private inFlight = new Map<string, Promise<CachedGlbEntry | null>>();
@@ -182,6 +183,11 @@ export class CharacterAssetCache {
       this.loader.load(
         url,
         (gltf: GLTF) => {
+          if (this.closed) {
+            this.disposeObject3D(gltf.scene);
+            resolve(null);
+            return;
+          }
           const entry: CachedGlbEntry = {
             scene: gltf.scene,
             animations: gltf.animations ?? [],
@@ -244,12 +250,16 @@ export class CharacterAssetCache {
       }
       if (mesh.material) {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        mats.forEach((m) => m.dispose());
+        mats.forEach(m => {
+          Object.values(m).forEach(value => { if (value instanceof THREE.Texture) value.dispose(); });
+          m.dispose();
+        });
       }
     });
   }
 
   public disposeAll() {
+    this.closed = true;
     this.cache.forEach((entry) => this.disposeObject3D(entry.scene));
     this.cache.clear();
     this.inFlight.clear();
@@ -266,7 +276,7 @@ export class CharacterAnimationController {
   public readonly mixer: THREE.AnimationMixer;
   public readonly actions = new Map<AnimationClipName, THREE.AnimationAction>();
   public currentClip: AnimationClipName = 'combat_idle';
-  private returnTimeout: number | null = null;
+  private idleAt = Infinity;
 
   constructor(root: THREE.Object3D, clips: THREE.AnimationClip[]) {
     this.mixer = new THREE.AnimationMixer(root);
@@ -282,7 +292,7 @@ export class CharacterAnimationController {
 
       if (isOneShot) {
         action.setLoop(THREE.LoopOnce, 1);
-        action.clampWhenFinished = name === 'death';
+        action.clampWhenFinished = true;
       } else {
         action.setLoop(THREE.LoopRepeat, Infinity);
       }
@@ -299,10 +309,7 @@ export class CharacterAnimationController {
     const nextAction = this.actions.get(name) ?? this.actions.get('combat_idle');
     if (!nextAction) return;
 
-    if (this.returnTimeout !== null) {
-      window.clearTimeout(this.returnTimeout);
-      this.returnTimeout = null;
-    }
+    this.idleAt = Infinity;
 
     const prevAction = this.actions.get(this.currentClip);
     nextAction.enabled = true;
@@ -312,7 +319,7 @@ export class CharacterAnimationController {
 
     if (prevAction && prevAction !== nextAction) {
       nextAction.play();
-      prevAction.crossFadeTo(nextAction, fadeDuration, true);
+      prevAction.crossFadeTo(nextAction, fadeDuration, false);
     } else {
       nextAction.play();
     }
@@ -320,24 +327,17 @@ export class CharacterAnimationController {
     this.currentClip = name;
 
     if (returnToIdle && name !== 'combat_idle' && name !== 'death') {
-      const durationMs = Math.max(180, (nextAction.getClip().duration / Math.max(0.25, timeScale)) * 1000);
-      this.returnTimeout = window.setTimeout(() => {
-        if (this.currentClip === name) {
-          this.play('combat_idle', 0.2, 1.0, false);
-        }
-      }, durationMs);
+      this.idleAt = this.mixer.time + nextAction.getClip().duration / Math.max(0.25, timeScale);
     }
   }
 
   public update(dt: number) {
     this.mixer.update(dt);
+    if (this.mixer.time >= this.idleAt) this.play('combat_idle', 0.18);
   }
 
   public dispose() {
-    if (this.returnTimeout !== null) {
-      window.clearTimeout(this.returnTimeout);
-      this.returnTimeout = null;
-    }
+    this.idleAt = Infinity;
     this.mixer.stopAllAction();
   }
 }

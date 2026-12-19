@@ -30,7 +30,7 @@ export interface CharacterActorRig {
   contactShadow: THREE.Mesh;
   statusAuras: StatusAuraGroup;
   anim: CharacterAnimationController;
-  hitFlashMaterials: THREE.MeshToonMaterial[];
+  hitFlashMaterials: THREE.MeshStandardMaterial[] | THREE.MeshToonMaterial[];
   phase2Group?: THREE.Group;
   weaponVariants?: Partial<Record<WeaponClass, THREE.Group>>;
   dispose: () => void;

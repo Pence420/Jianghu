@@ -628,7 +628,7 @@ export function computeDamagePreview(
   const upgraded = player.upgradedMartialArts.includes(skill.id);
   const upgradeMult = upgraded ? 1.25 : 1.0;
   const statusMult = getStatusDamageTakenMultiplier(enemy.statuses);
-  const staggerMult = enemy.staggeredTurns > 0 ? 1.35 : 1.0;
+  const staggerMult = enemy.staggeredTurns > 0 ? 1.4 : 1.0;
   const daoStaggerBonus =
     enemy.staggeredTurns > 0 && player.equippedGear?.weapon === 'crimson_cleaver_dao' ? 1.2 : 1.0;
   const firstAtkBonus =
@@ -652,32 +652,33 @@ export function computeDamagePreview(
     player.equippedGear?.weapon === 'dragon_spine_qiang' ? 0.4 : 0
   );
   const effDef = enemy.def * (1 - ignoreDefPct);
-  const basePerHit = Math.max(4, player.atk * skill.powerMultiplier * upgradeMult - effDef * 0.45);
+  const basePerHit = player.atk * skill.powerMultiplier * upgradeMult;
   const totalMult =
     weak.mult *
     statusMult *
     staggerMult *
     daoStaggerBonus *
-    firstAtkBonus *
-    wClassDamageBonus *
+    firstAtkBonus;
+  const power = basePerHit * wClassDamageBonus *
     momentumBonus *
     empowerBonus *
     curseSealBonus *
     demonicBonus *
     emberBonus;
 
-  const minDamage = Math.max(1, Math.round(basePerHit * skill.hits * totalMult));
-  const maxDamage = Math.max(minDamage, Math.round(minDamage * 1.35)); // Perfect timing + potential crit range
+  const estimate = (timing: number) => Math.max(6,
+    Math.round((power * timing - effDef * 0.45) * skill.hits * totalMult) + (player.guardCounterBonus ?? 0)
+  );
+  const minDamage = estimate(1);
+  const maxDamage = estimate(1.45 * 1.32 * (hasMeridian(player, 'arm_keen_wrist') ? 1.18 : 1));
   const postureDamage = Math.round(
-    skill.postureDamage *
-      getPlayerPostureMultiplier(player) *
-      getStatusPostureTakenMultiplier(enemy.statuses) *
-      (weak.tag === 'weak' ? 1.25 : 1.0)
+    (Math.round(skill.postureDamage * upgradeMult) + (player.momentum >= 100 ? 20 : 0)) *
+      getPlayerPostureMultiplier(player) * getStatusPostureTakenMultiplier(enemy.statuses)
   );
   const notes: string[] = [];
   if (weak.tag === 'weak') notes.push('Weakness +35%');
   if (weak.tag === 'resist') notes.push('Resisted -28%');
-  if (enemy.staggeredTurns > 0) notes.push('Staggered +35%');
+  if (enemy.staggeredTurns > 0) notes.push('Staggered +40%');
   if ((player.momentum ?? 0) >= 100) notes.push('Momentum Surge +35%');
   if (canExecuteEnemy(player, enemy)) notes.push('Executable!');
 

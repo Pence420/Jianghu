@@ -16,6 +16,7 @@ import { TrainingArena, type TrainingStats } from './components/TrainingArena';
 import { soundEngine } from './game/audio';
 import {
   ALL_MARTIAL_ARTS,
+  WEAPON_CLASSES,
   CONSUMABLES,
   CONSUMABLE_IDS,
   ENEMY_TEMPLATES,
@@ -55,6 +56,7 @@ import {
   getEnemyDamageTakenMultiplier,
   getEnemyPatternById,
   getGuardShieldAmount,
+  getWeaponClassDef,
   getPlayerParryWindowBonus,
   getPlayerPostureMultiplier,
   getPlayerResonanceBonusPct,
@@ -266,6 +268,7 @@ export default function App() {
   const trainingEnemyIdRef = useRef<EnemyArchetypeId>(trainingEnemyId);
   const trainingPatternIdxRef = useRef(trainingPatternIdx);
   const trainingArtIdRef = useRef<MartialArtId>(trainingArtId);
+  const trainingWeaponRef = useRef(trainingWeaponId);
   const trainingParryBonusRef = useRef(trainingParryBonus);
   const trainingQteRef = useRef<{
     active: boolean;
@@ -314,6 +317,7 @@ export default function App() {
   trainingEnemyIdRef.current = trainingEnemyId;
   trainingPatternIdxRef.current = trainingPatternIdx;
   trainingArtIdRef.current = trainingArtId;
+  trainingWeaponRef.current = trainingWeaponId;
   trainingParryBonusRef.current = trainingParryBonus;
 
   const qteSessionRef = useRef<{
@@ -416,6 +420,7 @@ export default function App() {
   useEffect(() => {
     return () => {
       clearCombatTimers();
+      soundEngine.setBattleMood('silent');
     };
   }, [clearCombatTimers]);
 
@@ -450,17 +455,28 @@ export default function App() {
     soundEngine.setMuted(settings.muted);
   }, [settings]);
 
+  const weaponClass = screen === 'training'
+    ? EQUIPMENT[trainingWeaponId].weaponClass ?? 'jian'
+    : getWeaponClassDef(player).id;
+  useEffect(() => {
+    engineRef.current?.setPlayerWeaponClass(weaponClass);
+  }, [weaponClass]);
+
   // Camera, Biome & Music Mood sync
   useEffect(() => {
     const eng = engineRef.current;
     if (!eng) return;
 
+    const setBiome = (id: ArenaBiomeId, phase2 = false) => {
+      soundEngine.setBiomeAmbient(id, phase2);
+      eng.setArenaBiome(id, phase2);
+    };
     if (screen === 'title' || screen === 'summary') {
-      eng.setArenaBiome('bamboo_mist', false);
+      setBiome('bamboo_mist', false);
       eng.setCameraMode('title');
       soundEngine.setBattleMood('calm');
     } else if (screen === 'training') {
-      eng.setArenaBiome(trainingBiome, false);
+      setBiome(trainingBiome, false);
       eng.setCameraMode('combat_player', 'training_dummy');
       soundEngine.setBattleMood('calm');
     } else if (screen === 'combat') {
@@ -470,7 +486,7 @@ export default function App() {
         node?.type === 'boss'
       );
       const hasBossPhase2 = enemies.some((e) => e.alive && e.phase === 2);
-      eng.setArenaBiome(biome.id, hasBossPhase2 || combatPhase === 'boss_phase2');
+      setBiome(biome.id, hasBossPhase2 || combatPhase === 'boss_phase2');
 
       if (combatPhase === 'boss_phase2') {
         eng.setCameraMode('combat_boss_phase2');
@@ -492,7 +508,7 @@ export default function App() {
       };
     } else {
       const mapBiome = getArenaBiomeForLayer(mapState.completedNodeIds.length, false);
-      eng.setArenaBiome(mapBiome.id, false);
+      setBiome(mapBiome.id, false);
       eng.setCameraMode('map');
       soundEngine.setBattleMood('calm');
     }
@@ -1178,7 +1194,7 @@ export default function App() {
       statusApps: { id: StatusEffectId; stacks: number; turns: number }[] = [],
       labelOverride?: string,
       damageType: DamageType = 'slash',
-      opts: { isPostureSkill?: boolean; lifestealPct?: number; isExecute?: boolean; isFirstAttack?: boolean } = {}
+      opts: { isPostureSkill?: boolean; lifestealPct?: number; isExecute?: boolean; isFirstAttack?: boolean; item?: boolean; hits?: number } = {}
     ): { nextPlayer: PlayerState; nextEnemies: EnemyRuntime[] } => {
       const curFoes = enemiesRef.current;
       const target = curFoes.find((e) => e.uid === targetUid && e.alive);
@@ -1227,8 +1243,9 @@ export default function App() {
       }
 
       // Equipment & Meridian situational damage modifiers
-      const effectiveDef =
-        nextPlayer.equippedGear?.weapon === 'dragon_spine_qiang' ? target.def * 0.6 : target.def;
+      const ignore = Math.max(getWeaponClassDef(nextPlayer).defenseIgnorePct,
+        nextPlayer.equippedGear?.weapon === 'dragon_spine_qiang' ? .4 : 0);
+      const effectiveDef = target.def * (1 - ignore);
       const cleaverMult =
         nextPlayer.equippedGear?.weapon === 'crimson_cleaver_dao' && target.staggeredTurns > 0
           ? 1.2
@@ -1242,15 +1259,15 @@ export default function App() {
         : 1.0;
 
       const guardBonus = nextPlayer.guardCounterBonus ?? 0;
-      if (guardBonus > 0) {
+      if (guardBonus > 0 && !opts.item) {
         nextPlayer.guardCounterBonus = 0;
       }
 
       const flatBonus = hitRelic.bonusFlatDamage + guardBonus;
-      const baseDmg = Math.max(
+      const baseDmg = opts.item ? rawDamage + resEval.totalBonusDamage + hitRelic.bonusFlatDamage : Math.max(
         6,
         Math.round(
-          (rawDamage - effectiveDef * 0.4) *
+          (rawDamage - effectiveDef * 0.45 * (opts.hits ?? 1)) *
             statusMult *
             staggerBonus *
             weakInfo.mult *
@@ -1273,7 +1290,7 @@ export default function App() {
       const postureTakenMult = getStatusPostureTakenMultiplier(target.statuses);
       const effPostureGain = Math.round(
         (postureGain + hitRelic.bonusPostureDamage + resEval.totalPostureDamage) *
-          getPlayerPostureMultiplier(nextPlayer) *
+          (opts.item ? 1 : getPlayerPostureMultiplier(nextPlayer)) *
           postureTakenMult
       );
       let nextPosture = target.posture + effPostureGain;
@@ -1375,7 +1392,7 @@ export default function App() {
         appendLog('system', `${target.name}'s posture shatters — STAGGERED!`);
       } else {
         engineRef.current?.triggerEnemyAction(target.uid, 'hit', { accentHex, isCrit });
-        soundEngine.playSlash(isCrit);
+        if (!opts.item) soundEngine.playWeaponAttack(getWeaponClassDef(nextPlayer).id, isCrit);
         spawnPopup(
           target.uid,
           `${finalDamage}`,
@@ -1442,6 +1459,8 @@ export default function App() {
         nextPlayer = grantMomentum(nextPlayer, 10);
       }
 
+      const weapon = getWeaponClassDef(curP);
+      if (weapon.momentumPerHitBonus) nextPlayer = grantMomentum(nextPlayer, weapon.momentumPerHitBonus);
       const extraStatuses: { id: StatusEffectId; stacks: number; turns: number }[] = [];
       if (sk.id === 'basic_slash') {
         const apRestore = isPerfect ? 2 : 1;
@@ -1486,7 +1505,8 @@ export default function App() {
       const critMult = isCrit ? 1.32 : 1.0;
       const rawDmg =
         nextPlayer.atk *
-        sk.powerMultiplier *
+        sk.powerMultiplier * sk.hits *
+        (sk.damageType === 'slash' || sk.id === 'basic_slash' ? weapon.slashDamageMult : 1) *
         upgradeMult *
         qteMult *
         critMult *
@@ -1511,8 +1531,10 @@ export default function App() {
         isCrit,
       });
 
-      const impactDelay = (sk.isRanged ? 340 : 420) * speedMult;
+      const impactDelay = (sk.isRanged ? 340 : 590) * speedMult;
       scheduleCombatTimeout(() => {
+        engineRef.current?.skillImpact(sk, sess.targetUid);
+        soundEngine.playElement(sk.damageType);
         const { nextPlayer: pAfter, nextEnemies } = applyDamageToEnemy(
           playerRef.current,
           sess.targetUid,
@@ -1528,6 +1550,7 @@ export default function App() {
               : undefined,
           sk.damageType,
           {
+            hits: sk.hits,
             isPostureSkill: sk.category === 'posture' || sk.category === 'ultimate',
             lifestealPct: sk.lifestealPct,
             isFirstAttack,
@@ -1606,6 +1629,7 @@ export default function App() {
         setPlayer(nextPlayer);
         syncVisuals(nextPlayer, enemiesRef.current);
         engineRef.current?.triggerPlayerAction('parry', { accentHex: sk.accentHex });
+        engineRef.current?.skillImpact(sk, 'player');
         soundEngine.playHeal();
         spawnPopup('player', `+${shieldGain} Shield`, 'dodge', 'Flowing Water');
         setCombatPhase('resolving');
@@ -1729,8 +1753,11 @@ export default function App() {
       if ((curP.consumables[cid] ?? 0) <= 0) return;
 
       const def = CONSUMABLES[cid];
-      soundEngine.playHeal();
-      const nextPlayer: PlayerState = {
+      const target = enemiesRef.current.find(e => e.alive && e.uid === selectedTargetRef.current)
+        ?? enemiesRef.current.find(e => e.alive);
+      if (def.isOffensive && !target) return;
+      soundEngine.playConsumableUse(cid);
+      let nextPlayer: PlayerState = {
         ...curP,
         hp: def.healHp ? Math.min(curP.maxHp, curP.hp + def.healHp) : curP.hp,
         ap: def.restoreAp ? Math.min(curP.maxAp, curP.ap + def.restoreAp) : curP.ap,
@@ -1742,17 +1769,37 @@ export default function App() {
           [cid]: curP.consumables[cid] - 1,
         },
       };
+      if (def.momentumGain) nextPlayer = grantMomentum(nextPlayer, def.momentumGain);
+      if (def.isOffensive && target) {
+        if (cid === 'thunder_bead') engineRef.current?.triggerEnemyAction(target.uid, 'thunder');
+        engineRef.current?.spawnStatusBurst(target.uid,def.accentHex);
+        const result = applyDamageToEnemy(nextPlayer,target.uid,def.damageEnemy ?? 0,
+          def.postureDamageEnemy ?? 0,false,def.accentHex,def.inflictEnemyStatuses,def.name,def.damageType,{item:true});
+        const living = result.nextEnemies.filter(e=>e.alive);
+        if (!living.length || pendingPhase2Ref.current) {
+          phaseRef.current = 'resolving';
+          setCombatPhase('resolving');
+          scheduleCombatTimeout(() => advanceTurnOrder(result.nextPlayer,result.nextEnemies),420);
+        } else if (!living.some(e => e.uid===target.uid)) {
+          selectedTargetRef.current = living[0].uid;
+          setSelectedTargetUid(living[0].uid);
+          engineRef.current?.setSelectedTarget(living[0].uid);
+        }
+        return;
+      }
+      engineRef.current?.spawnStatusBurst('player',def.accentHex);
       playerRef.current = nextPlayer;
       setPlayer(nextPlayer);
       syncVisuals(nextPlayer, enemiesRef.current);
 
-      if (def.healHp) spawnPopup('player', `+${def.healHp} HP`, 'heal', def.name);
-      else if (def.restoreAp && def.restoreQi)
-        spawnPopup('player', `+${def.restoreAp} AP · +${def.restoreQi} Qi`, 'parry', def.name);
-      else if (def.restoreAp) spawnPopup('player', `+${def.restoreAp} AP`, 'parry', def.name);
-      else spawnPopup('player', `+${def.grantShield} Shield`, 'dodge', 'Cleansed');
+      const gains = [
+        [nextPlayer.hp-curP.hp,'HP'],[nextPlayer.ap-curP.ap,'AP'],[nextPlayer.qi-curP.qi,'Qi'],
+        [nextPlayer.shield-curP.shield,'Shield'],[nextPlayer.momentum-curP.momentum,'Momentum'],
+      ].filter(([n]) => n).map(([n,label]) => `+${n} ${label}`);
+      if (def.cleanseStatuses) gains.push('Cleansed');
+      spawnPopup('player', gains.join(' · ') || 'Used', 'heal', def.name);
     },
-    [spawnPopup, syncVisuals]
+    [advanceTurnOrder, applyDamageToEnemy, grantMomentum, scheduleCombatTimeout, spawnPopup, syncVisuals]
   );
 
   const handleTriggerQte = useCallback(() => {
@@ -2388,6 +2435,7 @@ export default function App() {
   }, [clearCombatTimers]);
 
   const handleTrainingEnemyChange = useCallback((id: EnemyArchetypeId) => {
+    clearCombatTimers();
     trainingTelegraphRef.current = null;
     trainingQteRef.current = null;
     trainingReactionRef.current = null;
@@ -2398,7 +2446,7 @@ export default function App() {
     setTrainingPatternIdx(0);
     engineRef.current?.setEncounterEnemies([{ uid: 'training_dummy', archetypeId: id }]);
     engineRef.current?.setSelectedTarget('training_dummy');
-  }, []);
+  }, [clearCombatTimers]);
 
   const handleTrainingTriggerQte = useCallback(() => {
     const tQte = trainingQteRef.current;
@@ -2413,11 +2461,18 @@ export default function App() {
     if (isPerfect) tQte.perfectHits += 1;
     else if (isGood) tQte.goodHits += 1;
 
-    engineRef.current?.triggerPlayerAction('attack', {
-      targetUid: 'training_dummy',
-      accentHex: isPerfect ? '#e5ca87' : '#cbb06a',
+    const art = ALL_MARTIAL_ARTS[trainingArtIdRef.current];
+    const weapon = EQUIPMENT[trainingWeaponRef.current].weaponClass ?? 'jian';
+    engineRef.current?.triggerPlayerAction(art.isDefensive ? 'parry' : art.isRanged ? 'ranged' : 'attack', {
+      targetUid: 'training_dummy', clip:art.animationClip,
+      accentHex: art.id==='basic_slash' ? WEAPON_CLASSES[weapon].accentHex : art.accentHex,
       isCrit: isPerfect,
     });
+    scheduleCombatTimeout(() => {
+      engineRef.current?.skillImpact(art,'training_dummy');
+      if (!art.isDefensive) soundEngine.playWeaponAttack(weapon,isPerfect);
+      soundEngine.playElement(art.damageType);
+    }, (art.isDefensive ? 0 : art.isRanged ? 340 : 590)*getAnimSpeedScale(animSpeedRef.current));
     if (isPerfect) soundEngine.playParrySuccess(true);
     else if (isGood) soundEngine.playUiClick();
     else soundEngine.playEnemyHit();
@@ -2587,7 +2642,9 @@ export default function App() {
     const pat = patterns[trainingPatternIdxRef.current % Math.max(1, patterns.length)] ?? tpl.patterns[0];
     const barScale = getTimingBarScale(animSpeedRef.current);
     const windupSec = (pat.windupDuration * 900 * getAnimSpeedScale(animSpeedRef.current)) / 1000;
-    const expand = trainingParryBonusRef.current ? 0.06 : 0;
+    const weapon = EQUIPMENT[trainingWeaponRef.current];
+    const expand = (trainingParryBonusRef.current ? .06 : 0) + (weapon.parryWindowBonus ?? 0)
+      + WEAPON_CLASSES[weapon.weaponClass ?? 'jian'].parryWindowBonus;
     const parryStart = Math.max(0.42, pat.parryWindowStart - expand);
     const parryEnd = Math.min(0.95, pat.parryWindowEnd + expand * 0.5);
     const dodgeStart = Math.max(0.35, pat.dodgeWindowStart - expand);

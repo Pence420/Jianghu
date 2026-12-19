@@ -1,0 +1,57 @@
+# Author secondary clips around each rig's own guard. Root motion stays in the scene engine.
+strike=rig.animation_data.action
+strike.name='basic_sword_attack';strike.use_fake_user=True
+scene.frame_set(1)
+bones=rig.pose.bones
+basePose={p.name:(p.rotation_quaternion.copy(),p.location.copy()) for p in bones}
+for name,seconds in [('combat_idle',2.4),('forward_dash',.42),('heavy_sword_attack',.84),('martial_arts_casting',.72),('dodge',.48),('parry',.43),('counterattack',.55),('hit_reaction',.32),('stagger',1.12),('death',1.1),('victory',2.1)]:
+ samples=[]
+ for i in range(25):
+  u=i/24
+  if name in ('heavy_sword_attack','counterattack'):
+   rig.animation_data.action=strike
+   t=u**(1.18 if name=='heavy_sword_attack' else .72)
+   scene.frame_set(round(1+duration*t))
+   samples.append({p.name:(p.rotation_quaternion.copy(),p.location.copy()) for p in bones})
+  else:samples.append(basePose)
+ rig.animation_data.action=None
+ for i,baseKeys in enumerate(samples):
+  u=i/24;f=1+round(u*seconds*60);w=sin(pi*u)**2;v=sin(tau*u);c=1-cos(tau*u)
+  for p in bones:
+   p.rotation_quaternion,p.location=baseKeys[p.name]
+  def bend(n,x=0,y=0,z=0):
+   p=bones[n];r=p.bone.matrix_local.to_quaternion()
+   p.rotation_quaternion=r.inverted()@bow(x)@rot((0,1,0),y)@turn(z)@r@p.rotation_quaternion
+  def move(n,x=0,y=0,z=0):
+   p=bones[n];p.location+=p.bone.matrix_local.to_quaternion().inverted()@Vector((x,y,z))
+  if name=='combat_idle':
+   bend('Chest',1.8*v,0,1.3*v);bend('Head',-v,0,-v);bend('ArmR',-2*v);move('Hips',z=.006*c)
+  elif name=='forward_dash':
+   bend('Chest',22+3*v);bend('Head',-14);bend('ArmR',-22+9*v);bend('ArmL',-26-8*v);bend('Cloth',-12);bend('Locks',-29)
+   for sign,k in [(-1,'L'),(1,'R')]:move('Foot'+k,0,.16*v*sign,.11*max(0,sign*cos(tau*u)))
+   move('Hips',z=-.09+.03*v)
+  elif name=='heavy_sword_attack':
+   bend('Chest',9*w,0,-12*v);move('Hips',z=-.08*w);bend('ArmR',11*w)
+  elif name=='counterattack':
+   bend('Chest',6*w,0,19*v);move('Hips',0,-.14*w,-.05*w)
+  elif name=='martial_arts_casting':
+   bend('ArmL',84*w,0,23*v);bend('ForearmL',24*w);bend('Chest',-7*v,0,-24*w);bend('ArmR',53*w);bend('Head',7*w)
+  elif name=='dodge':
+   bend('Chest',24*w,-28*w,32*w);bend('ArmR',-28*w);bend('ArmL',33*w);move('Hips',-.16*w,0,-.23*w)
+  elif name=='parry':
+   bend('ArmR',62*w,12*w,46*w);bend('ForearmR',31*w);bend('Chest',6*w,0,19*w);bend('ArmL',-24*w);move('Hips',z=-.09*w)
+  elif name=='hit_reaction':
+   bend('Chest',-24*w,6*w,-17*w);bend('Head',-13*w);bend('ArmL',-18*w);move('Hips',0,.12*w,-.08*w)
+  elif name=='stagger':
+   bend('Chest',32+6*v);bend('Head',16+3*v);move('Hips',.04*v,0,-.18);bend('ArmR',-24)
+  elif name=='death':
+   fall=u*u*(3-2*u);bend('Root',-85*fall,0,12*fall);move('Root',z=.15*fall);bend('Chest',11*w);bend('Head',21*w);bend('ArmR',-31*fall)
+  else:
+   bend('ArmR',65+6*v,0,24*v);bend('Chest',-5,0,-18+4*v);bend('Head',-7+2*v);bend('ArmL',-18)
+  bend('Tips',3*v,6*v);bend('Hem',0,-2*v,3*v)
+  for p in bones:
+   p.keyframe_insert('rotation_quaternion',frame=f)
+   p.keyframe_insert('location',frame=f)
+ act=rig.animation_data.action;act.name=name;act.use_fake_user=True
+rig.animation_data.action=strike
+scene.frame_set(1)

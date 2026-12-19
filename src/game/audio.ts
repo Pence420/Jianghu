@@ -1,5 +1,5 @@
 import type { ArenaBiomeId } from './rogueliteEngine';
-import type { ConsumableId, StatusEffectId, WeaponClass } from './types';
+import type { DamageType, ConsumableId, StatusEffectId, WeaponClass } from './types';
 
 export type BattleMood = 'calm' | 'combat' | 'enraged' | 'silent';
 
@@ -8,8 +8,11 @@ class SoundEngine {
   private masterGain: GainNode | null = null;
   private ambientGain: GainNode | null = null;
   private ambientFilter: BiquadFilterNode | null = null;
+  private drones: OscillatorNode[] = [];
+  private phaseTwo = false;
   private ambientStarted = false;
   private moodTimer: number | null = null;
+  private ambientLevel = 0;
   private currentMood: BattleMood = 'silent';
   private currentBiome: ArenaBiomeId = 'bamboo_mist';
   private stepIdx = 0;
@@ -39,7 +42,7 @@ class SoundEngine {
     this.ambientStarted = true;
 
     this.ambientGain = ctx.createGain();
-    this.ambientGain.gain.value = 0.065;
+    this.ambientGain.gain.value = 0;
     this.ambientGain.connect(this.masterGain);
 
     const freqs = [73.42, 110.0, 164.81, 196.0];
@@ -67,9 +70,11 @@ class SoundEngine {
       osc.connect(voiceGain);
       voiceGain.connect(filter);
 
+      this.drones.push(osc);
       osc.start();
       lfo.start();
     });
+    this.setBiomeAmbient(this.currentBiome,this.phaseTwo);
   }
 
   public setMuted(mute: boolean) {
@@ -131,6 +136,7 @@ class SoundEngine {
 
   public setBiomeAmbient(biome: ArenaBiomeId, phase2Enrage = false) {
     this.currentBiome = biome;
+    this.phaseTwo = phase2Enrage;
     if (!this.ctx || !this.ambientFilter || !this.ambientGain) return;
     const now = this.ctx.currentTime;
     const cfg: Record<ArenaBiomeId, { freq: number; gain: number }> = {
@@ -140,13 +146,24 @@ class SoundEngine {
       silver_moon: { freq: phase2Enrage ? 560 : 490, gain: phase2Enrage ? 0.092 : 0.068 },
     };
     const c = cfg[biome];
+    const chords = {
+      bamboo_mist: [73.42,110,164.81,196],
+      amber_shrine: [65.41,98,130.81,164.81],
+      crimson_pavilion: [55,82.41,110,116.54],
+      silver_moon: [82.41,123.47,164.81,246.94],
+    };
+    this.drones.forEach((osc,i)=>osc.frequency.setTargetAtTime(
+      chords[biome][i]*(phase2Enrage && i===0 ? .5 : 1),now,.28));
     this.ambientFilter.frequency.setTargetAtTime(c.freq, now, 0.35);
-    this.ambientGain.gain.setTargetAtTime(c.gain, now, 0.35);
+    this.ambientLevel = this.currentMood === 'silent' ? 0 : c.gain;
+    this.ambientGain.gain.cancelScheduledValues(now);
+    this.ambientGain.gain.setTargetAtTime(this.ambientLevel, now, 0.35);
   }
 
   public setBattleMood(mood: BattleMood) {
     if (this.currentMood === mood) return;
     this.currentMood = mood;
+    this.setBiomeAmbient(this.currentBiome,this.phaseTwo);
 
     if (this.moodTimer !== null) {
       window.clearInterval(this.moodTimer);
@@ -154,7 +171,6 @@ class SoundEngine {
     }
     if (mood === 'silent') return;
 
-    this.ensureContext();
     const biomeScales: Record<ArenaBiomeId, number[]> = {
       bamboo_mist: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33],
       amber_shrine: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25],
@@ -314,9 +330,29 @@ class SoundEngine {
     sub.stop(now + 0.22);
   }
 
+  public playElement(type: DamageType) {
+    if (this.muted) return;
+    if (type === 'thunder') return this.playThunderStrike();
+    if (type === 'fire') return this.playStatusProc('burn');
+    if (type === 'poison') return this.playStatusProc('poison');
+    if (type === 'bleed') return this.playStatusProc('bleed');
+    if (type === 'frost') return this.playStatusProc('freeze');
+    if (type === 'qi') {
+      this.pluckGuzhengNote(587.33,.08,.48);
+      this.pluckGuzhengNote(880,.045,.62);
+    }
+  }
+
   public playWeaponAttack(weaponClass: WeaponClass, isCrit = false) {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
+    const mix = this.ambientGain?.gain;
+    if (mix && this.currentMood !== 'silent') {
+      const t = ctx.currentTime;
+      mix.cancelScheduledValues(t);
+      mix.setTargetAtTime(.024,t,.015);
+      mix.setTargetAtTime(this.ambientLevel,t+.13,.18);
+    }
     if (weaponClass === 'dao') {
       // Heavy broad-saber cleave + low punch
       this.playSlash(isCrit);

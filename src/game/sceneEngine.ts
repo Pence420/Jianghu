@@ -1,3 +1,6 @@
+import { SkillEffects } from './skillEffects';
+import type { MartialArtDef } from './types';
+import { ActorLibrary } from './actors';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -257,6 +260,8 @@ export class SceneEngine {
   private lanternLight: THREE.PointLight;
   private fog: THREE.FogExp2;
 
+  private skills = new SkillEffects();
+  private actors = new ActorLibrary();
   private playerRig: CharacterActorRig;
   private playerMotion: ActorMotionState;
   private playerTrail: WeaponRibbonTrail;
@@ -287,7 +292,7 @@ export class SceneEngine {
   private projectilePool: QiWaveProjectile[] = [];
   private lightningPool: QiLightningBolt[] = [];
 
-  private clock = new THREE.Clock();
+  private clock = new THREE.Timer();
   private elapsed = 0;
   private frameId = 0;
 
@@ -322,7 +327,10 @@ export class SceneEngine {
     });
 
     for (const c of candidates) {
-      const hits = _raycaster.intersectObject(c.root, true);
+      const hits = _raycaster.intersectObject(c.root, true).filter(({object}) => {
+        for (let node: THREE.Object3D | null = object; node; node = node.parent) if (!node.visible) return false;
+        return true;
+      });
       if (hits.length > 0) {
         this.onEnemyClickCb(c.uid);
         break;
@@ -362,7 +370,7 @@ export class SceneEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.98;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setSize(width, height);
 
     this.renderer.domElement.style.display = 'block';
@@ -432,7 +440,8 @@ export class SceneEngine {
     this.playerRig = createPlayerRig(this.textures);
     this.playerRig.root.position.set(0, 0, 3.65);
     this.playerRig.root.lookAt(0, 0, -3.4);
-    this.scene.add(this.playerRig.root);
+    this.scene.add(this.playerRig.root, this.skills);
+    void this.actors.mount(this.playerRig);
 
     this.playerMotion = {
       homePos: new THREE.Vector3(0, 0, 3.65),
@@ -744,6 +753,8 @@ export class SceneEngine {
   }
 
   public setPlayerWeaponClass(weaponClass: WeaponClass) {
+    this.actors.setWeapon(weaponClass);
+    if (!this.playerRig.hipsBone.visible) return;
     const variants = this.playerRig.weaponVariants;
     if (!variants) return;
     (['jian', 'dao', 'qiang'] as WeaponClass[]).forEach((cls) => {
@@ -767,6 +778,10 @@ export class SceneEngine {
   }
 
   public setEncounterEnemies(specs: { uid: string; archetypeId: EnemyArchetypeId }[]) {
+    if (specs.length && ['death','victory'].includes(this.playerRig.anim.currentClip)) {
+      this.playerMotion.phase = 'idle';
+      this.playerRig.anim.play('combat_idle');
+    }
     this.enemyRigs.forEach((rig) => {
       this.scene.remove(rig.root);
       rig.dispose();
@@ -797,6 +812,7 @@ export class SceneEngine {
       rig.root.position.copy(pos);
       rig.root.lookAt(0, 0, 3.65);
       this.scene.add(rig.root);
+      void this.actors.mount(rig);
 
       this.enemyRigs.set(spec.uid, rig);
       this.enemyMotions.set(spec.uid, {
@@ -878,8 +894,10 @@ export class SceneEngine {
     }
 
     if (justDied) {
+      m.phase = 'idle';
       rig.anim.play('death', 0.12, 1.0, false);
     } else if (justStaggered) {
+      m.phase = 'idle';
       rig.anim.play('stagger', 0.14, 1.0, false);
     } else if (justRecovered && m.phase === 'idle') {
       rig.anim.play('combat_idle', 0.2, 1.0, false);
@@ -1073,6 +1091,14 @@ export class SceneEngine {
     }
   }
 
+  public skillImpact(art: MartialArtDef, uid: string) {
+    const point = art.isDefensive ? this.playerMotion.homePos : this.enemyMotions.get(uid)?.homePos;
+    if (!point) return;
+    this.skills.burst(art, point, this.getSpeedMultiplier());
+    if (art.damageType === 'thunder') this.spawnLightningBolt(point.x, point.z);
+    if (art.category === 'ultimate') this.shakeIntensity = .26;
+  }
+
   public spawnStatusBurst(target: 'player' | string, hexColor: string) {
     if (target === 'player') {
       this.spawnInkDroplets(0, 1.2, 3.65, hexColor, 14, 0.85);
@@ -1240,7 +1266,8 @@ export class SceneEngine {
       if (t >= 1) {
         m.phase = 'strike';
         m.timer = 0;
-        rig.anim.play(m.pendingClip, 0.08, speed, false);
+        const duration = rig.anim.actions.get(m.pendingClip)?.getClip().duration;
+        rig.anim.play(m.pendingClip, 0.06, duration ? duration / m.strikeDur : speed, false);
       }
     } else if (m.phase === 'strike') {
       m.timer += dt;
@@ -1310,6 +1337,7 @@ export class SceneEngine {
   private updateScene(dt: number) {
     this.skyUniforms.time.value = this.elapsed;
     this.world.update(this.elapsed, dt);
+    this.skills.tick(dt);
 
     // Smoothly blend active arena biome lighting, fog, and Boss Phase 2 enrage
     const pal = BIOME_PALETTES[this.activeBiome] ?? BIOME_PALETTES.bamboo_mist;
@@ -1492,6 +1520,7 @@ export class SceneEngine {
   private startLoop() {
     const tick = () => {
       if (this.disposed) return;
+      this.clock.update();
       const rawDt = this.clock.getDelta();
       const dt = Math.min(rawDt, 0.05);
 
@@ -1596,11 +1625,14 @@ export class SceneEngine {
       b.mat.dispose();
     });
 
+    this.skills.dispose();
+    this.actors.dispose();
     this.textures.dispose();
     this.skyMesh.geometry.dispose();
     (this.skyMesh.material as THREE.Material).dispose();
     if (this.envRenderTarget) this.envRenderTarget.dispose();
     if (this.composer) this.composer.dispose();
+    this.clock.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

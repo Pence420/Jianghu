@@ -4,6 +4,7 @@ import {
   ALL_MARTIAL_ARTS,
   ENEMY_TEMPLATES,
   EQUIPMENT,
+  WEAPON_CLASSES,
   createInitialPlayerState,
 } from '../game/data';
 import {
@@ -66,15 +67,7 @@ interface TrainingArenaProps {
 
 const ALL_ENEMY_IDS = Object.keys(ENEMY_TEMPLATES) as EnemyArchetypeId[];
 const ALL_ART_IDS = Object.keys(ALL_MARTIAL_ARTS) as MartialArtId[];
-const SANDBOX_WEAPONS: EquipmentId[] = [
-  'iron_jian',
-  'frost_silk_jian',
-  'heaven_splitting_jian',
-  'bandit_dao',
-  'mountain_breaker_dao',
-  'ashwood_qiang',
-  'dragon_spine_qiang',
-];
+const SANDBOX_WEAPONS = (Object.keys(EQUIPMENT) as EquipmentId[]).filter(id=>EQUIPMENT[id].slot==='weapon');
 const BIOME_OPTIONS: { id: ArenaBiomeId; label: string }[] = [
   { id: 'bamboo_mist', label: 'Bamboo Mist' },
   { id: 'amber_shrine', label: 'Amber Shrine' },
@@ -221,7 +214,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
       </div>
 
       {/* Middle Row: Sandbox Side Card + Center Timing Bar */}
-      <div className="flex items-center justify-between gap-4 my-auto">
+      <div className="flex flex-row-reverse items-center justify-between gap-4 my-auto">
         {showSandbox ? (
           <div className="pointer-events-auto hidden md:block w-[275px] border border-[#cbb06a]/38 bg-[#0d0b0a]/90 p-3 space-y-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.65)]">
             <div>
@@ -269,6 +262,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                   );
                 })}
               </select>
+              <p className="mt-1 text-[10px] text-[#cbb06a]">{WEAPON_CLASSES[activeWeapon.weaponClass ?? 'jian'].passiveDesc}</p>
             </div>
 
             <button

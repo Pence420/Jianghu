@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Vector3, Object3D, AnimationClip } from 'three';
+import {
+  CharacterAnimationController,
+  REQUIRED_EXTERNAL_GLB_ASSETS as roster,
+  REQUIRED_ANIMATION_CLIPS as clips,
+} from '../src/game/assetPipeline.ts';
+import { ALL_MARTIAL_ARTS, BASIC_ATTACK, createInitialPlayerState } from '../src/game/data.ts';
+import {
+  buildEnemyRuntime,
+  computeDamagePreview,
+  recomputePlayerStats,
+  getWeaponClassDef,
+} from '../src/game/rogueliteEngine.ts';
+import { SkillEffects } from '../src/game/skillEffects.ts';
+
+for (const { expectedPath } of Object.values(roster)) {
+  const file = readFileSync('public' + expectedPath);
+  assert.equal(file.toString('ascii', 0, 4), 'glTF');
+  assert.equal(file.readUInt32LE(8), file.length);
+  const glb = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
+  assert(glb.skins.length && glb.nodes.some((n) => n.name === 'WeaponMount_R'), expectedPath);
+  assert(glb.images.every((i) => i.bufferView != null));
+  for (const name of clips) {
+    const anim = glb.animations.find((a) => a.name === name);
+    assert(
+      anim?.channels.length && anim.samplers.some((s) => glb.accessors[s.input].count > 1),
+      expectedPath + name,
+    );
+  }
+}
+const actor = new CharacterAnimationController(
+  new Object3D(),
+  clips.map((name) => new AnimationClip(name, 1, [])),
+);
+actor.play('parry', 0.1, 2, true);
+actor.update(0.4);
+assert.equal(actor.currentClip, 'parry');
+actor.update(0.11);
+assert.equal(actor.currentClip, 'combat_idle');
+actor.dispose();
+const effects = new SkillEffects();
+for (const art of Object.values(ALL_MARTIAL_ARTS)) effects.burst(art, new Vector3(), 1);
+effects.tick(0.25);
+assert.equal(effects.children.length, Object.keys(ALL_MARTIAL_ARTS).length);
+for (const mesh of effects.children) assert(mesh.instanceMatrix.array.every(Number.isFinite));
+effects.tick(1);
+assert.equal(effects.children.length, 0);
+effects.dispose();
+const enemy = buildEnemyRuntime('bandit_swordsman', 0, 'test');
+for (const [weapon, cls] of [
+  ['iron_jian', 'jian'],
+  ['bandit_dao', 'dao'],
+  ['ashwood_qiang', 'qiang'],
+]) {
+  const player = createInitialPlayerState();
+  player.equippedGear.weapon = weapon;
+  const equipped = recomputePlayerStats(player);
+  assert.equal(getWeaponClassDef(equipped).id, cls);
+  const preview = computeDamagePreview(equipped, BASIC_ATTACK, enemy);
+  assert(preview.maxDamage > preview.minDamage && preview.postureDamage > 0);
+}
+console.log(
+  'Verified',
+  Object.keys(roster).length,
+  'rigs ×',
+  clips.length,
+  'clips, animation timing,',
+  Object.keys(ALL_MARTIAL_ARTS).length,
+  'effects and 3 weapon classes.',
+);
