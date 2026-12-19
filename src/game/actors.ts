@@ -7,6 +7,7 @@ import type { ProceduralTextureSet } from './textures';
 import type { WeaponClass } from './types';
 
 interface Appearance {
+  strikeIndex?: number;
   phase: string;
   hitFlash: number;
   counterStance: boolean;
@@ -92,19 +93,21 @@ export function createSpriteRig(
   let pose: ReturnType<typeof samplePose> | undefined;
   function paint(time: number, selected: WeaponClass, m: Appearance) {
     const clip = anim.currentClip;
+    const strike = m.phase === 'windup' || m.phase === 'strike' ? (m.strikeIndex ?? 1) : 1;
+    const sequence = clip + strike;
     const action = anim.actions.get(clip)!;
     const weapon = hero ? selected : costume.weapon;
     const idle = clip === 'combat_idle';
     if (
-      previous === clip &&
+      previous === sequence &&
       lastWeapon === weapon &&
-      time - last < (idle && m.hitFlash <= 0 ? 1 / 30 : 1 / 60) - 0.001
+      time - last < (idle && m.hitFlash <= 0 ? 1 / 40 : 1 / 90) - 0.001
     )
       return;
     const t = action.time / action.getClip().duration;
-    const frame = samplePose(archetype, weapon, clip, t, time + offset, m.phase === 'return');
+    const frame = samplePose(archetype, weapon, clip, t, time + offset, m.phase === 'return', strike);
     // Ease into a new stance without filtering the actual strike/contact frames.
-    if (previous !== clip) {
+    if (previous !== sequence) {
       from = time - last < 0.1 ? pose : undefined;
       changed = last;
     }
@@ -116,8 +119,14 @@ export function createSpriteRig(
         frame[key] = from[key] + (key === 'blade' ? rotation : delta) * (1 - (1 - progress) ** 2);
       }
     }
+    // Let ribbons and loose silk settle after the torso stops. Use elapsed
+    // seconds so the response stays consistent across frame rates.
+    if (pose && time - last < 0.16) {
+      frame.wind = THREE.MathUtils.damp(pose.wind, frame.wind, 13, time - last);
+      frame.head = THREE.MathUtils.damp(pose.head, frame.head, 24, time - last);
+    }
     pose = frame;
-    previous = clip;
+    previous = sequence;
     lastWeapon = weapon;
     last = time;
     ctx.clearRect(0, 0, canvas.width, canvas.height);

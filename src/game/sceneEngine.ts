@@ -166,6 +166,7 @@ interface QiLightningBolt {
 }
 
 interface ActorMotionState {
+  strikeIndex?: number;
   homePos: THREE.Vector3;
   targetPos: THREE.Vector3;
   phase: 'idle' | 'dash' | 'strike' | 'return' | 'windup';
@@ -1067,6 +1068,7 @@ export class SceneEngine {
   public trackStrike(
     uid: string,
     beat: {
+      hitIndex: number;
       progress: number;
       duration: number;
       isRanged: boolean;
@@ -1085,6 +1087,7 @@ export class SceneEngine {
     const t = Math.min(1, beat.progress);
     if (previous === 0 || motion.phase !== 'windup') {
       motion.phase = 'windup';
+      motion.strikeIndex = beat.hitIndex;
       motion.approachFrom = rig.root.position.clone();
       motion.targetPos.set(0, 0, beat.isUltimate ? 1.85 : 2.08);
       if (beat.isRanged) motion.targetPos.copy(motion.homePos);
@@ -1348,7 +1351,7 @@ export class SceneEngine {
     if (m.phase === 'dash') {
       m.timer += dt;
       const t = Math.min(1, m.timer / m.dashDur);
-      const ease = 1 - Math.pow(1 - t, 3);
+      const ease = t * t * (3 - 2 * t);
       rig.root.position.lerpVectors(m.homePos, m.targetPos, ease);
       if (t >= 1) {
         m.phase = 'strike';

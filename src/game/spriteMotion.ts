@@ -17,7 +17,7 @@ function costume(
   return { weapon, scale, stance, breath, cloth, shade, sash, trim, hair, light };
 }
 export const cast = {
-  player: costume('jian', 1.06, 0, 3.52, '#fff8e6', '#8dabb6', '#216382', '#ffd788', '#151b2b', '#84ffff'),
+  player: costume('jian', 1.06, 0, 3.52, '#fffaea', '#85909e', '#234564', '#e3b972', '#151b2b', '#84ffff'),
   bandit_swordsman: costume(
     'dao',
     1.05,
@@ -47,9 +47,9 @@ export const cast = {
     1,
     17,
     2.47,
-    '#9557bc',
+    '#70478d',
     '#462a6c',
-    '#da72e7',
+    '#bb5994',
     '#e8c2ff',
     '#20172f',
     '#b8ff43',
@@ -211,6 +211,7 @@ export function samplePose(
   t: number,
   time: number,
   returning = false,
+  strike = 1,
 ) {
   const { stance, breath } = cast[id];
   const wave = (time * 2 * Math.PI) / breath;
@@ -234,6 +235,7 @@ export function samplePose(
     palmX: 54 + swing * 4,
     palmY: -38 + b * 4,
     wind: b * 4,
+    twist: swing * 1.5,
     glow: 0,
     head: 0,
     fade: 1,
@@ -303,6 +305,9 @@ export function samplePose(
     case 'combat_idle':
       if (weapon === 'fan') Object.assign(p, { handX: 33, handY: -28 + b * 4 });
       p.head = 1.8 * Math.sin(wave - 0.65);
+      p.palmX += 2 * Math.sin(wave + 0.9);
+      p.lean += 0.75 * Math.sin(2 * wave - 0.3);
+      p.x += 1.8 * Math.sin(wave - 0.7);
       break;
     case 'death':
       blend(smooth(0, 0.72, t), {
@@ -344,14 +349,14 @@ export function samplePose(
       break;
     case 'forward_dash':
       blend(1, {
-        lean: returning ? -14 : 52,
+        lean: returning ? -10 - 12 * peak : 25 + 21 * peak,
         x: returning ? -11 : 15,
         y: -67 - 12 * peak,
         handX: returning ? 32 : -19,
         handY: -21,
-        blade: returning ? -24 : 158,
-        back: -64,
-        foot: 45,
+        blade: returning ? -24 + 23 * peak : -203 + 13 * peak,
+        back: -42 - 20 * peak,
+        foot: 32 + 23 * peak,
         rearLift: 25 * peak,
         lift: 14 * peak,
         wind: returning ? -21 : 42,
@@ -521,6 +526,162 @@ export function samplePose(
         blend(aim * (1 - push), { palmY: -74, palmX: 42, handX: 18, blade: 45, lean: -9, glow: 1 });
         blend(push, { handX: 5, handY: -11, blade: 37, lean: 26, wind: 46 });
       }
+      // Weight transfer precedes the weapon. The finishing foot lands on
+      // contact, while the rear heel releases during follow-through.
+      const load = aim * (1 - push);
+      const lunge = smooth(release - 0.18, release, t) * (1 - smooth(end + 0.07, 1, t));
+      const trailing = smooth(release - 0.055, release + 0.1, t) * recover;
+      p.lift += 12 * Math.sin(Math.PI * smooth(release - 0.21, release, t));
+      p.rearLift += 6 * trailing;
+      p.twist += -10 * load + 9 * lunge;
+      p.head -= p.lean * 0.14 * aim;
+      if (id === 'bandit_swordsman') {
+        // A low draw across the hips and a rising cut.
+        blend(load, { x: -21, handX: -23, handY: 3, blade: 40, lean: 18, y: -64, palmX: 50 });
+        blend(lunge, {
+          handX: 62,
+          handY: -33 - 28 * trailing,
+          blade: 37 - 92 * trailing,
+          lean: 36,
+          y: -69,
+          palmX: -32,
+          palmY: -19,
+        });
+      } else if (id === 'spear_disciple') {
+        blend(load, { handX: -32, handY: -16, blade: -13, lean: -4, y: -75 });
+        blend(lunge, {
+          x: 39,
+          foot: 78,
+          handX: 44,
+          handY: -37,
+          blade: heavy ? -8 + 12 * trailing : 0,
+          lean: 36,
+          y: -61,
+          wind: 46,
+        });
+      } else if (id === 'poison_assassin') {
+        blend(load, { x: -11, lean: 41, handX: -35, handY: -4, blade: 162, y: -52 });
+        blend(lunge, {
+          x: 43,
+          y: -49,
+          foot: 79,
+          handX: 67,
+          handY: -43,
+          blade: -12,
+          lean: 47,
+          palmX: 58 - 70 * trailing,
+          palmY: -51,
+          wind: 51,
+        });
+      } else if (id === 'iron_monk') {
+        blend(load, {
+          x: -12,
+          lean: -8,
+          blade: -110,
+          handX: 15,
+          handY: -68,
+          foot: 41,
+          lift: 33,
+          palmY: -18,
+        });
+        blend(lunge, {
+          x: 15,
+          y: -63,
+          lean: 29,
+          handX: 25,
+          handY: -49,
+          blade: -43 + 74 * trailing,
+          foot: 64,
+          wind: 35,
+        });
+      } else if (id === 'fallen_martial_master') {
+        blend(load, { handX: -16, handY: -86, blade: -137, lean: -23, x: -11 });
+        blend(lunge, {
+          x: 22,
+          handX: 53,
+          handY: -57 + 36 * trailing,
+          blade: -30 + 53 * trailing,
+          lean: 22 + 24 * trailing,
+          y: -67,
+          wind: 42,
+        });
+      } else if (id === 'blood_blade_general') {
+        blend(load, { handX: -42, handY: -22, blade: -172, lean: 4, palmX: 34, palmY: -60 });
+        blend(lunge, {
+          handX: 67,
+          handY: -26,
+          lean: 38,
+          blade: -21 + 42 * trailing,
+          palmX: -30,
+          palmY: -6,
+          x: 26,
+          y: -58,
+        });
+      } else if (id === 'shadow_archer') {
+        p.y -= 13 * load;
+        p.x -= 8 * trailing;
+        p.lean -= 14 * trailing;
+        p.blade -= 6 * trailing;
+      } else if (id === 'jade_puppet_master') {
+        p.handY -= 30 * load;
+        p.palmY -= 41 * trailing;
+        p.twist -= 14 * trailing;
+        p.glow = aim;
+      } else if (id === 'crimson_empress') {
+        p.blade += 36 * trailing - 36 * load;
+        p.handY -= 18 * trailing;
+        p.lift += 26 * load;
+        p.y -= 15 * aim;
+      } else if (id === 'nameless_sword_saint') {
+        p.y -= 21 * aim;
+        p.rearLift += 24 * aim;
+        p.lift += 33 * aim;
+        p.wind += 15 * aim;
+      } else if (id === 'demonic_cultivator') {
+        p.y -= 24 * load;
+        p.lift += 32 * load;
+        p.rearLift += 24 * load;
+        p.blade += 22 * trailing;
+      } else if (clip === 'dao_cleave') {
+        p.y += 14 * trailing;
+        p.lean += 9 * trailing;
+        p.foot += 9 * trailing;
+      } else if (clip === 'crimson_lotus') {
+        p.lift += 30 * Math.sin(Math.PI * t) ** 4;
+        p.twist += 11 * Math.sin(4 * Math.PI * t);
+      } else if (clip === 'blood_moon_flurry') {
+        p.x += 10 * Math.sin(t * 6 * Math.PI - 0.6) * aim;
+        p.y += 8 * Math.cos(t * 6 * Math.PI) * aim;
+      }
+      // Repeated beats keep the same parry clock. Alternate the cut, then
+      // add a deeper step on the third beat instead of replaying the opener.
+      if (id !== 'player') {
+        const reverse = strike % 2 === 0;
+        if (clip === 'heavy_sword_attack') {
+          p.y += 12 * load;
+          p.lean -= 10 * load;
+          p.handY -= 14 * load;
+          p.wind += 14 * trailing;
+        }
+        if (reverse && !castSpell) {
+          if (weapon === 'knives') {
+            blend(lunge, { palmX: 74, palmY: -36, handX: -16, handY: -14, blade: 154, lean: 40 });
+          } else {
+            p.handY -= 14 * lunge;
+            p.blade += (pole ? 17 : 67) * load - (pole ? 5 : 32) * trailing;
+            p.twist -= 16 * aim;
+          }
+        } else if (reverse) {
+          p.handY -= 15 * aim;
+          p.palmY += 15 * aim;
+          p.y += 11 * aim;
+        }
+        if (strike >= 3) {
+          p.foot += 12 * lunge;
+          p.x += 9 * lunge;
+          p.glow = Math.max(aim * .8, p.glow);
+        }
+      }
       if (leap) {
         const air = Math.sin(Math.PI * Math.min(1, t / 0.74)) ** 2;
         p.y -= 43 * air;
@@ -540,16 +701,25 @@ export function samplePose(
       break;
     }
   }
-  if (weapon === 'knives' && clip === 'basic_sword_attack') {
-    // Unwind from a reverse grip, step through and cut across with the second knife.
-    const stab = smooth(0.28, 0.5, t) * (1 - smooth(0.54, 0.85, t));
-    blend(stab, { handX: 67, handY: -32, blade: 4, lean: 37, x: 38, palmX: 44, palmY: -54 });
+  // Lift the wrist as the blade passes the floor. Clamping its angle on
+  // either side of vertical would flip the tip during a reverse cut.
+  const length =
+    weapon === 'qiang'
+      ? 142
+      : weapon === 'greatsword'
+        ? 110
+        : weapon === 'knives'
+          ? 47
+          : weapon === 'bow'
+            ? 35
+            : 98;
+  const reach = Math.sin(p.blade * rad) * length;
+  p.handY = Math.min(p.handY, -p.y - reach - 3);
+  if (weapon === 'greatsword') {
+    p.palmX = p.handX - 16 * Math.cos(p.blade * rad);
+    p.palmY = p.handY - 16 * Math.sin(p.blade * rad);
   }
-  // Keep the follow-through above ground. A pole slides through the guide
-  // hand as the leading arm reaches full extension.
-  const length = weapon === 'qiang' ? 142 : weapon === 'greatsword' ? 110 : weapon === 'knives' ? 47 : 98;
-  const limit = Math.asin(Math.min(1, Math.max(0, (-p.y - p.handY - 3) / length))) / rad;
-  if (p.blade > limit && p.blade < 180 - limit) p.blade = p.blade < 90 ? limit : 180 - limit;
+  // A pole slides through the guide hand as the leading arm extends.
   if (pole && !castSpell) {
     const guide = Math.min(45, Math.max(11, 75 - p.handX));
     p.palmX = p.handX + Math.cos(p.blade * rad) * guide;

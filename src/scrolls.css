@@ -1,0 +1,424 @@
+/* Woodblock prints, warm paper, vermilion seals. */
+.scroll-print {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.victory-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: auto;
+  overflow: auto;
+  display: grid;
+  color: #ffeec9;
+  background: radial-gradient(ellipse at 50% 30%, #142a2ec9, #040a10f7 82%);
+  backdrop-filter: blur(6px);
+}
+.reward-page {
+  width: min(96vw, 1050px);
+  padding: 3vh 12px;
+  margin: auto;
+  text-align: center;
+  animation: inkCutModalIn 0.28s both;
+}
+.victory-rule,
+.scroll-role,
+.scroll-stats,
+.learn,
+.loot-list small,
+.swap-scroll small,
+.beat-meter small {
+  font:
+    600 10px/1.5 system-ui,
+    sans-serif;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.victory-rule {
+  color: #f1ce8b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.victory-rule:before,
+.victory-rule:after {
+  content: '';
+  width: 68px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #caae77);
+}
+.victory-rule:after {
+  rotate: 180deg;
+}
+.victory-rule i,
+.scroll-stats i {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  rotate: 45deg;
+  background: currentColor;
+}
+.reward-page h1 {
+  font: 600 clamp(32px, 5.6vh, 56px) / 1.05 var(--font-display);
+  margin: 10px 0;
+}
+.reward-page header p {
+  color: #d0c5ac;
+  font-size: 13px;
+}
+.scroll-choice,
+.swap-scroll {
+  display: flex;
+  gap: clamp(12px, 2vw, 30px);
+  justify-content: center;
+  align-items: stretch;
+  margin: clamp(18px, 3.6vh, 40px) 0;
+}
+.scripture {
+  width: min(29vw, 288px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  text-align: left;
+  color: #fdf1d3;
+  isolation: isolate;
+  padding: 5px;
+  border: 1px solid #c2a66c;
+  background: linear-gradient(120deg, #846339, #2f241c 15%, #191914 28%, #43331f 74%, #c8a976);
+  box-shadow: 0 15px 34px #0009;
+  transition:
+    transform 0.23s,
+    box-shadow 0.23s;
+}
+.scripture:before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px solid #f7dd965e;
+  pointer-events: none;
+}
+.scripture:hover,
+.scripture:focus-visible {
+  transform: translateY(-7px);
+  box-shadow:
+    0 0 0 1px var(--paint),
+    0 12px 42px color-mix(in srgb, var(--paint) 25%, transparent);
+}
+.print-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  background: #0b1216;
+  max-height: 23vh;
+}
+.print-frame canvas {
+  transition: scale 0.5s;
+}
+.scripture:hover canvas {
+  scale: 1.065;
+}
+.ink-seal {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  writing-mode: vertical-rl;
+  background: #9c2c24ed;
+  outline: 1px solid #ecb17b;
+  outline-offset: -3px;
+  color: #ffe6b7;
+  font: 600 13px/1.2 serif;
+  padding: 7px 5px;
+  letter-spacing: 0.16em;
+}
+.scroll-cost {
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 37px;
+  height: 45px;
+  color: #fff1bf;
+  background: #10151c;
+  outline: 1px solid #c3a86c;
+  outline-offset: -3px;
+  font: 600 22px/0.95 Georgia;
+}
+.scroll-cost small {
+  font: 10px system-ui;
+  letter-spacing: 0.1em;
+}
+.scripture-body {
+  flex: 1;
+  width: 100%;
+  padding: 14px 16px 18px;
+  color: #30261f;
+  background:
+    repeating-linear-gradient(99deg, #72411b06 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 43% 22%, #fff3d2, #e7d1a9 85%, #c5a677);
+}
+.scroll-role {
+  color: #854135;
+  letter-spacing: 0.12em;
+  font-size: 9px;
+}
+.scripture-body strong {
+  display: block;
+  font: 700 clamp(20px, 2.2vw, 26px) / 1.04 var(--font-display);
+  margin: 4px 0 11px;
+}
+.scroll-stats {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #67452f;
+  padding: 6px 0;
+  border-block: 1px solid #91754e75;
+  letter-spacing: 0.08em;
+}
+.scripture-body p {
+  margin: 10px 0 0;
+  font:
+    14px/1.37 Georgia,
+    serif;
+}
+.learn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 9px;
+  color: var(--paint);
+  background: #0f161c;
+  letter-spacing: 0.12em;
+}
+.learn span {
+  font: 17px Georgia;
+}
+.learn kbd,
+.swap-scroll kbd,
+.beat-meter kbd {
+  border: 1px solid #ead09a80;
+  color: #ffe9b4;
+  display: inline-block;
+  padding: 1px 6px;
+  font: 12px/1.4 monospace;
+}
+.skip-scroll {
+  font: 15px Georgia;
+  color: #d6c3a4;
+  cursor: pointer;
+  padding: 8px 16px;
+  border-bottom: 1px solid #c19f6666;
+}
+.skip-scroll:hover {
+  color: white;
+}
+.swap-scroll > div,
+.loot-list {
+  align-self: center;
+  display: grid;
+  width: min(43vw, 380px);
+  gap: 8px;
+}
+.swap-scroll h2 {
+  font: 600 24px var(--font-display);
+  text-align: left;
+}
+.swap-scroll > div button,
+.loot-list button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 13px;
+  background: linear-gradient(100deg, #1c2b32, #0d161e);
+  border: 1px solid #87734a8a;
+  padding: 14px;
+  cursor: pointer;
+  font: 17px Georgia;
+}
+.swap-scroll small,
+.loot-list small {
+  color: #e6c687;
+  letter-spacing: 0.08em;
+  margin-left: auto;
+}
+.loot-list {
+  margin: 24px auto;
+  width: min(90vw, 620px);
+}
+.loot-list button {
+  padding: 16px 22px;
+  gap: 20px;
+}
+.loot-list button strong {
+  display: block;
+  font: 600 22px var(--font-display);
+}
+.loot-list p {
+  font: 13px/1.4 system-ui;
+  color: #c2c6c4;
+}
+.loot-list svg {
+  flex-shrink: 0;
+}
+.loot-list button span {
+  margin-left: auto;
+}
+.swap-scroll > div button:hover,
+.loot-list button:hover {
+  border-color: #e5c687;
+  background: #24363b;
+}
+.dojo .duel-panel[aria-label='Skills'] {
+  display: grid;
+  grid-template-columns: 1fr min(26vw, 265px);
+  align-items: center;
+  gap: 10px 20px;
+  width: min(94vw, 902px);
+  right: 50%;
+  translate: 50% 0;
+  padding: 18px 22px;
+  background: linear-gradient(115deg, #14252afb, #081016fa);
+}
+.dojo .duel-panel[aria-label='Skills'] > div:first-child {
+  grid-column: 1/-1;
+  background: transparent;
+  margin: 0;
+  padding: 0;
+}
+.dojo .duel-panel[aria-label='Skills'] .scripture {
+  width: 100%;
+  height: 100%;
+  transform: none;
+  justify-content: flex-start;
+}
+.scroll-library {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  align-self: start;
+}
+.dojo .scroll-library .technique {
+  display: grid;
+  grid-template-columns: 65px 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 0 9px;
+  align-items: center;
+  text-align: left;
+  min-height: 53px;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-bottom-color: #ceb88e38;
+  box-shadow: none;
+  background: transparent;
+  transform: none;
+}
+.dojo .scroll-library .technique:is([aria-current='true'], :hover, :focus-visible) {
+  border-color: var(--tone);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 20%, #15252a), #0b151b);
+}
+.dojo .scroll-library .sigil {
+  height: 44px;
+  grid-row: 1/3;
+  border: 0;
+}
+.dojo .scroll-library strong {
+  align-self: end;
+  font: 600 14px/1.05 Georgia;
+  padding: 0;
+}
+.dojo .scroll-library .technique > span {
+  align-self: start;
+  font: 11px/1.8 system-ui;
+  color: color-mix(in srgb, var(--tone) 68%, #fff);
+}
+.beat-meter {
+  position: fixed;
+  left: 50%;
+  bottom: 5%;
+  translate: -50% 0;
+  z-index: 41;
+  pointer-events: auto;
+  cursor: pointer;
+  width: min(94vw, 410px);
+  color: #ffedc4;
+  padding: 13px 22px;
+  background: linear-gradient(105deg, #09131ae8, #0c171efc);
+  border-block: 1px solid #e0c082;
+  box-shadow: 0 10px 50px #000b;
+  text-align: center;
+  font: 16px Georgia;
+}
+.beat-meter > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  text-align: left;
+}
+.beat-meter em {
+  color: #9cdccb;
+  text-transform: capitalize;
+}
+.beat-meter > div {
+  height: 9px;
+  margin: 16px 0;
+  position: relative;
+  background: #34424a;
+}
+.beat-meter i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  background: #cca664;
+  border-inline: 2px solid #ffeda1;
+}
+.beat-meter b {
+  position: absolute;
+  top: -3px;
+  width: 14px;
+  height: 14px;
+  background: white;
+  box-shadow: 0 0 10px #b5eaff;
+  transform: translateX(-50%) rotate(45deg);
+}
+@media (max-width: 870px) {
+  .scroll-library {
+    grid-template-columns: 1fr;
+  }
+  .dojo .duel-panel[aria-label='Skills'] {
+    grid-template-columns: 1fr 40%;
+  }
+  .dojo .duel-panel[aria-label='Skills'] .scripture {
+    align-self: start;
+    position: sticky;
+    top: 34px;
+    height: auto;
+  }
+  .scroll-choice,
+  .swap-scroll {
+    flex-wrap: wrap;
+  }
+  .scripture {
+    width: min(100%, 270px);
+  }
+  .swap-scroll > div {
+    width: 96%;
+  }
+}
+@media (max-width: 560px) {
+  .dojo .duel-panel[aria-label='Skills'] {
+    grid-template-columns: 1fr;
+  }
+  .dojo .duel-panel[aria-label='Skills'] .scripture {
+    display: none;
+  }
+}

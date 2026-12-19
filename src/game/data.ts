@@ -262,7 +262,7 @@ export const BASIC_EVOLUTIONS: Record<BasicEvolutionId, BasicEvolutionDef> = {
     postureBonus: 0,
     lifestealPct: 0,
     accentHex: '#e8e1d4',
-    description: 'Disciplined wandering sword strike. Generates +1 AP (+2 on Perfect) and +1 Qi.',
+    description: 'Disciplined wandering sword strike. Generates +1 AP and +1 Qi.',
   },
   flame_blade: {
     id: 'flame_blade',
@@ -366,11 +366,11 @@ export const BASIC_ATTACK: MartialArtDef = {
   powerMultiplier: 1.0,
   postureDamage: 18,
   hits: 1,
-  qteCount: 1,
+  qteCount: 0,
   animationClip: 'basic_sword_attack',
   approachTarget: true,
   accentHex: '#e8e1d4',
-  description: 'A disciplined wandering swordsman strike. Restores +1 AP (+2 on Perfect) and +1 Qi.',
+  description: 'A disciplined wandering swordsman strike. Restores +1 AP and +1 Qi.',
   strategicRole: 'AP & Qi Generator',
 };
 
@@ -461,7 +461,7 @@ export const OBTAINABLE_MARTIAL_ARTS: Record<Exclude<MartialArtId, 'basic_slash'
     powerMultiplier: 0,
     postureDamage: 0,
     hits: 1,
-    qteCount: 1,
+    qteCount: 0,
     isDefensive: true,
     grantShield: 20,
     defensiveBuffTurns: 1,

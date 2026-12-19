@@ -9,6 +9,7 @@ import {
 import { ALL_MARTIAL_ARTS, BASIC_ATTACK, createInitialPlayerState } from '../src/game/data.ts';
 import {
   buildEnemyRuntime,
+  drawScrolls, learnScroll, generateCombatRewards, computeEffectiveBasicAttack,
   computeDamagePreview,
   recomputePlayerStats,
   getWeaponClassDef,
@@ -16,6 +17,7 @@ import {
 import { SkillEffects } from '../src/game/skillEffects.ts';
 
 import { cast, samplePose, strikeBeats, timings } from '../src/game/spriteMotion.ts';
+import { beatSeconds, judgeBeat, timing } from '../src/game/skillTiming.ts';
 import { heroLane, lane, laneZ } from '../src/game/inkStage.ts';
 
 // The sheet renderer must cover every encounter and keep the original damage beat.
@@ -130,3 +132,47 @@ console.log(
   Object.keys(ALL_MARTIAL_ARTS).length,
   'effects and 3 weapon classes.',
 );
+
+// A scroll is separate from loot. Filling the fourth slot must not discard
+// earlier discoveries, including when the player learns the last available art.
+let run = createInitialPlayerState();
+const techniques = Object.keys(ALL_MARTIAL_ARTS).filter(id => id !== 'basic_slash');
+for (let i = 0; i < techniques.length; ++i) {
+  const hand = drawScrolls(run, () => .32);
+  assert.equal(new Set(hand).size, Math.min(3, techniques.length - i));
+  assert(hand.every(id => techniques.includes(id) && !run.acquiredMartialArts.includes(id)));
+  const old = run.equippedMartialArts;
+  const replace = i === 4 ? old[2] : undefined;
+  run = learnScroll(run, hand[0], replace);
+  assert.equal(run.acquiredMartialArts.length, i + 1);
+  assert.equal(run.equippedMartialArts.length, Math.min(4, i + 1));
+  if (i < 4) assert.equal(run.equippedMartialArts[i], hand[0]);
+  if (replace) {
+    assert.equal(run.equippedMartialArts[2], hand[0]);
+    assert(run.acquiredMartialArts.includes(replace));
+  } else if (i >= 4) assert.deepEqual(run.equippedMartialArts, old);
+  assert.equal(learnScroll(run, hand[0]), run);
+}
+assert.equal(drawScrolls(run).length, 0);
+for (const elite of [true, false]) {
+  const loot = generateCombatRewards(createInitialPlayerState(), elite, () => .45);
+  assert.equal(loot.length, 3);
+  assert(!loot.some(r => r.martialArtId));
+  if (elite) assert(loot.some(r => r.relicId));
+}
+for (const basicEvolution of ['none', 'flame_blade', 'blood_blade', 'frost_blade']) {
+  assert.equal(computeEffectiveBasicAttack({...run, basicEvolution}).qteCount, 0);
+}
+assert.equal(ALL_MARTIAL_ARTS.flowing_water.qteCount, 0);
+assert.deepEqual([1,1.5,2].map(beatSeconds), [.9,.76,.64]);
+assert.deepEqual([.12,.55,timing.sweetStart,timing.sweetEnd,.83,.96].map(judgeBeat),
+  ['miss','good','perfect','perfect','good','miss']);
+console.log('Verified scroll draft, full-slot swaps, separate loot and skill timing.');
+
+for (const [id, {weapon}] of Object.entries(cast)) {
+  if (id === 'player') continue;
+  const attack = weapon === 'bow' ? 'martial_arts_casting' : 'basic_sword_attack';
+  const first = samplePose(id, weapon, attack, .5, 0, false, 1);
+  const second = samplePose(id, weapon, attack, .5, 0, false, 2);
+  assert.notDeepEqual(first, second, id + ' repeated the same pose');
+}

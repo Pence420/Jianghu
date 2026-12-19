@@ -1,3 +1,4 @@
+import { beatSeconds, judgeBeat, timing } from './game/skillTiming';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BreakthroughModal } from './components/BreakthroughModal';
 import { CodexHistoryModal } from './components/CodexHistoryModal';
@@ -48,6 +49,9 @@ import {
   evaluateResonances,
   evolveBasicSlash,
   generateCombatRewards,
+  drawScrolls,
+  learnScroll,
+  type ScrollId,
   generateMerchantInventory,
   getArenaBiomeForLayer,
   getAscensionDef,
@@ -122,8 +126,7 @@ const INITIAL_QTE: ActiveQTEState = {
   active: false,
   label: '',
   progress: 0,
-  sweetStart: 0.6,
-  sweetEnd: 0.84,
+  ...timing,
   hitsDone: 0,
   totalHits: 1,
   lastResult: null,
@@ -218,6 +221,7 @@ export default function App() {
   const [martialArtsInitialTab, setMartialArtsInitialTab] = useState<'arts' | 'meridians' | 'equipment' | 'relics'>('arts');
   const [showCodexModal, setShowCodexModal] = useState(false);
 
+  const [draft, setDraft] = useState<ScrollId[]>([]);
   const [rewards, setRewards] = useState<RewardOption[]>([]);
   const [rewardGold, setRewardGold] = useState(0);
   const [merchantListings, setMerchantListings] = useState<MerchantListing[]>([]);
@@ -1006,6 +1010,7 @@ export default function App() {
             setScreen('summary');
           } else {
             if (node) markNodeCompleted(node.id, progressedPlayer, updatedStats);
+            setDraft(drawScrolls(progressedPlayer));
             setRewardGold(totalGold);
             setRewards(
               generateCombatRewards(
@@ -1431,8 +1436,8 @@ export default function App() {
       const upgraded = curP.upgradedMartialArts.includes(sk.id);
       const upgradeMult = upgraded ? 1.25 : 1.0;
 
-      const perfRatio = sess.perfectHits / sess.totalHits;
-      const goodRatio = sess.goodHits / sess.totalHits;
+      const perfRatio = sess.totalHits ? sess.perfectHits / sess.totalHits : 0;
+      const goodRatio = sess.totalHits ? sess.goodHits / sess.totalHits : 0;
       const isPerfect = perfRatio >= 1;
       const isCrit = isPerfect || Math.random() * 100 < curP.critChance;
       const isFirstAttack = !firstAttackUsedInBattleRef.current;
@@ -1459,12 +1464,7 @@ export default function App() {
       if (weapon.momentumPerHitBonus) nextPlayer = grantMomentum(nextPlayer, weapon.momentumPerHitBonus);
       const extraStatuses: { id: StatusEffectId; stacks: number; turns: number }[] = [];
       if (sk.id === 'basic_slash') {
-        const apRestore = isPerfect ? 2 : 1;
-        nextPlayer.ap = Math.min(nextPlayer.maxAp, nextPlayer.ap + apRestore);
-        nextPlayer.swordIntent = Math.min(
-          nextPlayer.maxSwordIntent,
-          nextPlayer.swordIntent + (isPerfect ? 1 : 0)
-        );
+        nextPlayer.ap = Math.min(nextPlayer.maxAp, nextPlayer.ap + 1);
       }
 
       // Relic hook: on_attack
@@ -1606,6 +1606,7 @@ export default function App() {
 
       // Defensive stance skill (Flowing Water) resolves immediately
       if (sk.isDefensive) {
+        phaseRef.current = 'resolving';
         const upgraded = curP.upgradedMartialArts.includes(sk.id);
         const shieldGain = Math.round((sk.grantShield ?? 20) * (upgraded ? 1.25 : 1.0));
         const nextPlayer: PlayerState = {
@@ -1632,8 +1633,9 @@ export default function App() {
         enemiesRef.current.find((e) => e.alive)?.uid;
       if (!targetUid) return;
 
-      qteSessionRef.current = {
-        active: true,
+      phaseRef.current = sk.qteCount ? 'player_qte' : 'resolving';
+      const session = {
+        active: sk.qteCount > 0,
         skill: sk,
         targetUid,
         progress: 0,
@@ -1643,6 +1645,8 @@ export default function App() {
         goodHits: 0,
         respondedThisBeat: false,
       };
+      if (!sk.qteCount) return resolveQteSession(session);
+      qteSessionRef.current = session;
       setQteState({
         ...INITIAL_QTE,
         active: true,
@@ -1651,7 +1655,7 @@ export default function App() {
       });
       setCombatPhase('player_qte');
     },
-    [advanceTurnOrder, scheduleCombatTimeout, spawnPopup, syncVisuals]
+    [advanceTurnOrder, resolveQteSession, scheduleCombatTimeout, spawnPopup, syncVisuals]
   );
 
   const handleExecuteEnemy = useCallback(() => {
@@ -1803,13 +1807,11 @@ export default function App() {
     sess.respondedThisBeat = true;
 
     const p = sess.progress;
-    let res: 'perfect' | 'good' | 'miss' = 'miss';
-    if (p >= INITIAL_QTE.sweetStart && p <= INITIAL_QTE.sweetEnd) {
-      res = 'perfect';
+    const res = judgeBeat(p);
+    if (res === 'perfect') {
       sess.perfectHits += 1;
       soundEngine.playParrySuccess(true);
-    } else if (p >= 0.46 && p <= 0.9) {
-      res = 'good';
+    } else if (res === 'good') {
       sess.goodHits += 1;
       soundEngine.playUiClick();
     }
@@ -2049,6 +2051,24 @@ export default function App() {
     [appendLog, applyDamageToEnemy, grantMomentum, recordMetaDiscovery, spawnPopup, syncVisuals]
   );
 
+  const playTrainingArt = useCallback((art: MartialArtDef, isPerfect = false) => {
+    const weapon = EQUIPMENT[trainingWeaponRef.current].weaponClass ?? 'jian';
+    const accent = art.id === 'basic_slash' ? WEAPON_CLASSES[weapon].accentHex : art.accentHex;
+    const motion = engineRef.current?.performArt(art, 'training_dummy', accent);
+    scheduleCombatTimeout(() => {
+      engineRef.current?.skillImpact(art, art.isDefensive ? 'player' : 'training_dummy');
+      if (!art.isDefensive) {
+        engineRef.current?.triggerEnemyAction('training_dummy', 'hit', {
+          accentHex: accent,
+          isCrit: isPerfect,
+        });
+        soundEngine.playWeaponAttack(weapon, isPerfect);
+      }
+      soundEngine.playElement(art.damageType);
+    }, motion?.impactMs ?? 590);
+    scheduleCombatTimeout(() => setTrainingBusy(false), motion?.finishMs ?? 1100);
+  }, [scheduleCombatTimeout]);
+
   // QTE & Enemy Reaction Loop
   useEffect(() => {
     let rafId = 0;
@@ -2061,8 +2081,7 @@ export default function App() {
       if (!pausedRef.current && screenRef.current === 'combat') {
         const qte = qteSessionRef.current;
         if (qte && qte.active) {
-          const barRate = animSpeedRef.current === 2 ? 0.88 : animSpeedRef.current === 1.5 ? 0.78 : 0.66;
-          qte.progress += dt * barRate;
+          qte.progress += dt / beatSeconds(animSpeedRef.current);
           if (qte.progress >= 1.0) {
             qte.hitsDone += 1;
             if (qte.hitsDone >= qte.totalHits) {
@@ -2255,15 +2274,14 @@ export default function App() {
       if (screenRef.current === 'training') {
         const tQte = trainingQteRef.current;
         if (tQte && tQte.active) {
-          const rate = animSpeedRef.current === 2 ? 0.88 : animSpeedRef.current === 1.5 ? 0.78 : 0.66;
-          tQte.progress += dt * rate;
+          tQte.progress += dt / beatSeconds(animSpeedRef.current);
           if (tQte.progress >= 1.0) {
             tQte.hitsDone += 1;
             if (tQte.hitsDone >= tQte.totalHits) {
               tQte.active = false;
               trainingQteRef.current = null;
               setTrainingQte(null);
-              setTrainingBusy(false);
+              playTrainingArt(ALL_MARTIAL_ARTS[trainingArtIdRef.current]);
               setTrainingStats((prev) => ({
                 ...prev,
                 attempts: prev.attempts + 1,
@@ -2363,7 +2381,7 @@ export default function App() {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [advanceTurnOrder, appendLog, applyDamageToEnemy, recordMetaDiscovery, resolveQteSession, scheduleCombatTimeout, spawnPopup, syncVisuals]);
+  }, [advanceTurnOrder, appendLog, applyDamageToEnemy, recordMetaDiscovery, resolveQteSession, playTrainingArt, scheduleCombatTimeout, spawnPopup, syncVisuals]);
 
   // Isolated Training Arena Actions
   const handleOpenTraining = useCallback(() => {
@@ -2410,32 +2428,15 @@ export default function App() {
 
     const p = tQte.progress;
     const center = (INITIAL_QTE.sweetStart + INITIAL_QTE.sweetEnd) * 0.5;
-    const offsetMs = Math.round((p - center) * 1500);
-    const isPerfect = p >= INITIAL_QTE.sweetStart && p <= INITIAL_QTE.sweetEnd;
-    const isGood = !isPerfect && p >= 0.46 && p <= 0.9;
+    const offsetMs = Math.round((p - center) * beatSeconds(animSpeedRef.current) * 1000);
+    const result = judgeBeat(p);
+    const isPerfect = result === 'perfect';
+    const isGood = result === 'good';
     if (isPerfect) tQte.perfectHits += 1;
     else if (isGood) tQte.goodHits += 1;
 
-    const art = ALL_MARTIAL_ARTS[trainingArtIdRef.current];
-    const weapon = EQUIPMENT[trainingWeaponRef.current].weaponClass ?? 'jian';
     const isFinished = tQte.hitsDone + 1 >= tQte.totalHits;
-    let recoveryMs = 0;
-    if (isFinished) {
-      const accent = art.id === 'basic_slash' ? WEAPON_CLASSES[weapon].accentHex : art.accentHex;
-      const motion = engineRef.current?.performArt(art, 'training_dummy', accent);
-      recoveryMs = motion?.finishMs ?? 1100;
-      scheduleCombatTimeout(() => {
-        engineRef.current?.skillImpact(art, 'training_dummy');
-        if (!art.isDefensive) {
-          engineRef.current?.triggerEnemyAction('training_dummy', 'hit', {
-            accentHex: accent,
-            isCrit: isPerfect,
-          });
-          soundEngine.playWeaponAttack(weapon, isPerfect);
-        }
-        soundEngine.playElement(art.damageType);
-      }, motion?.impactMs ?? 590);
-    }
+    if (isFinished) playTrainingArt(ALL_MARTIAL_ARTS[trainingArtIdRef.current], isPerfect);
     if (isPerfect) soundEngine.playParrySuccess(true);
     else if (isGood) soundEngine.playUiClick();
     else soundEngine.playEnemyHit();
@@ -2474,7 +2475,6 @@ export default function App() {
       tQte.active = false;
       trainingQteRef.current = null;
       setTrainingQte(null);
-      scheduleCombatTimeout(() => setTrainingBusy(false), recoveryMs);
     } else {
       tQte.progress = 0;
       tQte.respondedThisBeat = false;
@@ -2489,7 +2489,7 @@ export default function App() {
           : null,
       );
     }
-  }, [scheduleCombatTimeout]);
+  }, [playTrainingArt]);
 
   const handleTrainingReactionInput = useCallback((kind: 'parry' | 'dodge') => {
     const tReact = trainingReactionRef.current;
@@ -2565,7 +2565,13 @@ export default function App() {
     soundEngine.unlockAndStartAmbient();
     soundEngine.playUiClick();
     const art = ALL_MARTIAL_ARTS[trainingArtIdRef.current] ?? ALL_MARTIAL_ARTS.basic_slash;
-    const totalBeats = Math.max(1, art.qteCount);
+    setTrainingBusy(true);
+    const totalBeats = art.qteCount;
+    if (!totalBeats) {
+      setTrainingStats((prev) => ({ ...prev, lastFeedback: null, lastOffsetMs: null, lastTone: null }));
+      playTrainingArt(art);
+      return;
+    }
     trainingQteRef.current = {
       active: true,
       artName: art.name,
@@ -2577,8 +2583,7 @@ export default function App() {
       respondedThisBeat: false,
     };
     setTrainingQte({ ...INITIAL_QTE, active: true, label: art.name, totalHits: totalBeats, hitsDone: 0 });
-    setTrainingBusy(true);
-  }, []);
+  }, [playTrainingArt]);
 
   const handleTrainingPracticeDefense = useCallback(() => {
     if (trainingQteRef.current?.active || trainingReactionRef.current?.active) return;
@@ -2958,6 +2963,19 @@ export default function App() {
       {screen === 'rewards' && (
         <RewardModal
           goldEarned={rewardGold}
+          player={player}
+          draft={draft}
+          onDraft={(id, replace) => {
+            soundEngine.playUiClick();
+            if (id && draft.includes(id)) {
+              const next = learnScroll(playerRef.current, id, replace);
+              recordMetaDiscovery({ martialArt: id });
+              playerRef.current = next;
+              setPlayer(next);
+              persistProgress(next, mapRef.current, statsRef.current);
+            }
+            setDraft([]);
+          }}
           rewards={rewards}
           onPickReward={(rew) => {
             soundEngine.playUiClick();

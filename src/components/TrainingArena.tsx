@@ -1,3 +1,5 @@
+import { BeatMeter } from './BeatMeter';
+import { ScrollCard } from './ScrollCard';
 import { TechniqueCard } from './TechniqueCard';
 import { DrillMarks } from './StageMarks';
 import { Swords, ScanEye, Settings2 } from 'lucide-react';
@@ -114,6 +116,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
     return () => onInspect(0);
   }, [view, onInspect]);
   const [panel, setPanel] = useState<'Skills' | 'Weapons' | 'Arena' | 'Defense' | null>(null);
+  const [inspectedArt, setInspectedArt] = useState(selectedArtId);
   const tpl = ENEMY_TEMPLATES[selectedEnemyId];
   const patterns = [...tpl.patterns, ...(tpl.phase2Patterns ?? [])].filter(
     (p) => !p.chargeTurn && !p.grantsCounterStance,
@@ -137,7 +140,15 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
   const commands = [
     { label: 'Guard', hint: 'Parry / Dodge', key: 'G', run: () => setPanel('Defense') },
     { label: 'Weapons', hint: activeWeapon.name, key: 'I', run: () => setPanel('Weapons') },
-    { label: 'Skills', hint: activeArt.name, key: 'W', run: () => setPanel('Skills') },
+    {
+      label: 'Skills',
+      hint: activeArt.name,
+      key: 'W',
+      run: () => {
+        setInspectedArt(selectedArtId);
+        setPanel('Skills');
+      },
+    },
     {
       label: 'Basic Slash',
       hint: WEAPON_CLASSES[activeWeapon.weaponClass ?? 'jian'].passiveName,
@@ -230,21 +241,32 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                 Close ×
               </button>
             </div>
-            {panel === 'Skills' &&
-              ALL_ART_IDS.map((id) => {
-                const art = ALL_MARTIAL_ARTS[id];
-                return (
-                  <TechniqueCard
-                    key={id}
-                    aria-current={id === selectedArtId}
-                    entry={art}
-                    artId={id}
-                    onClick={() => attack(id)}
-                  >
-                    {art.damageType} · ×{art.hits}
-                  </TechniqueCard>
-                );
-              })}
+            {panel === 'Skills' && (
+              <>
+                <div className="scroll-library">
+                  {ALL_ART_IDS.map((id) => {
+                    const art = ALL_MARTIAL_ARTS[id];
+                    return (
+                      <TechniqueCard
+                        key={id}
+                        aria-current={id === inspectedArt}
+                        entry={art}
+                        artId={id}
+                        onMouseEnter={() => setInspectedArt(id)}
+                        onFocus={() => setInspectedArt(id)}
+                        onClick={() => attack(id)}
+                      >
+                        {art.damageType} ·{' '}
+                        {art.qteCount
+                          ? art.qteCount + (art.qteCount === 1 ? ' beat' : ' beats')
+                          : 'Instant'}
+                      </TechniqueCard>
+                    );
+                  })}
+                </div>
+                <ScrollCard id={inspectedArt} action="Practice" onPick={() => attack(inspectedArt)} />
+              </>
+            )}
             {panel === 'Weapons' &&
               SANDBOX_WEAPONS.map((id) => {
                 const w = EQUIPMENT[id];
@@ -352,37 +374,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
       )}
       {reaction?.active && <DefenseControls state={reaction} respond={onReactionInput} />}
       <footer className="fixed inset-x-0 bottom-[3%] flex justify-center">
-        {qte?.active && (
-          <div className="pointer-events-auto w-[430px] max-w-[90vw] border border-[#cbb06a]/70 bg-[#0d0b0a]/92 p-4 shadow-[0_16px_40px_rgba(0,0,0,0.82)]">
-            <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.18em] text-[#e5ca87] mb-2">
-              <span>{qte.label}</span>
-              <span>
-                Beat {Math.min(qte.totalHits, qte.hitsDone + 1)}/{qte.totalHits} · Space
-              </span>
-            </div>
-            <div className="relative h-5 w-full bg-[#1d1915] border border-[#cbb06a]/35 overflow-hidden">
-              <div
-                className="absolute inset-y-0 bg-[#e5ca87]/35 border-x border-[#f4dd9b]"
-                style={{
-                  left: `${qte.sweetStart * 100}%`,
-                  width: `${(qte.sweetEnd - qte.sweetStart) * 100}%`,
-                }}
-              />
-              <div
-                className="absolute inset-y-0 w-1.5 bg-[#fff5d8] shadow-[0_0_12px_#e5ca87]"
-                style={{ left: `${Math.min(99, Math.max(0, qte.progress * 100))}%` }}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={onTriggerQte}
-              className="mt-3 w-full border border-[#cbb06a]/65 bg-[#cbb06a]/15 hover:bg-[#cbb06a]/28 py-2 text-[11px] uppercase tracking-[0.22em] text-[#f5ecd7] cursor-pointer"
-            >
-              Strike Now [Space]
-            </button>
-          </div>
-        )}
-
+        {qte?.active && <BeatMeter state={qte} onStrike={onTriggerQte} />}
         {view >= 2 && (
           <label className="pointer-events-auto bg-black/85 border-b border-[#dfc289] px-4 py-2">
             <span className="text-xs tracking-widest uppercase text-[#dfc289] mr-3">Opponent</span>

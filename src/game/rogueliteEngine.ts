@@ -670,7 +670,7 @@ export function computeDamagePreview(
     Math.round((power * timing - effDef * 0.45) * skill.hits * totalMult) + (player.guardCounterBonus ?? 0)
   );
   const minDamage = estimate(1);
-  const maxDamage = estimate(1.45 * 1.32 * (hasMeridian(player, 'arm_keen_wrist') ? 1.18 : 1));
+  const maxDamage = estimate(skill.qteCount === 0 ? 1.32 : 1.45 * 1.32 * (hasMeridian(player, 'arm_keen_wrist') ? 1.18 : 1));
   const postureDamage = Math.round(
     (Math.round(skill.postureDamage * upgradeMult) + (player.momentum >= 100 ? 20 : 0)) *
       getPlayerPostureMultiplier(player) * getStatusPostureTakenMultiplier(enemy.statuses)
@@ -1499,6 +1499,24 @@ export function simulateTurnTimeline(
 // REWARDS, MERCHANT, MEDITATION & MYSTERY EVENTS
 // ============================================================================
 
+export type ScrollId = Exclude<MartialArtId, 'basic_slash'>;
+
+export function drawScrolls(player: PlayerState, rng: () => number = Math.random): ScrollId[] {
+  const pool = OBTAINABLE_MARTIAL_ART_IDS.filter((id) => !player.acquiredMartialArts.includes(id));
+  return shuffleWithRng(pool, rng).slice(0, 3);
+}
+
+// An art taken out of the active four stays in the run's collection.
+export function learnScroll(player: PlayerState, id: ScrollId, replace?: MartialArtId): PlayerState {
+  if (player.acquiredMartialArts.includes(id)) return player;
+  const learned = acquireMartialArt(player, id);
+  if (!replace || player.equippedMartialArts.length < 4) return learned;
+  return {
+    ...learned,
+    equippedMartialArts: player.equippedMartialArts.map((old) => old === replace ? id : old),
+  };
+}
+
 export function generateCombatRewards(
   player: PlayerState,
   isElite = false,
@@ -1509,10 +1527,6 @@ export function generateCombatRewards(
   const usedKeys = new Set<string>();
   const asc = getAscensionDef(ascensionLevel);
 
-  const unownedArts = shuffleWithRng(
-    OBTAINABLE_MARTIAL_ART_IDS.filter((id) => !player.acquiredMartialArts.includes(id)),
-    rng
-  );
   const allUnownedRelics = RELIC_IDS.filter((id) => !player.relics.includes(id));
   const cursedUnowned = shuffleWithRng(
     allUnownedRelics.filter((id) => RELICS[id].rarity === 'cursed'),
@@ -1536,21 +1550,6 @@ export function generateCombatRewards(
     rng
   );
   const hasConsumableSpace = getConsumableTotalCount(player) < MAX_CONSUMABLE_SLOTS;
-
-  if (unownedArts.length > 0 && (player.acquiredMartialArts.length < 3 || rng() < 0.72)) {
-    const artId = unownedArts[0];
-    const art = OBTAINABLE_MARTIAL_ARTS[artId];
-    usedKeys.add(`art_${artId}`);
-    options.push({
-      uid: `rew_art_${artId}`,
-      category: 'martial_art',
-      title: art.name,
-      subtitle: `Martial Art · ${art.apCost} AP · ${art.strategicRole}`,
-      description: art.description,
-      accentHex: art.accentHex,
-      martialArtId: artId,
-    });
-  }
 
   if (isElite && unownedRelics.length > 0 && options.length < 3) {
     const relicId = unownedRelics[0];
@@ -1584,8 +1583,8 @@ export function generateCombatRewards(
 
   const candidateCategories = shuffleWithRng(
     (hasConsumableSpace
-      ? ['martial_art', 'relic', 'equipment', 'passive', 'attribute', 'consumable']
-      : ['martial_art', 'relic', 'equipment', 'passive', 'attribute']) as RewardOption['category'][],
+      ? ['relic', 'equipment', 'passive', 'attribute', 'consumable']
+      : ['relic', 'equipment', 'passive', 'attribute']) as RewardOption['category'][],
     rng
   );
 
@@ -1594,21 +1593,7 @@ export function generateCombatRewards(
     guard++;
     const cat = candidateCategories[guard % candidateCategories.length];
 
-    if (cat === 'martial_art') {
-      const pick = unownedArts.find((id) => !usedKeys.has(`art_${id}`));
-      if (!pick) continue;
-      usedKeys.add(`art_${pick}`);
-      const art = OBTAINABLE_MARTIAL_ARTS[pick];
-      options.push({
-        uid: `rew_art_${pick}`,
-        category: 'martial_art',
-        title: art.name,
-        subtitle: `Martial Art · ${art.apCost} AP · ${art.strategicRole}`,
-        description: art.description,
-        accentHex: art.accentHex,
-        martialArtId: pick,
-      });
-    } else if (cat === 'relic') {
+    if (cat === 'relic') {
       const pick = unownedRelics.find((id) => !usedKeys.has(`relic_${id}`));
       if (!pick) continue;
       usedKeys.add(`relic_${pick}`);

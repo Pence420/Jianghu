@@ -1,3 +1,4 @@
+import {BeatMeter} from './BeatMeter';
 import { TechniqueCard } from './TechniqueCard';
 import { IntentMark } from './StageMarks';
 import { heroLane, lane } from '../game/inkStage';
@@ -657,7 +658,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 {submenu === 'arts' ? (
                   equippedArts.length === 0 ? (
                     <div className="empty-hand">
-                      No martial arts equipped. Equip a scroll between battles.
+                      No active techniques. Win a fight to learn a scroll, or equip one between battles.
                     </div>
                   ) : (
                     equippedArts.map((art, idx) => (
@@ -723,40 +724,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         )}
 
         {/* Timed Attack QTE Bar */}
-        {combatPhase === 'player_qte' && qteState.active && (
-          <div className="pointer-events-auto relative border border-[#cbb06a]/70 bg-[#080b10]/94 px-6 py-4 w-full max-w-md text-center shadow-[0_14px_40px_rgba(0,0,0,0.65)]">
-            <CornerOrnaments tone="brass" size={12} />
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <span className="font-display text-xl font-bold text-[#e5ca87] leading-none">
-                {qteState.label}
-              </span>
-              <span className="font-mono-tabular text-[#c8bfb0]">
-                Strike {qteState.hitsDone + 1}/{qteState.totalHits}
-              </span>
-            </div>
-            <HairlineDivider tone="brass" className="mb-2.5" />
-            <div className="relative h-4 w-full bg-[#151a22] border border-[#cbb06a]/35 overflow-hidden">
-              <div
-                className="absolute top-0 bottom-0 bg-[#cbb06a]/40 border-x border-[#f5e1a8]"
-                style={{
-                  left: `${qteState.sweetStart * 100}%`,
-                  width: `${(qteState.sweetEnd - qteState.sweetStart) * 100}%`,
-                }}
-              />
-              <div
-                className="absolute top-0 bottom-0 w-1.5 bg-[#f7f2e6]"
-                style={{ left: `${Math.min(98, qteState.progress * 100)}%` }}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={onTriggerQte}
-              className="mt-3.5 border border-[#e5ca87] bg-[#cbb06a] px-6 py-1.5 font-display text-base font-bold tracking-[0.04em] text-[#0a0d12] hover:bg-[#e5ca87] cursor-pointer transition-colors"
-            >
-              Strike Timing (Space)
-            </button>
-          </div>
-        )}
+        {combatPhase === 'player_qte' && qteState.active && <BeatMeter state={qteState} onStrike={onTriggerQte}/>}
 
         {combatPhase === 'enemy_reaction' && reactionState.active && (
           <DefenseControls state={reactionState} respond={onReactionInput} />
