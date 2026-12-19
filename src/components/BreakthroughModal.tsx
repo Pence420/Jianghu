@@ -1,62 +1,166 @@
-import React from 'react';
-import { BREAKTHROUGH_CHOICES } from '../game/data';
-import { getCultivationRankDef } from '../game/rogueliteEngine';
-import type { BreakthroughChoice, PlayerState } from '../game/types';
-import { CornerOrnaments, HairlineDivider } from './ClairFrame';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { BREAKTHROUGH_CHOICES as choices, CULTIVATION_RANKS } from '../game/data';
+import { applyBreakthroughChoice } from '../game/rogueliteEngine';
+import { paths, pathRank } from '../game/paths';
+import type { BreakthroughChoice, PlayerState, MartialArtId } from '../game/types';
+import { ScrollArt } from './ScrollArt';
+import { Sparkles } from 'lucide-react';
 
 interface BreakthroughModalProps {
   player: PlayerState;
   onChoose: (choice: BreakthroughChoice) => void;
 }
 
-export const BreakthroughModal: React.FC<BreakthroughModalProps> = ({ player, onChoose }) => {
-  const rank = getCultivationRankDef(player);
-  const options = BREAKTHROUGH_CHOICES.slice(0, 3);
-
-  return (
-    <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#06080b]/90">
-      <div className="relative w-full max-w-3xl border border-[#e5ca87]/70 bg-[#0b0e13] p-6 sm:p-8 ink-cut-modal">
-        <CornerOrnaments tone="brass" size={14} />
-
-        <p className="text-xs tracking-[0.2em]" style={{ color: rank.accentHex }}>
-          Cultivation Breakthrough · {rank.chineseTitle}
-        </p>
-        <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#f2ece1] mt-1">
-          {rank.name}
-        </h2>
-        <p className="mt-1 text-sm text-[#b8b0a3]">{rank.summary}</p>
-        <p className="mt-2 text-xs text-[#76ab9d] font-medium">
-          +1 Meridian Point awakened ({player.meridianPoints ?? 0} unspent — open Meridians from the Character panel).
-        </p>
-
-        <HairlineDivider tone="brass" className="my-5" />
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {options.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => onChoose(opt)}
-              className="group relative flex flex-col justify-between border border-[#cbb06a]/45 bg-[#12161e] p-5 text-left hover:border-[#e5ca87] hover:bg-[#1a1812] transition-colors cursor-pointer"
-            >
-              <div>
-                <div className="text-[11px] font-medium mb-1" style={{ color: opt.accentHex }}>
-                  {opt.subtitle}
-                </div>
-                <div className="font-display text-xl font-bold text-[#f2ece1]">
-                  {opt.name}
-                </div>
-                <p className="mt-2.5 text-xs text-[#bdb5a8] leading-relaxed">
-                  {opt.description}
-                </p>
-              </div>
-              <div className="mt-5 border-t border-white/10 pt-2.5 text-xs font-semibold text-[#e5ca87]">
-                Embrace Enlightenment →
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+const prints: Record<BreakthroughChoice['id'], MartialArtId> = {
+  bt_expand_dantian: 'crescent_sword_qi',
+  bt_sharpen_intent: 'solstice_thunder_arc',
+  bt_still_mirror: 'flowing_water',
+  bt_crimson_temper: 'crimson_lotus',
 };
+
+function gains(p: PlayerState, choice: BreakthroughChoice) {
+  const next = applyBreakthroughChoice(p, choice);
+  const changes = [
+    ['Max AP', next.maxAp - p.maxAp],
+    ['Max Qi', next.maxQi - p.maxQi],
+    ['Max HP', next.maxHp - p.maxHp],
+    ['ATK', next.atk - p.atk],
+    ['Crit', next.critChance - p.critChance, '%'],
+    ['Opening Intent', next.startSwordIntent - p.startSwordIntent],
+    ['DEF', next.def - p.def],
+    ['Parry window', Math.round((next.parryWindowBonus - p.parryWindowBonus) * 100), '%'],
+    ['Resonance', Math.round((next.resonanceBonusPct - p.resonanceBonusPct) * 100), '%'],
+    ['SPD', next.spd - p.spd],
+  ] as const;
+  return changes
+    .filter(([, v]) => v > 0)
+    .map(([name, v, unit]) => (
+      <span key={name}>
+        +{v}
+        {unit} {name}
+      </span>
+    ));
+}
+
+export function BreakthroughModal({ player, onChoose }: BreakthroughModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [index, select] = useState(0);
+  const [sealed, seal] = useState(false);
+  const choice = choices[index];
+  const path = paths[choice.id];
+  const rankIndex = Math.max(
+    1,
+    CULTIVATION_RANKS.findIndex((r) => r.id === player.cultivationRank) - player.pendingBreakthroughs + 1,
+  );
+  const rank = CULTIVATION_RANKS[rankIndex];
+  const restored = applyBreakthroughChoice(player, choice).hp - player.hp;
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  const done = useRef(onChoose);
+  done.current = onChoose;
+  useEffect(() => {
+    if (!sealed) return;
+    const t = window.setTimeout(() => done.current(choice), 550);
+    return () => window.clearTimeout(t);
+  }, [sealed, choice]);
+  return (
+    <dialog
+      ref={dialog}
+      onCancel={(e) => e.preventDefault()}
+      className="ascend"
+      aria-labelledby="new-rank"
+      style={{ '--blessing': path.color } as CSSProperties}
+      data-sealed={sealed}
+      onKeyDown={(e) => {
+        if (sealed || e.altKey || e.metaKey || e.ctrlKey) return;
+        let n = Number(e.key) - 1;
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+          n = (index + choices.length + (e.key === 'ArrowRight' ? 1 : -1)) % choices.length;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (!e.repeat) seal(true);
+          return;
+        }
+        if (Number.isInteger(n) && choices[n]) {
+          e.preventDefault();
+          select(n);
+          dialog.current?.querySelectorAll<HTMLButtonElement>('.edict')[n].focus();
+        }
+      }}
+    >
+      <div className="ascend-sky" aria-hidden="true">
+        <div className="halo" />
+        {Array.from({ length: 54 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              left: ((i * 73) % 100) + '%',
+              animationDelay: -i * 0.37 + 's',
+              animationDuration: 5 + (i % 7) + 's',
+            }}
+          />
+        ))}
+      </div>
+      <div className="ascend-body">
+        <header>
+          <div className="ascend-kicker">Cultivation breakthrough</div>
+          <h2 id="new-rank">
+            {rank.name}
+            <small>{rank.chineseTitle}</small>
+          </h2>
+          <div className="realm-line">
+            {CULTIVATION_RANKS[rankIndex - 1].name} <span>→</span> Realm {rankIndex + 1} /{' '}
+            {CULTIVATION_RANKS.length}
+            <b>
+              <Sparkles size={15} /> +1 Meridian Point
+            </b>
+          </div>
+        </header>
+        <div className="edict-row">
+          {choices.map((c, i) => {
+            const mark = paths[c.id],
+              level = pathRank(player, c.id) + 1;
+            return (
+              <button
+                type="button"
+                key={c.id}
+                aria-pressed={i === index}
+                disabled={sealed}
+                className="edict"
+                onFocus={() => select(i)}
+                onClick={() => select(i)}
+                style={{ '--ink': mark.color, '--delay': i * 80 + 'ms' } as CSSProperties}
+              >
+                <ScrollArt id={prints[c.id]} />
+                <kbd>{i + 1}</kbd>
+                <em>{mark.seal}</em>
+                <div className="edict-copy">
+                  <small>
+                    {c.subtitle} · {['I', 'II', 'III', 'IV'][level - 1]}
+                  </small>
+                  <strong>{mark.name}</strong>
+                  <p>{mark.effect(level)}</p>
+                  <div className="edict-gains">{gains(player, c)}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <footer>
+          <p aria-live="polite">
+            {sealed ? path.name + ' awakened' : choice.name}{' '}
+            {restored > 0 && <b> · Recover {restored} HP</b>}
+          </p>
+          <button disabled={sealed} onClick={() => seal(true)}>
+            {sealed ? 'Path sealed' : (pathRank(player, choice.id) ? 'Deepen ' : 'Embrace ') + path.name}{' '}
+            <kbd>↵</kbd>
+          </button>
+          <div>Choose one path this rank. Mix paths or deepen one for the rest of this run.</div>
+        </footer>
+      </div>
+    </dialog>
+  );
+}

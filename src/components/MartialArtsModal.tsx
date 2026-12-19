@@ -1,3 +1,4 @@
+import { paths, pathRank, linkRule } from '../game/paths';
 import React, { useState } from 'react';
 import { Check, GitBranch, Lock, Shield, Sparkles, Swords, X } from 'lucide-react';
 import {
@@ -117,6 +118,13 @@ export const MartialArtsModal: React.FC<MartialArtsModalProps> = ({
           />
         </div>
 
+        <section className="path-record">
+          <p><b>Art Link</b> {linkRule}</p>
+          {Array.from(new Set(player.paths)).map(id=>{
+            const level=pathRank(player,id);
+            return <p key={id}><b style={{color:paths[id].color}}>{paths[id].name} ×{level}</b> {paths[id].effect(level)}</p>;
+          })}
+        </section>
         {/* Tab Bar */}
         <div className="mt-4 flex flex-wrap gap-2 border-b border-[#cbb06a]/25 pb-2">
           <button

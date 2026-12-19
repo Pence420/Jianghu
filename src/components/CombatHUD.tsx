@@ -1,4 +1,6 @@
-import {BeatMeter} from './BeatMeter';
+import { FighterPortrait } from './FighterPortrait';
+import { pathBonus, pathRank, paths, linkRule } from '../game/paths';
+import { BeatMeter } from './BeatMeter';
 import { TechniqueCard } from './TechniqueCard';
 import { IntentMark } from './StageMarks';
 import { heroLane, lane } from '../game/inkStage';
@@ -157,6 +159,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const targetExecutable = canExecuteEnemy(player, selectedEnemy);
   const guardShieldAmt = getGuardShieldAmount(player);
   const momentumPct = Math.max(0, Math.min(100, player.momentum ?? 0));
+  const canLink = player.lastArt && player.equippedMartialArts.some((id) => id !== player.lastArt);
   const equippedArts = player.equippedMartialArts
     .map((id) => ALL_MARTIAL_ARTS[id])
     .filter((a): a is MartialArtDef => Boolean(a));
@@ -286,11 +289,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         })}
       </div>
 
-      <div className="stage-head">
+      <div className="stage-head war-band">
         <div className="stage-stock">
           <span title="Health">
             <Heart fill="currentColor" />
-            {player.hp}/{player.maxHp}
+            {player.hp}
+            <small>/{player.maxHp}</small>
           </span>
           <span title="Gold">
             <Coins />
@@ -298,24 +302,51 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           </span>
           <span title="Qi">
             <Droplet fill="currentColor" />
-            {player.qi}/{player.maxQi}
+            {player.qi}
+            <small>/{player.maxQi}</small>
           </span>
           <span title="Momentum">
             <Flame />
-            {momentumPct}/100
+            {momentumPct}
+            <small>/100</small>
           </span>
           <span title="Consumables">
             <FlaskRound />
             {totalConsumables}
           </span>
         </div>
-        <div className="turn-strip" aria-label="Turn order">
-          {turnQueue.slice(0, 5).map((t, idx) => (
-            <span key={t.uid + '_' + idx} className={t.kind} title={t.name}>
-              {idx === 0 ? '◆ ' : ' › '}
-              {t.name}
+        <div className="initiative" aria-label="Turn order">
+          {turnQueue.slice(0, 5).map((t, idx) => {
+            const foe = enemies.find((e) => e.uid === t.uid);
+            return (
+              <span
+                key={t.uid + '_' + idx}
+                className={t.kind}
+                title={t.name}
+                aria-label={t.name}
+                aria-current={idx === 0 ? 'step' : undefined}
+              >
+                <FighterPortrait id={foe?.archetypeId ?? 'player'} phase2={foe?.phase === 2} />
+              </span>
+            );
+          })}
+        </div>
+        <div className="path-strip">
+          <b>{rankDef.name}</b>
+          {Array.from(new Set(player.paths)).map((id) => (
+            <span
+              key={id}
+              style={{ color: paths[id].color }}
+              title={paths[id].name + ' · ' + paths[id].effect(pathRank(player, id))}
+            >
+              {paths[id].seal} ×{pathRank(player, id)}
             </span>
           ))}
+          {player.paths.length === 0 && (
+            <span>
+              {player.cultivationXp} / {player.cultivationXpNext} XP
+            </span>
+          )}
         </div>
         {/* Enemy Target Cards (1 to 3 simultaneous enemies) */}
         <div className="target-lanes">
@@ -353,12 +384,18 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                   title={enemy.name + ' · ' + intent + ' · ' + nextPat.name}
                   onClick={() => enemy.alive && onSelectTarget(enemy.uid)}
                   className="stage-mark foe pointer-events-auto"
+                  data-party={enemies.length}
                   style={{
                     left: x + '%',
                     width: enemies.length === 1 ? '21vw' : enemies.length === 2 ? '16vw' : '13vw',
                   }}
                 >
+                  <FighterPortrait id={enemy.archetypeId} phase2={enemy.phase === 2} />
                   <strong>{enemy.name}</strong>
+                  <div className="plate-type">
+                    {enemy.tier}
+                    {enemy.phase === 2 ? ' · Phase II' : ''}
+                  </div>
                   <div className="life-track">
                     <i style={{ width: hpPct + '%' }} />
                     <b>{enemy.alive ? enemy.hp + '/' + enemy.maxHp : 'Defeated'}</b>
@@ -367,7 +404,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     <i style={{ width: posturePct + '%' }} />
                   </div>
                   {enemy.alive && (
-                    <span>
+                    <span className="plate-resource">
                       Posture {enemy.posture}/{enemy.maxPosture}
                     </span>
                   )}
@@ -419,7 +456,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           </div>
         )}
         {/* Top-Right Compact Utility Controls */}
-        <div className="pointer-events-auto flex items-center gap-1.5">
+        <div className="war-tools pointer-events-auto flex items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenMartialArts}
@@ -666,6 +703,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                         key={art.id}
                         entry={art}
                         artId={art.id}
+                        bonus={pathBonus(player, art, selectedEnemy)}
                         shortcut={idx + 1}
                         angle={(idx - (equippedArts.length - 1) / 2) * 5}
                         disabled={player.ap < art.apCost || player.qi < (art.qiCost ?? 0)}
@@ -724,7 +762,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         )}
 
         {/* Timed Attack QTE Bar */}
-        {combatPhase === 'player_qte' && qteState.active && <BeatMeter state={qteState} onStrike={onTriggerQte}/>}
+        {combatPhase === 'player_qte' && qteState.active && (
+          <BeatMeter state={qteState} onStrike={onTriggerQte} />
+        )}
 
         {combatPhase === 'enemy_reaction' && reactionState.active && (
           <DefenseControls state={reactionState} respond={onReactionInput} />
@@ -758,7 +798,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         </div>
       )}
       <div className="battle-footer flex flex-col md:flex-row md:items-end justify-between gap-2.5">
-        <div className="stage-mark hero pointer-events-auto" style={{ left: heroLane * 100 + '%' }}>
+        <div
+          className="stage-mark hero pointer-events-auto"
+          data-party={enemies.length}
+          style={{ left: heroLane * 100 + '%' }}
+        >
+          <FighterPortrait id="player" />
           <strong>
             {player.name}{' '}
             {player.shield > 0 && (
@@ -768,6 +813,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               </span>
             )}
           </strong>
+          <div className="plate-type">
+            {getWeaponClassDef(player).id} · Qi {player.qi}/{player.maxQi}
+          </div>
           <div className="life-track">
             <i style={{ width: Math.min(100, (100 * player.hp) / player.maxHp) + '%' }} />
             <b>
@@ -778,7 +826,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <i style={{ width: qiPct + '%', background: '#78def7' }} />
           </div>
           {/* AP Diamonds + Intent + Chain */}
-          <div className="mt-1.5 flex items-center justify-between text-[10px]">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between text-[10px]">
             <div className="flex items-center gap-1">
               <span className="text-[#9e9689] mr-0.5">AP</span>
               {Array.from({ length: player.maxAp }).map((_, idx) => (
@@ -803,16 +851,21 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
           {/* Compact Rank, Buffs & Relics */}
           <div className="mt-1 border-t border-[#cbb06a]/20 pt-1 text-[9px] text-[#a59d90] space-y-0.5">
-            <div className="flex items-center justify-between gap-2">
-              <span style={{ color: rankDef.accentHex }} className="truncate">
-                {rankDef.name} · {getWeaponClassDef(player).id.toUpperCase()}
-              </span>
-              {player.relics.length > 0 && (
-                <span className="font-mono-tabular shrink-0 text-[#cbb06a]">
-                  {player.relics.length} Relics
-                </span>
-              )}
-            </div>
+            {(player.jadeReady || player.mirrorReady || canLink) && (
+              <div className="path-readiness">
+                {player.jadeReady && (
+                  <span style={{ color: paths.bt_expand_dantian.color }}>Jade ready</span>
+                )}
+                {player.mirrorReady && (
+                  <span style={{ color: paths.bt_still_mirror.color }}>Mirror ready</span>
+                )}
+                {player.lastArt && canLink && (
+                  <span title={linkRule + ' Last art · ' + ALL_MARTIAL_ARTS[player.lastArt].name}>
+                    Link ready
+                  </span>
+                )}
+              </div>
+            )}
             {(player.flowingWaterActive || player.empoweredNextAttack || player.statuses.length > 0) && (
               <div className="flex flex-wrap gap-2">
                 {player.flowingWaterActive && <span className="text-[#82bec9]">Flowing Water</span>}

@@ -176,3 +176,60 @@ for (const [id, {weapon}] of Object.entries(cast)) {
   const second = samplePose(id, weapon, attack, .5, 0, false, 2);
   assert.notDeepEqual(first, second, id + ' repeated the same pose');
 }
+
+// Four realms can be spent on one discipline or blended across all four.
+{
+  const { BREAKTHROUGH_CHOICES: choices } = await import('../src/game/data.ts');
+  const { applyCultivationXp, applyBreakthroughChoice, createNewRunSave, loadSavedRun } =
+    await import('../src/game/rogueliteEngine.ts');
+  const { pathBonus, resolvePaths, clearPathCharges } = await import('../src/game/paths.ts');
+  const save = createNewRunSave(4401);
+  const ascended = applyCultivationXp(save.player, 280).nextPlayer;
+  assert.equal(ascended.pendingBreakthroughs,4);
+  assert.equal(ascended.meridianPoints,4);
+  const mixed = choices.reduce(applyBreakthroughChoice, ascended);
+  assert.equal(mixed.pendingBreakthroughs,0);
+  assert.equal(applyBreakthroughChoice(mixed,choices[0]),mixed);
+  assert.deepEqual(mixed.paths,choices.map(c=>c.id));
+  const specialist = Array(4).fill(choices[0]).reduce(applyBreakthroughChoice,ascended);
+  assert.equal(specialist.maxQi,10);
+  assert.equal(specialist.maxAp,8);
+  const {flowing_water: water, blood_moon_flurry: flurry, crimson_lotus: lotus} = ALL_MARTIAL_ARTS;
+  const foe = buildEnemyRuntime('bandit_swordsman',0,'foe');
+  const hurt = {...mixed,hp:70};
+  const cast = (p,art)=> resolvePaths(p,art,pathBonus(p,art,foe));
+  assert.equal(pathBonus(cast(specialist,BASIC_ATTACK),lotus,foe).power,72);
+  const charged = cast(cast(hurt,BASIC_ATTACK),water);
+  assert(charged.jadeReady && charged.mirrorReady);
+  assert.equal(pathBonus(charged,water,foe).momentum,0);
+  assert.equal(pathBonus(charged,BASIC_ATTACK,foe).power,0);
+  assert.equal(pathBonus(charged,flurry,foe).power,18);
+  foe.statuses=[{id:'burn',turnsRemaining:2,stacks:1}];
+  const bonus = pathBonus(charged,flurry,foe,true);
+  assert.equal(bonus.power,38);
+  assert.equal(bonus.posture,22);
+  assert.equal(bonus.momentum,22);
+  const preview = computeDamagePreview(charged,flurry,foe);
+  const plain = computeDamagePreview({...charged,paths:[]},flurry,foe);
+  assert(preview.minDamage > plain.minDamage && preview.postureDamage > plain.postureDamage);
+  const spent = cast(charged,flurry);
+  assert.equal(spent.hp,74);
+  assert.equal(spent.shield,8);
+  assert(!spent.jadeReady && !spent.mirrorReady);
+  assert.equal(pathBonus(spent,flurry,foe).momentum,0);
+  assert.equal(pathBonus(spent,lotus,foe).momentum,12);
+  assert.equal(pathBonus(cast(spent,BASIC_ATTACK),lotus,foe).momentum,0);
+  assert.equal(pathBonus({...spent,...clearPathCharges},lotus,foe).momentum,0);
+  globalThis.window = {localStorage:{getItem:()=>JSON.stringify(save)}};
+  try {
+    delete save.player.paths;
+    assert.deepEqual(loadSavedRun().player.paths,[]);
+    save.player = {...charged, paths:['unknown',...mixed.paths]};
+    const resumed = loadSavedRun().player;
+    assert.deepEqual(resumed.paths,mixed.paths);
+    assert(!resumed.jadeReady && !resumed.mirrorReady && !resumed.lastArt);
+  } finally {
+    delete globalThis.window;
+  }
+  console.log('Verified path stacking, charge consumption, art links, previews and run saves.');
+}

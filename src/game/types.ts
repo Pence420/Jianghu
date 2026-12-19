@@ -117,7 +117,7 @@ export interface CultivationRankDef {
 }
 
 export interface BreakthroughChoice {
-  id: string;
+  id: 'bt_expand_dantian' | 'bt_sharpen_intent' | 'bt_still_mirror' | 'bt_crimson_temper';
   name: string;
   subtitle: string;
   description: string;
@@ -424,6 +424,10 @@ export interface PlayerState {
   cultivationXp: number;
   cultivationXpNext: number;
   pendingBreakthroughs: number;
+  paths: BreakthroughChoice['id'][];
+  lastArt: MartialArtId | null;
+  jadeReady: boolean;
+  mirrorReady: boolean;
   meridianPoints: number;
   unlockedMeridians: MeridianNodeId[];
   parryWindowBonus: number;

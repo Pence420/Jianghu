@@ -1,3 +1,4 @@
+import type { pathBonus } from '../game/paths';
 import type { CSSProperties, ButtonHTMLAttributes } from 'react';
 import type { MartialArtDef, MartialArtId } from '../game/types';
 import { FlaskRound } from 'lucide-react';
@@ -7,15 +8,16 @@ type CardProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   entry: Pick<MartialArtDef, 'name' | 'description' | 'accentHex'>;
   artId?: MartialArtId;
   shortcut?: number;
+  bonus?: ReturnType<typeof pathBonus>;
   angle?: number;
 };
 
-export function TechniqueCard({ entry, artId, shortcut, angle = 0, children, ...props }: CardProps) {
+export function TechniqueCard({ entry, artId, shortcut, bonus, angle = 0, children, ...props }: CardProps) {
   return (
     <button
       type="button"
       className="technique"
-      title={entry.description}
+      title={bonus?.labels ? entry.description + ' · ' + bonus.labels : entry.description}
       style={
         { '--tone': artId ? pigment(artId) : entry.accentHex, '--angle': angle + 'deg' } as CSSProperties
       }
@@ -23,6 +25,15 @@ export function TechniqueCard({ entry, artId, shortcut, angle = 0, children, ...
     >
       {shortcut && <kbd>{shortcut}</kbd>}
       <div className="sigil">{artId ? <ScrollArt id={artId} /> : <FlaskRound size={30} />}</div>
+      {bonus?.labels && (
+        <b className="card-bonus">
+          {bonus.power
+            ? '+' + bonus.power + '%'
+            : bonus.posture
+              ? '+' + bonus.posture + ' Post.'
+              : 'Link +12'}
+        </b>
+      )}
       <strong>{entry.name}</strong>
       <span>{children}</span>
     </button>

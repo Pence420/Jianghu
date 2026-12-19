@@ -1,5 +1,6 @@
 import { beatSeconds, judgeBeat, timing } from './game/skillTiming';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { clearPathCharges, pathBonus, resolvePaths } from './game/paths';
 import { BreakthroughModal } from './components/BreakthroughModal';
 import { CodexHistoryModal } from './components/CodexHistoryModal';
 import { CombatHUD } from './components/CombatHUD';
@@ -960,6 +961,7 @@ export default function App() {
 
         const baseAfter: PlayerState = {
           ...nextP,
+          ...clearPathCharges,
           gold: nextP.gold + totalGold,
           shield: 0,
           qi: 0,
@@ -1122,6 +1124,7 @@ export default function App() {
 
       const combatPlayer: PlayerState = {
         ...currentPlayer,
+        ...clearPathCharges,
         ap: startAp,
         qi: startQi,
         momentum: 0,
@@ -1460,6 +1463,10 @@ export default function App() {
         nextPlayer = grantMomentum(nextPlayer, 10);
       }
 
+      const path = pathBonus(curP, sk, enemiesRef.current.find(e => e.uid === sess.targetUid), isPerfect);
+      nextPlayer = resolvePaths(nextPlayer, sk, path);
+      if (path.momentum) nextPlayer = grantMomentum(nextPlayer, path.momentum);
+      if (path.labels) appendLog('system', path.labels);
       const weapon = getWeaponClassDef(curP);
       if (weapon.momentumPerHitBonus) nextPlayer = grantMomentum(nextPlayer, weapon.momentumPerHitBonus);
       const extraStatuses: { id: StatusEffectId; stacks: number; turns: number }[] = [];
@@ -1501,7 +1508,7 @@ export default function App() {
       const critMult = isCrit ? 1.32 : 1.0;
       const rawDmg =
         nextPlayer.atk *
-        sk.powerMultiplier * sk.hits *
+        sk.powerMultiplier * sk.hits * (1 + path.power / 100) *
         (sk.damageType === 'slash' || sk.id === 'basic_slash' ? weapon.slashDamageMult : 1) *
         upgradeMult *
         qteMult *
@@ -1512,7 +1519,7 @@ export default function App() {
         dmgRelic.damageMultiplier;
       const postureDmg =
         Math.round(sk.postureDamage * upgradeMult * (1 + perfRatio * 0.3)) +
-        keenWristPosture +
+        path.posture + keenWristPosture +
         momentumPosture;
 
       playerRef.current = nextPlayer;
@@ -1609,13 +1616,16 @@ export default function App() {
         phaseRef.current = 'resolving';
         const upgraded = curP.upgradedMartialArts.includes(sk.id);
         const shieldGain = Math.round((sk.grantShield ?? 20) * (upgraded ? 1.25 : 1.0));
-        const nextPlayer: PlayerState = {
-          ...curP,
+        const path = pathBonus(curP, sk);
+        let nextPlayer: PlayerState = {
+          ...resolvePaths(curP, sk, path),
           ap: Math.max(0, curP.ap - sk.apCost),
           qi: Math.min(curP.maxQi, curP.qi + (sk.qiGain ?? 0)),
           shield: curP.shield + shieldGain,
           flowingWaterActive: true,
         };
+        if (path.momentum) nextPlayer = grantMomentum(nextPlayer, path.momentum);
+        if (path.labels) appendLog('system', path.labels);
         playerRef.current = nextPlayer;
         setPlayer(nextPlayer);
         syncVisuals(nextPlayer, enemiesRef.current);
@@ -1655,7 +1665,7 @@ export default function App() {
       });
       setCombatPhase('player_qte');
     },
-    [advanceTurnOrder, resolveQteSession, scheduleCombatTimeout, spawnPopup, syncVisuals]
+    [advanceTurnOrder, appendLog, grantMomentum, resolveQteSession, scheduleCombatTimeout, spawnPopup, syncVisuals]
   );
 
   const handleExecuteEnemy = useCallback(() => {
@@ -1885,6 +1895,7 @@ export default function App() {
 
         let nextP: PlayerState = {
           ...parryRelic.player,
+          mirrorReady: parryRelic.player.paths.includes('bt_still_mirror'),
           hp: Math.min(parryRelic.player.maxHp, parryRelic.player.hp + stillPulseHeal),
           ap: Math.min(parryRelic.player.maxAp, parryRelic.player.ap + 1),
           qi: Math.min(parryRelic.player.maxQi, parryRelic.player.qi + (isPerfect ? 1 : 0)),
@@ -3250,6 +3261,7 @@ export default function App() {
 
       {screen === 'map' && player.pendingBreakthroughs > 0 && (
         <BreakthroughModal
+          key={player.pendingBreakthroughs}
           player={player}
           onChoose={(choice) => {
             soundEngine.playParrySuccess(true);

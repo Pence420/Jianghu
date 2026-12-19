@@ -1,4 +1,6 @@
+import { pathBonus, clearPathCharges } from './paths';
 import {
+  BREAKTHROUGH_CHOICES,
   ALL_MARTIAL_ARTS,
   ASCENSION_MODIFIERS,
   BASIC_ATTACK,
@@ -614,6 +616,7 @@ export function computeDamagePreview(
       note: canExec ? 'Finishes staggered foe immediately' : 'Enemy must be staggered & low HP',
     };
   }
+  const path = pathBonus(player, skill, enemy);
   if (skill.isDefensive) {
     return {
       label: skill.name,
@@ -621,7 +624,7 @@ export function computeDamagePreview(
       maxDamage: 0,
       postureDamage: 0,
       tag: 'neutral',
-      note: `+${skill.grantShield ?? 0} Shield & Stance`,
+      note: [`+${Math.round((skill.grantShield ?? 0) * (player.upgradedMartialArts.includes(skill.id)?1.25:1))} Shield & Stance`,path.labels].filter(Boolean).join(' · '),
     };
   }
   const weak = computeWeaknessMultiplier(skill.damageType, enemy);
@@ -659,7 +662,7 @@ export function computeDamagePreview(
     staggerMult *
     daoStaggerBonus *
     firstAtkBonus;
-  const power = basePerHit * wClassDamageBonus *
+  const power = basePerHit * (1 + path.power / 100) * wClassDamageBonus *
     momentumBonus *
     empowerBonus *
     curseSealBonus *
@@ -672,10 +675,11 @@ export function computeDamagePreview(
   const minDamage = estimate(1);
   const maxDamage = estimate(skill.qteCount === 0 ? 1.32 : 1.45 * 1.32 * (hasMeridian(player, 'arm_keen_wrist') ? 1.18 : 1));
   const postureDamage = Math.round(
-    (Math.round(skill.postureDamage * upgradeMult) + (player.momentum >= 100 ? 20 : 0)) *
+    (Math.round(skill.postureDamage * upgradeMult) + path.posture + (player.momentum >= 100 ? 20 : 0)) *
       getPlayerPostureMultiplier(player) * getStatusPostureTakenMultiplier(enemy.statuses)
   );
   const notes: string[] = [];
+  if (path.labels) notes.push(path.labels);
   if (weak.tag === 'weak') notes.push('Weakness +35%');
   if (weak.tag === 'resist') notes.push('Resisted -28%');
   if (enemy.staggeredTurns > 0) notes.push('Staggered +40%');
@@ -819,6 +823,7 @@ export function applyCultivationXp(player: PlayerState, xpGain: number): {
 }
 
 export function applyBreakthroughChoice(player: PlayerState, choice: BreakthroughChoice): PlayerState {
+  if (!(player.pendingBreakthroughs > 0)) return player;
   const attrs = {
     ...player.attributes,
     maxHp: player.attributes.maxHp + (choice.maxHpBonus ?? 0),
@@ -831,6 +836,7 @@ export function applyBreakthroughChoice(player: PlayerState, choice: Breakthroug
   let next = recomputePlayerStats({
     ...player,
     attributes: attrs,
+    paths: [...player.paths, choice.id],
     maxAp: Math.min(8, player.maxAp + (choice.maxApBonus ?? 0)),
     maxQi: Math.min(10, player.maxQi + (choice.maxQiBonus ?? 0)),
     parryWindowBonus: Math.min(0.16, (player.parryWindowBonus ?? 0) + (choice.parryWindowBonus ?? 0)),
@@ -2270,6 +2276,9 @@ export function loadSavedRun(): RunSaveState | null {
     if (parsed && parsed.version === 1 && parsed.active && parsed.player && parsed.map) {
       const defaults = createInitialPlayerState();
       const merged: PlayerState = { ...defaults, ...parsed.player };
+      merged.paths = (Array.isArray(merged.paths) ? merged.paths : [])
+        .filter(id => BREAKTHROUGH_CHOICES.some(c => c.id === id)).slice(0, CULTIVATION_RANKS.length - 1);
+      Object.assign(merged, clearPathCharges);
       merged.equippedMartialArts = (Array.isArray(merged.equippedMartialArts) ? merged.equippedMartialArts : []).filter(
         (id) => Boolean(ALL_MARTIAL_ARTS[id])
       );

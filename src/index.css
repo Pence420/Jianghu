@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./scrolls.css";
+@import "./ascent.css";
+@import "./warband.css";
 
 @theme {
   --font-display: "Cormorant Garamond", Georgia, serif;
@@ -254,24 +256,20 @@
 .stage-head button:not(.stage-mark) {display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:#f8ead1;border-color:#ba9c5c66}
 .dojo .stage-head button {padding:6px 13px;font-size:13px;background-color:#0c181caa}
 .dojo .stage-head button:hover,.dojo .stage-head button[aria-pressed=true] {color:#0b1b21;background-color:#edcf91}
-.stage-title,.stage-stock,.stage-stock>span,.turn-strip,.stage-weakness,.intent-mark {
+.stage-title,.stage-stock,.stage-stock>span,.stage-weakness,.intent-mark {
   display:flex;align-items:center;gap:8px;
 }
 .stage-title {font-family:Georgia,serif;letter-spacing:.06em;font-size:17px}
 .stage-title i {width:6px;height:6px;background:#f6da98;rotate:45deg;margin:0 6px}
-.stage-title span,.stage-weakness,.turn-strip {font:11px system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#dfcda6}
+.stage-title span,.stage-weakness {font:11px system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#dfcda6}
 .stage-stock {font:bold clamp(13px,1.2vw,17px) Georgia,serif;gap:1.6vw;white-space:nowrap}
 .stage-stock svg {width:1.22em;height:1.22em;color:#f3ca72;filter:drop-shadow(1px 2px 1px #000)}
 .stage-stock span:first-child svg{color:#ec5965}
 .stage-stock span:nth-child(3) svg{color:#8be1ea}
 .stage-stock span:nth-child(4) svg{color:#ffa35d}
 .stage-stock span:nth-child(5) svg{color:#8edcb2}
-.turn-strip,.stage-weakness {position:fixed;top:49px;padding:7px 18px;background:#091418ed;box-shadow:0 3px 10px #0004;max-width:49vw;white-space:nowrap;font-size:10px;letter-spacing:.06em;pointer-events:auto}
-.turn-strip {left:0;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
-.turn-strip span,.stage-weakness span {overflow:hidden;text-overflow:ellipsis}
-.turn-strip span:first-child {color:#ffe7a7;font-weight:bold}
-.turn-strip span.enemy:first-child{color:#ff8989}
-.stage-weakness {right:0;gap:14px;clip-path:polygon(0 0,100% 0,100% 100%,12px 100%)}
+.stage-weakness span {overflow:hidden;text-overflow:ellipsis}
+.stage-weakness {right:0;gap:14px;max-width:48vw;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% 100%,12px 100%)}
 .stage-weakness b {font-weight:500}
 .stage-mark,.intent-mark {
   position:fixed;transform:translateX(-50%);top:70%;width:clamp(180px,21vw,280px);
@@ -313,14 +311,14 @@
 @media(min-width:768px) {
   .dojo .duel-wheel {left:47%;top:72%;transform:scale(min(1,calc(100vw / 1290px),calc(100vh / 750px)))}
   .battle-stage .desktop-commands[data-submenu=root] {left:46.5%;top:72%;transform:translate(-50%,-50%);scale:min(1,calc(100vw / 1290px),calc(100vh / 720px))}
-  .battle-stage .desktop-commands[data-submenu=root]:not([data-count="1"]) {left:41%;top:76%;scale:min(.92,calc(100vw / 1760px),calc(100vh / 820px))}
+  .battle-stage .desktop-commands[data-submenu=root]:not([data-count="1"]) {left:40.2%;top:76%;scale:min(.92,calc(100vw / 1840px),calc(100vh / 820px))}
   .dojo .drill-repeat {position:fixed;bottom:1.8%;left:50%;transform:translateX(-50%);border:0;background:linear-gradient(90deg,transparent,#061017f7 12%,#061017f7 88%,transparent);padding:5px 33px}
   .drill-repeat button {padding:7px 14px;cursor:pointer}
 }
 @media(max-width:1000px) {
   .stage-title span,.stage-title i,.stage-stock span:nth-child(5){display:none}
   .stage-mark {padding:5px}
-  .turn-strip,.stage-weakness {font-size:9px}
+  .stage-weakness {font-size:9px}
 }
 
 /* The fan exposes only the actions already in the loadout. */
@@ -368,7 +366,7 @@
 .desktop-commands:not([data-submenu=root])>div {width:0;height:0}
 .desktop-commands:not([data-submenu=root])>div>:not(.technique-hand){display:none}
 .battle-stage .desktop-commands:not([data-submenu=root],[data-count="1"]) {left:42%}
-.desktop-commands:not([data-count="1"]) .technique-hand .technique {width:min(7vw,132px);padding:4px 4px 7px}
+.desktop-commands:not([data-count="1"]) .technique-hand .technique {width:min(6.4vw,124px);padding:4px 4px 7px}
 .desktop-commands:not([data-count="1"]) .technique-hand strong {font-size:clamp(11px,1vw,14px);overflow-wrap:anywhere}
 .desktop-commands:not([data-count="1"]) .technique-hand .sigil {height:6vh}
 .desktop-commands:not([data-count="1"]) .technique-hand .sigil svg:last-child {width:26px}
@@ -377,7 +375,7 @@
 .technique-hand .empty-hand {position:relative}
 @media(min-width:768px) and (max-width:1120px) {
  .desktop-commands:not([data-count="1"]) .technique-hand:has(.technique:nth-child(5)) {
-   display:grid;grid-template-columns:repeat(2,12vw);gap:6px;
+   display:grid;grid-template-columns:repeat(2,11vw);gap:6px;
  }
  .desktop-commands:not([data-count="1"]) .technique-hand:has(.technique:nth-child(5)) .technique {width:auto;rotate:0;padding:5px 3px 4px 13px}
  .desktop-commands:not([data-count="1"]) .technique-hand:has(.technique:nth-child(5)) .sigil {display:none}
@@ -387,7 +385,7 @@
 .technique-hand .sigil {max-height:12vh}
 .stage-mark.foe:focus-visible {outline:1px solid #efd699}
 .stage-mark.foe:focus:not(:focus-visible) {outline:none}
-.technique-hand .technique {width:min(9.5vw,152px)}
+.technique-hand .technique {width:min(9vw,152px)}
 .technique-hand .technique:enabled:hover {transform:translateY(-14px) scale(1.07)}
 .hand-back,.empty-hand {padding:8px 15px;background:#081319f5;border:1px solid #bfa567;color:#ffe2a4}
 .hand-back {position:absolute;bottom:calc(100% + 15px);left:50%;translate:-50% 0;white-space:nowrap;cursor:pointer}

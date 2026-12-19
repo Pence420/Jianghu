@@ -1,15 +1,29 @@
+import { FighterPortrait } from './FighterPortrait';
+import type { EnemyArchetypeId } from '../game/types';
 import { heroLane, lane } from '../game/inkStage';
 import { Swords, Crosshair } from 'lucide-react';
 
-export function DrillMarks({ weapon, name, attack }: { weapon: string; name: string; attack: string }) {
+export function DrillMarks({
+  weapon,
+  name,
+  attack,
+  enemy,
+}: {
+  enemy: EnemyArchetypeId;
+  weapon: string;
+  name: string;
+  attack: string;
+}) {
   return (
     <>
       <div className="stage-mark hero" style={{ left: heroLane * 100 + '%' }}>
+        <FighterPortrait id="player" />
         <strong>Lin Feng</strong>
         <div className="seal-rule" />
         <span>{weapon}</span>
       </div>
       <div className="stage-mark foe" style={{ left: lane(0, 1) * 100 + '%' }}>
+        <FighterPortrait id={enemy} />
         <strong>{name}</strong>
         <div className="seal-rule" />
         <span>{attack}</span>

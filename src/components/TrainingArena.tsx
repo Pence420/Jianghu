@@ -226,6 +226,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
       </header>
       {!busy && !view && !panel && (
         <DrillMarks
+          enemy={selectedEnemyId}
           weapon={activeWeapon.name}
           name={tpl.name}
           attack={activePattern.name + ' · ×' + activePattern.hits}

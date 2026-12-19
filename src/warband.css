@@ -1,0 +1,385 @@
+.stage-head.war-band,
+.dojo .stage-head {
+  min-height: 58px;
+  background:
+    radial-gradient(ellipse at 50% 0, #23383b, transparent 70%), linear-gradient(#09131ceb, #051016);
+  border-bottom: 1px solid #d6af69;
+}
+.war-band .stage-stock {
+  gap: clamp(9px, 1.2vw, 22px);
+  pointer-events: auto;
+  font-variant-numeric: tabular-nums;
+}
+.war-band .stage-stock > span {
+  gap: 5px;
+}
+.stage-stock small {
+  color: #bcb4a3;
+  font: 12px system-ui;
+  margin-left: -4px;
+}
+.war-band .stage-stock > span:nth-child(2),
+.war-band .stage-stock > span:last-child {
+  order: 1;
+}
+.war-band .stage-stock > span:nth-child(2) {
+  padding-left: 1.25vw;
+  border-left: 1px solid #f5d6864d;
+}
+.war-tools > button,
+.war-tools > div {
+  border-color: #be9f6359;
+  background: #111f26;
+}
+.war-tools > button:hover,
+.war-tools > button:focus-visible {
+  background: #3e3730;
+  border-color: #d9bb83;
+}
+.fighter-seal {
+  display: block;
+  padding: 2px;
+  background: linear-gradient(123deg, #8d663f, #ffda92 36%, #a5854d 60%, #e6cf9a);
+  clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%);
+}
+.fighter-seal canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  clip-path: inherit;
+}
+.initiative,
+.initiative > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.initiative {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  height: 57px;
+  padding: 0 24px;
+  gap: min(0.9vw, 16px);
+  pointer-events: auto;
+}
+.initiative:before,
+.initiative:after {
+  content: '';
+  height: 1px;
+  width: 3vw;
+  background: linear-gradient(90deg, transparent, #e9c882);
+  position: absolute;
+  right: 98%;
+}
+.initiative:after {
+  left: 98%;
+  rotate: 180deg;
+}
+.initiative .fighter-seal {
+  width: clamp(27px, 2.55vw, 39px);
+  background: #5eabaf;
+  filter: saturate(0.8);
+}
+.initiative .enemy .fighter-seal {
+  background: #d07165;
+}
+.initiative > span + span:before {
+  content: '›';
+  color: #c1a46b;
+  font: 17px Georgia;
+  position: absolute;
+  right: calc(100% + 0.25vw);
+}
+.initiative > span:first-child .fighter-seal {
+  width: clamp(39px, 3.6vw, 51px);
+  background: #ffda87;
+  filter: none;
+}
+.initiative > span:first-child {
+  filter: drop-shadow(0 0 6px #efb84b5c);
+}
+.initiative > span:first-child:after {
+  content: 'NOW';
+  position: absolute;
+  top: calc(100% - 2px);
+  font: bold 9px/14px system-ui;
+  letter-spacing: 0.15em;
+  color: #26180f;
+  background: #f6d69a;
+  padding: 0 10px;
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%);
+}
+.path-strip,
+.war-band .stage-weakness {
+  position: fixed;
+  top: 58px;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  padding: 7px 2vw;
+  gap: 14px;
+  font: 11px system-ui;
+  letter-spacing: 0.05em;
+  color: #ded0ae;
+  background: #061016eb;
+  border-bottom: 1px solid #a985525c;
+  text-transform: uppercase;
+}
+.path-strip {
+  left: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%);
+}
+.path-strip b {
+  font: 14px Georgia;
+  color: #f0d49d;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.path-strip span {
+  font-variant-numeric: tabular-nums;
+}
+.war-band .stage-weakness span:first-child {
+  font: 14px Georgia;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f3ccc5;
+}
+.war-band .stage-weakness span + span,
+.path-strip b + span {
+  border-left: 1px solid #fff1bb45;
+  padding-left: 12px;
+}
+.stage-mark.hero,
+.stage-mark.foe {
+  --badge: clamp(52px, 5.35vw, 86px);
+  padding: 8px 14px 10px;
+  isolation: isolate;
+  background: none;
+  border: 0;
+  font-variant-numeric: tabular-nums;
+}
+.stage-mark:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: linear-gradient(100deg, #0d252bfa, #08111af5 75%, #071118bf);
+  border-block: 1px solid #b08e5263;
+  clip-path: polygon(0 0, 95% 0, 100% 12px, 100% 100%, 4% 100%, 0 calc(100% - 11px));
+}
+.stage-mark.foe:before {
+  background: linear-gradient(260deg, #2b1920f7, #0c1019fa 70%, #0c1019ca);
+  scale: -1 1;
+}
+.stage-mark.foe[aria-pressed='true']:before,
+.stage-mark.foe:hover:before {
+  border-block-color: #f7d599;
+}
+.stage-mark.foe[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 4px);
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  background: #efc175;
+  border: 2px solid #2e1f1a;
+}
+.stage-mark .fighter-seal {
+  position: absolute;
+  top: 5px;
+  width: var(--badge);
+}
+.stage-mark.hero .fighter-seal {
+  right: calc(100% - 9px);
+}
+.stage-mark.foe .fighter-seal {
+  left: calc(100% - 9px);
+}
+.stage-mark strong {
+  font-weight: normal;
+  font-size: clamp(16px, 1.42vw, 23px);
+  color: #ffedcc;
+}
+.stage-mark .plate-type {
+  display: block;
+  margin: 3px 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font: 600 10px system-ui;
+  color: #d5a7a1;
+}
+.stage-mark.hero .plate-type {
+  color: #a6d7d3;
+}
+.stage-mark .life-track,
+.stage-mark .posture-track {
+  height: 13px;
+  margin: 6px 0;
+  border: 1px solid #dfc79d8f;
+  transform: skewX(-12deg);
+}
+.stage-mark .life-track i {
+  background: linear-gradient(#ffffff5c, transparent 45%, #02051b38), var(--vital);
+}
+.stage-mark .life-track i:after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 10 - 1px), #0003 0 10%);
+  position: absolute;
+  inset: 0;
+}
+.stage-mark .life-track b {
+  font: 600 13px system-ui;
+  transform: translateY(-50%) skewX(12deg);
+}
+.stage-mark .posture-track {
+  height: 5px;
+  margin: 0 0 3px;
+  border-color: #ac935055;
+}
+.stage-mark .plate-resource {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+.stage-mark.foe[data-party='2'],
+.stage-mark.foe[data-party='3'] {
+  padding-inline: 7px;
+}
+.stage-mark.foe:not([data-party='1'])[data-party] .fighter-seal {
+  display: none;
+}
+.stage-mark.foe:not([data-party='1'])[data-party] strong {
+  font-size: clamp(13px, 1.1vw, 17px);
+}
+.stage-mark.foe:not([data-party='1'])[data-party] .plate-type {
+  font-size: 9px;
+}
+.stage-mark.hero > div:last-child:empty {
+  display: none;
+}
+.path-readiness {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.path-record {
+  font: 13px/1.6 system-ui;
+  margin: 14px 0;
+  color: #c4c1bc;
+}
+.path-record b {
+  font-family: Georgia, serif;
+  display: inline-block;
+  color: #efd698;
+  margin-right: 8px;
+}
+.technique .card-bonus {
+  position: absolute;
+  right: 2px;
+  top: 3px;
+  background: #ffe6a0;
+  color: #262017;
+  font: 700 10px system-ui;
+  padding: 1px 6px;
+  text-transform: uppercase;
+}
+.battle-stage .battle-footer .damage-estimate {
+  right: 50%;
+  transform: translateX(50%);
+  text-align: center;
+  top: 13%;
+  max-width: 31vw;
+}
+@media (max-width: 1150px) {
+  .initiative {
+    padding: 0;
+    gap: 9px;
+  }
+  .initiative:before,
+  .initiative:after {
+    display: none;
+  }
+  .war-band .stage-stock {
+    gap: 8px;
+  }
+  .war-tools > button:first-child span {
+    display: none;
+  }
+  .stage-mark.hero,
+  .stage-mark.foe {
+    padding: 6px 7px;
+  }
+  .path-strip,
+  .war-band .stage-weakness {
+    font-size: 10px;
+    gap: 8px;
+  }
+}
+@media (max-width: 940px) {
+  .stage-stock small,
+  .initiative > span:nth-child(n + 4),
+  .war-band .stage-weakness span:first-child {
+    display: none;
+  }
+  .stage-mark .fighter-seal {
+    display: none;
+  }
+  .stage-mark.hero > div {
+    gap: 4px;
+  }
+}
+@media (max-height: 690px) {
+  .stage-mark .plate-type {
+    margin: 1px 0;
+  }
+  .stage-mark.hero,
+  .stage-mark.foe {
+    padding-block: 4px;
+  }
+  .stage-mark.hero > div:last-child {
+    font-size: 10px;
+  }
+}
+.stage-mark.foe[data-party='3'] strong,
+.stage-mark.foe[data-party='2'] strong {
+  display: grid;
+  align-items: center;
+  min-height: 2.3em;
+  text-wrap: balance;
+}
+.stage-mark.hero[data-party='3'],
+.stage-mark.hero[data-party='2'] {
+  margin-left: -1.8vw;
+  width: min(20vw, 266px);
+}
+.battle-stage .stage-mark.hero > div {
+  row-gap: 3px;
+  column-gap: 7px;
+}
+@media (min-width: 768px) and (max-width: 1120px) {
+  .battle-stage .desktop-commands:not([data-count='1']) .technique:has(.card-bonus) {
+    padding-bottom: 15px;
+  }
+  .battle-stage .desktop-commands:not([data-count='1']) .card-bonus {
+    top: auto;
+    bottom: 0;
+    right: 0;
+    font-size: 9px;
+  }
+}
+@media (max-width: 1050px) {
+  .war-band .stage-stock small {
+    display: none;
+  }
+  .stage-mark .plate-type {
+    font-size: 9px;
+  }
+  .path-strip {
+    gap: 7px;
+  }
+}
