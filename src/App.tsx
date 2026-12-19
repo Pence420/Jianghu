@@ -238,7 +238,6 @@ export default function App() {
   const [trainingReaction, setTrainingReaction] = useState<ReactionPromptState | null>(null);
   const [trainingBusy, setTrainingBusy] = useState(false);
 
-  const [playerHubPos, setPlayerHubPos] = useState<{ x: number; y: number }>({ x: 50, y: 58 });
   const [submenuCloseKey, setSubmenuCloseKey] = useState(0);
 
   const [perfMetrics, setPerfMetrics] = useState<PerfMetrics>({
@@ -272,7 +271,6 @@ export default function App() {
   const radialSubmenuOpenRef = useRef(false);
   const combatEpochRef = useRef(0);
   const activeTimeoutsRef = useRef<Set<number>>(new Set());
-  const lastHubPosRef = useRef<{ x: number; y: number }>({ x: 50, y: 58 });
 
   const trainingEnemyIdRef = useRef<EnemyArchetypeId>(trainingEnemyId);
   const trainingPatternIdxRef = useRef(trainingPatternIdx);
@@ -521,16 +519,6 @@ export default function App() {
         eng.setCameraMode('combat_player', selectedTargetUid || null);
       }
       soundEngine.setBattleMood(paused ? 'silent' : hasBossPhase2 ? 'enraged' : 'combat');
-      let hubTimer: number | undefined;
-      if (combatPhase === 'player_select') {
-        hubTimer = window.setTimeout(() => {
-          const p = engineRef.current?.getPlayerHubScreenPosition();
-          if (p) setPlayerHubPos(p);
-        }, 120);
-      }
-      return () => {
-        if (hubTimer !== undefined) window.clearTimeout(hubTimer);
-      };
     } else {
       const mapBiome = getArenaBiomeForLayer(mapState.completedNodeIds.length, false);
       setBiome(mapBiome.id, false);
@@ -2071,19 +2059,6 @@ export default function App() {
       lastTime = now;
 
       if (!pausedRef.current && screenRef.current === 'combat') {
-        // Keep Clair Obscur radial menu anchored to Lin Feng while camera settles/resizes
-        if (phaseRef.current === 'player_select') {
-          const hub = engineRef.current?.getPlayerHubScreenPosition();
-          if (
-            hub &&
-            (Math.abs(hub.x - lastHubPosRef.current.x) > 0.35 ||
-              Math.abs(hub.y - lastHubPosRef.current.y) > 0.35)
-          ) {
-            lastHubPosRef.current = hub;
-            setPlayerHubPos(hub);
-          }
-        }
-
         const qte = qteSessionRef.current;
         if (qte && qte.active) {
           const barRate = animSpeedRef.current === 2 ? 0.88 : animSpeedRef.current === 1.5 ? 0.78 : 0.66;
@@ -2952,7 +2927,6 @@ export default function App() {
           popups={popups}
           combatBanner={combatBanner}
           combatLog={combatLog}
-          playerHubPos={playerHubPos}
           settings={settings}
           isFirstAttackInBattle={!firstAttackUsedInBattleRef.current}
           onSelectTarget={(uid) => {

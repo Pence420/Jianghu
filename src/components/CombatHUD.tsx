@@ -1,3 +1,7 @@
+import { TechniqueCard } from './TechniqueCard';
+import { IntentMark } from './StageMarks';
+import { heroLane, lane } from '../game/inkStage';
+import { Heart, Coins, Droplet, Flame, FlaskRound } from 'lucide-react';
 import { DefenseControls, DuelWheel } from './DuelControls';
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Pause, Shield, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
@@ -36,7 +40,7 @@ import type {
   PlayerState,
   ReactionPromptState,
 } from '../game/types';
-import { CharacterPortrait } from './CharacterPortrait';
+
 import {
   ClairRadialArc,
   CornerOrnaments,
@@ -58,7 +62,6 @@ interface CombatHUDProps {
   popups: DamagePopup[];
   combatBanner: string | null;
   combatLog: CombatLogEntry[];
-  playerHubPos: { x: number; y: number };
   settings: AppSettings;
   isFirstAttackInBattle?: boolean;
   onSelectTarget: (uid: string) => void;
@@ -89,20 +92,6 @@ const INTENT_META: Record<EnemyIntentType, { label: string; color: string }> = {
 };
 
 type RadialSubmenu = 'root' | 'arts' | 'items';
-
-/** Curved arc slot offsets & rotations mirroring Clair Obscur: Expedition 33's radial ink menu */
-const ART_FAN_SLOTS = [
-  'left-[66px] -top-[106px] -rotate-[12deg]',
-  'left-[96px] -top-[34px] -rotate-[3deg]',
-  'left-[92px] top-[38px] rotate-[5deg]',
-  'left-[62px] top-[110px] rotate-[13deg]',
-];
-
-const ITEM_FAN_SLOTS = [
-  'left-[76px] -top-[74px] -rotate-[10deg]',
-  'left-[96px] -top-[2px] rotate-[0deg]',
-  'left-[76px] top-[70px] rotate-[10deg]',
-];
 
 const KeycapBadge: React.FC<{
   label: string;
@@ -138,7 +127,6 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   popups,
   combatBanner,
   combatLog,
-  playerHubPos,
   settings,
   isFirstAttackInBattle = false,
   onSelectTarget,
@@ -163,7 +151,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
   const basicAttack = computeEffectiveBasicAttack(player);
   const rankDef = getCultivationRankDef(player);
-  const selectedEnemy = enemies.find((e) => e.uid === selectedTargetUid && e.alive) ?? enemies.find((e) => e.alive) ?? null;
+  const selectedEnemy =
+    enemies.find((e) => e.uid === selectedTargetUid && e.alive) ?? enemies.find((e) => e.alive) ?? null;
   const targetExecutable = canExecuteEnemy(player, selectedEnemy);
   const guardShieldAmt = getGuardShieldAmount(player);
   const momentumPct = Math.max(0, Math.min(100, player.momentum ?? 0));
@@ -171,12 +160,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
     .map((id) => ALL_MARTIAL_ARTS[id])
     .filter((a): a is MartialArtDef => Boolean(a));
   const ownedConsumables = CONSUMABLE_IDS.filter((cid) => (player.consumables[cid] ?? 0) > 0);
-  const totalConsumables = ownedConsumables.reduce(
-    (sum, cid) => sum + (player.consumables[cid] ?? 0),
-    0
-  );
+  const totalConsumables = ownedConsumables.reduce((sum, cid) => sum + (player.consumables[cid] ?? 0), 0);
   const hasAffordableArt = equippedArts.some(
-    (art) => player.ap >= art.apCost && player.qi >= (art.qiCost ?? 0)
+    (art) => player.ap >= art.apCost && player.qi >= (art.qiCost ?? 0),
   );
 
   // Reset submenu back to root when turn switches away or Escape requested by App
@@ -259,7 +245,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const qiPct = Math.max(0, Math.min(100, (player.qi / Math.max(1, player.maxQi)) * 100));
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4 select-none">
+    <div className="battle-stage pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4 select-none">
       {/* Dramatic Clair Obscur ink edge framing */}
       <div className="pointer-events-none fixed inset-0 combat-ink-vignette -z-10" aria-hidden="true" />
 
@@ -299,172 +285,138 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         })}
       </div>
 
-      {/* TOP BAR: Turn Order | Enemy Target Cards w/ Intent & Weakness | Utility Controls */}
-      <div className="flex flex-wrap items-start justify-between gap-2.5">
-        {/* Turn Order Strip */}
-        <div className="pointer-events-auto hidden lg:block border border-[#cbb06a]/30 bg-[#090c11]/92 px-3 py-2 min-w-[158px]">
-          <div className="text-[11px] text-[#cbb06a] font-medium mb-1">Turn Order</div>
-          <div className="space-y-1">
-            {turnQueue.slice(0, 5).map((t, idx) => (
-              <div
-                key={`${t.uid}_${idx}`}
-                className={`flex items-center justify-between gap-3 text-xs ${
-                  idx === 0
-                    ? t.kind === 'player'
-                      ? 'text-[#e5ca87] font-semibold'
-                      : 'text-[#e06d76] font-semibold'
-                    : 'text-[#9d9589]'
-                }`}
-              >
-                <span className="truncate max-w-[118px]">
-                  {idx === 0 ? '▸ ' : ''}
-                  {t.name}
-                </span>
-                <span className="font-mono-tabular text-[10px]">{idx === 0 ? 'Now' : `+${idx}`}</span>
-              </div>
-            ))}
-          </div>
+      <div className="stage-head">
+        <div className="stage-stock">
+          <span title="Health">
+            <Heart fill="currentColor" />
+            {player.hp}/{player.maxHp}
+          </span>
+          <span title="Gold">
+            <Coins />
+            {player.gold}
+          </span>
+          <span title="Qi">
+            <Droplet fill="currentColor" />
+            {player.qi}/{player.maxQi}
+          </span>
+          <span title="Momentum">
+            <Flame />
+            {momentumPct}/100
+          </span>
+          <span title="Consumables">
+            <FlaskRound />
+            {totalConsumables}
+          </span>
         </div>
-
+        <div className="turn-strip" aria-label="Turn order">
+          {turnQueue.slice(0, 5).map((t, idx) => (
+            <span key={t.uid + '_' + idx} className={t.kind} title={t.name}>
+              {idx === 0 ? '◆ ' : ' › '}
+              {t.name}
+            </span>
+          ))}
+        </div>
         {/* Enemy Target Cards (1 to 3 simultaneous enemies) */}
-        <div className="pointer-events-auto flex items-start gap-2.5 w-full overflow-x-auto md:flex-wrap md:justify-center md:flex-1 md:max-w-3xl">
-          {enemies.map((enemy) => {
+        <div className="target-lanes">
+          {enemies.map((enemy, index) => {
             const isSelected = enemy.uid === selectedTargetUid && enemy.alive;
             const hpPct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
             const posturePct = Math.max(0, Math.min(100, (enemy.posture / enemy.maxPosture) * 100));
             const nextPat = getEnemyPatternById(enemy, enemy.nextPatternId);
             const intentMeta = INTENT_META[nextPat.intent] ?? INTENT_META.attack;
 
+            const x = lane(index, enemies.length) * 100;
+            const intent =
+              enemy.staggeredTurns > 0
+                ? 'Broken (+40% DMG)'
+                : enemy.counterStance
+                  ? 'Counter stance'
+                  : enemy.chargeTurns > 0
+                    ? 'Unparryable'
+                    : intentMeta.label + (nextPat.hits > 1 ? ' ×' + nextPat.hits : '');
             return (
-              <button
-                key={enemy.uid}
-                type="button"
-                disabled={!enemy.alive}
-                onClick={() => enemy.alive && onSelectTarget(enemy.uid)}
-                className={`relative shrink-0 text-left border px-3 py-2 transition-colors min-w-[208px] max-w-[258px] ${
-                  !enemy.alive
-                    ? 'border-white/10 bg-[#090b0e]/70 opacity-45 cursor-default'
-                    : isSelected
-                      ? 'border-[#e5ca87] bg-[#12161e]/95 cursor-pointer'
-                      : 'border-[#c94954]/40 bg-[#090c11]/92 hover:border-[#cbb06a]/70 cursor-pointer'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <CharacterPortrait
-                    characterId={enemy.archetypeId}
-                    sizeClass="w-10 h-10"
-                    tone={isSelected ? 'brass' : 'crimson'}
-                    fallen={!enemy.alive}
-                    active={isSelected}
+              <React.Fragment key={enemy.uid}>
+                {enemy.alive && isPlayerTurn && (
+                  <IntentMark
+                    x={x}
+                    count={enemies.length}
+                    selected={isSelected}
+                    label={intent}
+                    color={intentMeta.color}
                   />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-sm font-bold text-[#f2ece1] truncate">
-                        {enemy.name}
-                      </span>
-                      {isSelected && (
-                        <span className="text-[10px] font-medium text-[#e5ca87] whitespace-nowrap">
-                          Target
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      className="text-[10px] truncate"
-                      style={{ color: enemy.alive ? intentMeta.color : '#8a8275' }}
-                    >
-                      {!enemy.alive
-                        ? 'Defeated'
-                        : enemy.staggeredTurns > 0
-                          ? 'Broken (+40% DMG)'
-                          : enemy.counterStance
-                            ? 'Counter Stance Active'
-                            : enemy.chargeTurns > 0
-                              ? 'Charged: Unparryable Next'
-                              : `Next: ${intentMeta.label}${nextPat.hits > 1 ? ` ×${nextPat.hits}` : ''}`}
-                    </div>
-                  </div>
-                </div>
-
-                {/* HP & Posture Bars */}
-                <div className="mt-1.5 space-y-0.5 font-mono-tabular">
-                  <div className="flex items-center justify-between text-[10px] text-[#e0dcd4]">
-                    <span>HP</span>
-                    <span>
-                      {enemy.hp}/{enemy.maxHp}
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full bg-[#1a1e26]">
-                    <div
-                      className="h-full bg-[#c94954] transition-all duration-200"
-                      style={{ width: `${hpPct}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-[#b4ab9d]">
-                    <span>Posture</span>
-                    <span>
-                      {enemy.posture}/{enemy.maxPosture}
-                    </span>
-                  </div>
-                  <div className="h-1 w-full bg-[#1a1e26]">
-                    <div
-                      className="h-full bg-[#cbb06a] transition-all duration-200"
-                      style={{ width: `${posturePct}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Weaknesses / Resistances */}
-                {enemy.alive && (
-                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[9px] text-[#a9a093] border-t border-white/10 pt-1">
-                    <span className="truncate">
-                      Weak:{' '}
-                      {enemy.weaknesses.map((w) => (
-                        <span
-                          key={w}
-                          className="mr-1 font-medium"
-                          style={{ color: DAMAGE_TYPE_META[w].colorHex }}
-                        >
-                          {DAMAGE_TYPE_META[w].label}
-                        </span>
-                      ))}
-                    </span>
-                    <span className="truncate text-[#80796f]">
-                      Res: {enemy.resistances.map((r) => DAMAGE_TYPE_META[r].label).join('/')}
-                    </span>
-                  </div>
                 )}
-
-                {/* Statuses with InfoTooltip */}
-                {enemy.statuses.length > 0 && (
-                  <div className="mt-1 flex flex-wrap gap-2 text-[10px]">
-                    {enemy.statuses.map((st) => {
-                      const meta = STATUS_EFFECT_META[st.id];
-                      return (
-                        <InfoTooltip
-                          key={st.id}
-                          title={meta.name}
-                          chineseTitle={meta.wuxiaName}
-                          subtitle={`Stacks: ${st.stacks} · ${st.turnsRemaining} turns left`}
-                          body={meta.shortDesc}
-                          accentHex={meta.colorHex}
-                          position="bottom"
-                        >
-                          <span
-                            style={{ color: meta.colorHex }}
-                            className="underline decoration-dotted underline-offset-2"
+                <button
+                  type="button"
+                  disabled={!enemy.alive}
+                  aria-pressed={isSelected}
+                  title={enemy.name + ' · ' + intent + ' · ' + nextPat.name}
+                  onClick={() => enemy.alive && onSelectTarget(enemy.uid)}
+                  className="stage-mark foe pointer-events-auto"
+                  style={{
+                    left: x + '%',
+                    width: enemies.length === 1 ? '21vw' : enemies.length === 2 ? '16vw' : '13vw',
+                  }}
+                >
+                  <strong>{enemy.name}</strong>
+                  <div className="life-track">
+                    <i style={{ width: hpPct + '%' }} />
+                    <b>{enemy.alive ? enemy.hp + '/' + enemy.maxHp : 'Defeated'}</b>
+                  </div>
+                  <div className="posture-track">
+                    <i style={{ width: posturePct + '%' }} />
+                  </div>
+                  {enemy.alive && (
+                    <span>
+                      Posture {enemy.posture}/{enemy.maxPosture}
+                    </span>
+                  )}
+                  {/* Statuses with InfoTooltip */}
+                  {enemy.statuses.length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-2 text-[10px]">
+                      {enemy.statuses.map((st) => {
+                        const meta = STATUS_EFFECT_META[st.id];
+                        return (
+                          <InfoTooltip
+                            key={st.id}
+                            title={meta.name}
+                            chineseTitle={meta.wuxiaName}
+                            subtitle={`Stacks: ${st.stacks} · ${st.turnsRemaining} turns left`}
+                            body={meta.shortDesc}
+                            accentHex={meta.colorHex}
+                            position="top"
                           >
-                            {meta.name} ×{st.stacks} ({st.turnsRemaining}t)
-                          </span>
-                        </InfoTooltip>
-                      );
-                    })}
-                  </div>
-                )}
-              </button>
+                            <span
+                              style={{ color: meta.colorHex }}
+                              className="underline decoration-dotted underline-offset-2"
+                            >
+                              {meta.name} ×{st.stacks} ({st.turnsRemaining}t)
+                            </span>
+                          </InfoTooltip>
+                        );
+                      })}
+                    </div>
+                  )}
+                </button>
+              </React.Fragment>
             );
           })}
         </div>
 
+        {selectedEnemy && (
+          <div className="stage-weakness">
+            <span>{selectedEnemy.name}</span>
+            <span>
+              Weak{' '}
+              {selectedEnemy.weaknesses.map((w) => (
+                <b key={w} style={{ color: DAMAGE_TYPE_META[w].colorHex }}>
+                  {' '}
+                  {DAMAGE_TYPE_META[w].label}
+                </b>
+              ))}
+            </span>
+            <span>Res {selectedEnemy.resistances.map((w) => DAMAGE_TYPE_META[w].label).join('/')}</span>
+          </div>
+        )}
         {/* Top-Right Compact Utility Controls */}
         <div className="pointer-events-auto flex items-center gap-1.5">
           <button
@@ -531,11 +483,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       {isPlayerTurn && (
         <div
           className="pointer-events-none fixed z-30 hidden md:block desktop-commands"
-          style={{
-            left: `${Number.isFinite(playerHubPos.x) ? playerHubPos.x : 40}%`,
-            top: `${Number.isFinite(playerHubPos.y) ? playerHubPos.y : 54}%`,
-            transform: 'translate(-50%, -50%)',
-          }}
+          data-count={enemies.length}
+          data-submenu={submenu}
         >
           <div className="relative w-12 h-12">
             {/* Golden Astrolabe Crescent & Sumi-e Gold Leaf Splash */}
@@ -710,183 +659,63 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               </>
             )}
 
-            {/* SUB-FAN: Martial Arts Skills (1-4 angled sumi-e ink ribbons along the golden crescent) */}
-            {submenu === 'arts' && (
-              <>
-                {/* Left Flank Back Ribbon */}
-                <div
-                  className="pointer-events-auto absolute -left-[220px] -top-[70px] -rotate-[9deg] ink-slice-item"
-                  style={{ '--stagger': 0 } as React.CSSProperties}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSubmenu('root')}
-                    className="group relative flex items-center justify-end gap-3 h-[44px] w-[186px] pr-3 pl-5 text-right cursor-pointer transition-transform duration-150 hover:-translate-x-2 hover:scale-[1.03]"
-                  >
-                    <InkBrushBackdrop direction="left" accentHex="#cbb06a" subtle />
-                    <div className="relative z-10">
-                      <div className="font-display text-[20px] font-semibold leading-none text-[#e5ca87]">
-                        ← Back
-                      </div>
-                      <div className="text-[10px] text-[#bfb5a4] mt-0.5">Commands</div>
+            {submenu !== 'root' && (
+              <div className="technique-hand pointer-events-auto">
+                <button type="button" onClick={() => setSubmenu('root')} className="hand-back">
+                  ← Back · Esc
+                </button>
+                {submenu === 'arts' ? (
+                  equippedArts.length === 0 ? (
+                    <div className="empty-hand">
+                      No martial arts equipped. Equip a scroll between battles.
                     </div>
-                    <KeycapBadge label="Esc" accentHex="#cbb06a" />
-                  </button>
-                </div>
-
-                {equippedArts.length === 0 ? (
-                  <div className="pointer-events-auto absolute left-[88px] -top-[20px] -rotate-[2deg] ink-slice-item">
-                    <div className="relative px-6 py-4 w-[285px]">
-                      <InkBrushBackdrop direction="right" accentHex="#cbb06a" />
-                      <div className="relative z-10">
-                        <div className="font-display text-lg font-bold text-[#e5ca87]">
-                          No Scriptures Learned
-                        </div>
-                        <p className="text-[11px] text-[#cfc6b6] mt-0.5 leading-snug">
-                          Claim Martial Arts from Combat Rewards, Mystery Events, or Merchants.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  equippedArts.map((art, idx) => {
-                    const affordable = player.ap >= art.apCost && player.qi >= (art.qiCost ?? 0);
-                    const upgraded = player.upgradedMartialArts.includes(art.id);
-                    const slotPos = ART_FAN_SLOTS[idx] ?? ART_FAN_SLOTS[1];
-                    return (
-                      <div
+                  ) : (
+                    equippedArts.map((art, idx) => (
+                      <TechniqueCard
                         key={art.id}
-                        className={`pointer-events-auto absolute ${slotPos} ink-slice-item`}
-                        style={{ '--stagger': idx } as React.CSSProperties}
+                        entry={art}
+                        artId={art.id}
+                        shortcut={idx + 1}
+                        angle={(idx - (equippedArts.length - 1) / 2) * 5}
+                        disabled={player.ap < art.apCost || player.qi < (art.qiCost ?? 0)}
+                        onClick={() => onSelectSkill(art.id)}
+                        onMouseEnter={() =>
+                          setPreview(
+                            computeDamagePreview(player, art, selectedEnemy, {
+                              isFirstAttack: isFirstAttackInBattle,
+                            }),
+                          )
+                        }
+                        onMouseLeave={() => setPreview(null)}
                       >
-                        <button
-                          type="button"
-                          disabled={!affordable}
-                          onClick={() => onSelectSkill(art.id)}
-                          onMouseEnter={() =>
-                            setPreview(
-                              computeDamagePreview(player, art, selectedEnemy, {
-                                isFirstAttack: isFirstAttackInBattle,
-                              }),
-                            )
-                          }
-                          onMouseLeave={() => setPreview(null)}
-                          className={`group relative flex items-center gap-3.5 h-[52px] w-[292px] pl-2.5 pr-11 text-left transition-transform duration-150 ${
-                            affordable
-                              ? 'cursor-pointer hover:translate-x-2.5 hover:scale-[1.03]'
-                              : 'opacity-45 cursor-not-allowed'
-                          }`}
-                        >
-                          <InkBrushBackdrop
-                            direction="right"
-                            active={affordable}
-                            accentHex={art.accentHex}
-                          />
-                          <KeycapBadge
-                            label={String(idx + 1)}
-                            accentHex={affordable ? art.accentHex : '#7b7468'}
-                            solid={affordable && idx === 0}
-                            muted={!affordable}
-                          />
-                          <div className="relative z-10 min-w-0 flex-1">
-                            <div
-                              className="font-display text-[22px] font-bold leading-none truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"
-                              style={{ color: affordable ? art.accentHex : '#a8a094' }}
-                            >
-                              {art.name}
-                              {upgraded ? ' +' : ''}
-                            </div>
-                            <div className="text-[10px] text-[#d6cebf] mt-0.5 truncate">
-                              <span style={{ color: DAMAGE_TYPE_META[art.damageType].colorHex }}>
-                                {DAMAGE_TYPE_META[art.damageType].label}
-                              </span>
-                              {' · '}
-                              <span className="font-mono-tabular">{art.apCost} AP</span>
-                              {art.qiCost ? (
-                                <span className="font-mono-tabular text-[#9ad5e0]">
-                                  {' · '}
-                                  {art.qiCost} Qi
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </>
-            )}
-
-            {/* SUB-FAN: Consumables */}
-            {submenu === 'items' && (
-              <>
-                <div
-                  className="pointer-events-auto absolute -left-[220px] -top-[70px] -rotate-[9deg] ink-slice-item"
-                  style={{ '--stagger': 0 } as React.CSSProperties}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSubmenu('root')}
-                    className="group relative flex items-center justify-end gap-3 h-[44px] w-[186px] pr-3 pl-5 text-right cursor-pointer transition-transform duration-150 hover:-translate-x-2 hover:scale-[1.03]"
-                  >
-                    <InkBrushBackdrop direction="left" accentHex="#cbb06a" subtle />
-                    <div className="relative z-10">
-                      <div className="font-display text-[20px] font-semibold leading-none text-[#e5ca87]">
-                        ← Back
-                      </div>
-                      <div className="text-[10px] text-[#bfb5a4] mt-0.5">Commands</div>
-                    </div>
-                    <KeycapBadge label="Esc" accentHex="#cbb06a" />
-                  </button>
-                </div>
-
-                {ownedConsumables.length === 0 ? (
-                  <div className="pointer-events-auto absolute left-[88px] -top-[20px] -rotate-[2deg] ink-slice-item">
-                    <div className="relative px-6 py-4 w-[265px]">
-                      <InkBrushBackdrop direction="right" accentHex="#82bec9" />
-                      <div className="relative z-10">
-                        <div className="font-display text-lg font-bold text-[#d9f3f8]">Satchel Empty</div>
-                        <p className="text-[11px] text-[#b4c6cb] mt-0.5">No vials or elixirs remaining.</p>
-                      </div>
-                    </div>
-                  </div>
+                        {player.upgradedMartialArts.includes(art.id) ? '+ ' : ''}
+                        {DAMAGE_TYPE_META[art.damageType].label} · {art.apCost} AP{' '}
+                        {art.qiCost ? ' · ' + art.qiCost + ' Qi' : ''}
+                      </TechniqueCard>
+                    ))
+                  )
+                ) : ownedConsumables.length === 0 ? (
+                  <div className="empty-hand">Satchel empty. No vials or elixirs remaining.</div>
                 ) : (
                   ownedConsumables.map((cid, idx) => {
                     const c = CONSUMABLES[cid];
-                    const qty = player.consumables[cid] ?? 0;
-                    const slotPos = ITEM_FAN_SLOTS[idx] ?? ITEM_FAN_SLOTS[1];
                     return (
-                      <div
+                      <TechniqueCard
                         key={cid}
-                        className={`pointer-events-auto absolute ${slotPos} ink-slice-item`}
-                        style={{ '--stagger': idx } as React.CSSProperties}
+                        entry={c}
+                        shortcut={idx + 1}
+                        angle={(idx - (ownedConsumables.length - 1) / 2) * 5}
+                        onClick={() => {
+                          onUseConsumable(cid);
+                          setSubmenu('root');
+                        }}
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onUseConsumable(cid);
-                            setSubmenu('root');
-                          }}
-                          title={c.description}
-                          className="group relative flex items-center gap-3.5 h-[50px] w-[274px] pl-2.5 pr-11 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
-                        >
-                          <InkBrushBackdrop direction="right" active accentHex={c.accentHex} />
-                          <KeycapBadge label={String(idx + 1)} accentHex="#82bec9" />
-                          <div className="relative z-10 min-w-0">
-                            <div className="font-display text-[21px] font-bold leading-none text-[#f2ece1] truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
-                              {c.name}
-                            </div>
-                            <div className="text-[10px] text-[#a9c7cf] mt-0.5 font-mono-tabular">
-                              ×{qty} · {c.isOffensive ? selectedEnemy?.name : 'Self'}
-                            </div>
-                          </div>
-                        </button>
-                      </div>
+                        ×{player.consumables[cid]} · {c.isOffensive ? selectedEnemy?.name : 'Self'}
+                      </TechniqueCard>
                     );
                   })
                 )}
-              </>
+              </div>
             )}
           </div>
         </div>
@@ -971,76 +800,25 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         </div>
       )}
       <div className="battle-footer flex flex-col md:flex-row md:items-end justify-between gap-2.5">
-        {/* Compact Lin Feng Info Block (Slightly Smaller) */}
-        <div className="pointer-events-auto relative border border-[#cbb06a]/40 bg-[#090c11]/94 px-2.5 py-2 min-w-[232px] max-w-[266px]">
-          <CornerOrnaments tone="brass" size={8} />
-          <div className="flex items-center gap-2.5">
-            <CharacterPortrait
-              characterId="player"
-              sizeClass="w-10 h-10"
-              tone="brass"
-              active={isPlayerTurn}
-            />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="font-display text-sm font-bold text-[#f2ece1] truncate">
-                  {player.name}
-                </span>
-                <div className="flex items-center gap-2 font-mono-tabular text-[10px]">
-                  {player.shield > 0 && (
-                    <span className="flex items-center gap-0.5 text-[#82bec9]">
-                      <Shield className="w-3 h-3" />
-                      {player.shield}
-                    </span>
-                  )}
-                  <span className="text-[#cbb06a]">{player.gold}g</span>
-                </div>
-              </div>
-
-              {/* HP Bar */}
-              <div className="mt-0.5 flex items-center justify-between text-[10px] font-mono-tabular text-[#e2dcd1]">
-                <span>HP</span>
-                <span>
-                  {player.hp}/{player.maxHp}
-                </span>
-              </div>
-              <div className="h-1.5 w-full bg-[#191e26]">
-                <div
-                  className="h-full bg-[#76ab9d] transition-all duration-200"
-                  style={{ width: `${Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100))}%` }}
-                />
-              </div>
-
-              {/* Qi Bar */}
-              <div className="mt-1 flex items-center justify-between text-[9px] font-mono-tabular text-[#9ad5e0]">
-                <span>Qi</span>
-                <span>
-                  {player.qi}/{player.maxQi}
-                </span>
-              </div>
-              <div className="h-1 w-full bg-[#191e26]">
-                <div
-                  className="h-full bg-[#82bec9] transition-all duration-200"
-                  style={{ width: `${qiPct}%` }}
-                />
-              </div>
-
-              {/* Martial Momentum Bar */}
-              <div className="mt-1 flex items-center justify-between text-[9px] font-mono-tabular text-[#e5ca87]">
-                <span>{momentumPct >= 100 ? 'MOMENTUM MAX!' : 'Momentum'}</span>
-                <span>{Math.round(momentumPct)}/100</span>
-              </div>
-              <div className="h-1 w-full bg-[#191e26]">
-                <div
-                  className={`h-full transition-all duration-200 ${
-                    momentumPct >= 100 ? 'bg-[#f5e1a8]' : 'bg-[#d9793b]'
-                  }`}
-                  style={{ width: `${momentumPct}%` }}
-                />
-              </div>
-            </div>
+        <div className="stage-mark hero pointer-events-auto" style={{ left: heroLane * 100 + '%' }}>
+          <strong>
+            {player.name}{' '}
+            {player.shield > 0 && (
+              <span className="inline-flex items-center text-[#96e6fc]">
+                <Shield size={14} />
+                {player.shield}
+              </span>
+            )}
+          </strong>
+          <div className="life-track">
+            <i style={{ width: Math.min(100, (100 * player.hp) / player.maxHp) + '%' }} />
+            <b>
+              {player.hp}/{player.maxHp}
+            </b>
           </div>
-
+          <div className="posture-track">
+            <i style={{ width: qiPct + '%', background: '#78def7' }} />
+          </div>
           {/* AP Diamonds + Intent + Chain */}
           <div className="mt-1.5 flex items-center justify-between text-[10px]">
             <div className="flex items-center gap-1">
@@ -1122,7 +900,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         {/* Center-Right: Damage Preview + Combat Log Toggle */}
         <div className="hidden md:flex flex-col items-end gap-2">
           {isPlayerTurn && preview && (
-            <div className="border border-[#cbb06a]/55 bg-[#0c0a09]/92 px-3.5 py-2 text-right shadow-[0_12px_28px_rgba(0,0,0,0.72)] max-w-[260px]">
+            <div className="damage-estimate border border-[#cbb06a]/55 bg-[#0c0a09]/92 px-3.5 py-2 text-right shadow-[0_12px_28px_rgba(0,0,0,0.72)] max-w-[260px]">
               <div className="text-[10px] uppercase tracking-[0.18em] text-[#cbb06a]">{preview.label}</div>
               {preview.maxDamage > 0 ? (
                 <div className="font-mono-tabular text-sm font-bold text-[#f5ecd7]">

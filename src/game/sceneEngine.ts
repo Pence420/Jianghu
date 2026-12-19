@@ -1,3 +1,4 @@
+import { InkStage, lane, laneZ } from './inkStage';
 import { SkillEffects } from './skillEffects';
 import type { MartialArtDef } from './types';
 import { ActorLibrary } from './actors';
@@ -244,6 +245,10 @@ export class SceneEngine {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  private stage = new InkStage();
+  private get viewCamera() {
+    return this.stage.visible ? this.stage.camera : this.camera;
+  }
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
   private inkPass: ShaderPass | null = null;
@@ -327,7 +332,7 @@ export class SceneEngine {
     const rect = this.renderer.domElement.getBoundingClientRect();
     _ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-    _raycaster.setFromCamera(_ndc, this.camera);
+    _raycaster.setFromCamera(_ndc, this.viewCamera);
 
     const candidates: { uid: string; root: THREE.Object3D }[] = [];
     this.enemyRigs.forEach((rig, uid) => {
@@ -389,6 +394,7 @@ export class SceneEngine {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
+    this.scene.add(this.stage);
     const fogColor = new THREE.Color().setRGB(0.055, 0.085, 0.095, THREE.LinearSRGBColorSpace);
     this.scene.background = fogColor;
     this.fog = new THREE.FogExp2(fogColor.getHex(), 0.011);
@@ -501,14 +507,21 @@ export class SceneEngine {
     if (this.dropletMesh.instanceColor) this.dropletMesh.instanceColor.needsUpdate = true;
     this.scene.add(this.dropletMesh);
 
-    const slashOuterGeo = new THREE.CylinderGeometry(1.42, 1.42, 0.58, 22, 1, true, 0, Math.PI * 0.96);
-    const slashInnerGeo = new THREE.CylinderGeometry(1.44, 1.44, 0.18, 22, 1, true, 0.08, Math.PI * 0.8);
+    // Crescent brush silhouettes drawn in the camera-facing YZ plane.
+    const crescent = (thickness: number) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(-1.22, -0.33);
+      shape.quadraticCurveTo(-0.2, 0.67, 1.34, -0.12);
+      shape.quadraticCurveTo(-0.24, 0.67 - thickness, -1.22, -0.33);
+      return new THREE.ShapeGeometry(shape, 32);
+    };
+    const slashOuterGeo = crescent(0.47);
+    const slashInnerGeo = crescent(0.19);
     for (let i = 0; i < 10; i++) {
       const group = new THREE.Group();
       group.visible = false;
       const inkMat = new THREE.MeshBasicMaterial({
         color: 0x090a0d,
-        alphaMap: this.textures.inkSlashAlpha,
         transparent: true,
         opacity: 0.92,
         side: THREE.DoubleSide,
@@ -516,13 +529,15 @@ export class SceneEngine {
       });
       const accentMat = new THREE.MeshBasicMaterial({
         color: 0xcbb06a,
-        alphaMap: this.textures.inkSlashAlpha,
         transparent: true,
         opacity: 0.72,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      group.add(new THREE.Mesh(slashOuterGeo, inkMat), new THREE.Mesh(slashInnerGeo, accentMat));
+      const edge = new THREE.Mesh(slashInnerGeo, accentMat);
+      edge.position.set(0.04, 0.02, 0.01);
+      edge.renderOrder = 2;
+      group.add(new THREE.Mesh(slashOuterGeo, inkMat), edge);
       this.scene.add(group);
       this.slashPool.push({
         active: false,
@@ -842,19 +857,8 @@ export class SceneEngine {
     this.enemyMotions.clear();
     this.enemyTrails.clear();
 
-    const positions: THREE.Vector3[] =
-      specs.length === 1
-        ? [new THREE.Vector3(0, 0, -3.45)]
-        : specs.length === 2
-          ? [new THREE.Vector3(-2.05, 0, -3.25), new THREE.Vector3(2.05, 0, -3.25)]
-          : [
-              new THREE.Vector3(-2.45, 0, -3.1),
-              new THREE.Vector3(0, 0, -3.75),
-              new THREE.Vector3(2.45, 0, -3.1),
-            ];
-
     specs.forEach((spec, idx) => {
-      const pos = positions[idx] ?? positions[0];
+      const pos = new THREE.Vector3(0, 0, laneZ(lane(idx, specs.length)));
       const rig = createEnemyActorRig(spec.archetypeId, spec.uid, this.textures);
       rig.root.position.copy(pos);
       rig.root.lookAt(0, 0, 3.65);
@@ -951,12 +955,9 @@ export class SceneEngine {
     }
   }
 
-  private comboImpacts: { time: number; target: THREE.Vector3; art: MartialArtDef; angle: number }[] =
-    [];
+  private comboImpacts: { time: number; target: THREE.Vector3; art: MartialArtDef; angle: number }[] = [];
   private performanceShot?: {
-    clip: AnimationClipName;
     until: number;
-    target: THREE.Vector3;
     ranged: boolean;
   };
   private weaponClass: WeaponClass = 'jian';
@@ -999,7 +1000,7 @@ export class SceneEngine {
     }));
     const contact = (ranged ? 0 : approach) + duration * beats[beats.length - 1] + flight;
     const finish = ranged ? Math.max(duration, contact) : approach + duration + 0.28 / speed;
-    this.performanceShot = { clip, until: this.elapsed + finish, target, ranged };
+    this.performanceShot = { until: this.elapsed + finish, ranged };
     rig.root.lookAt(target.x, 0, target.z);
     this.playerTrail.mat.color.set(accent);
     this.playerTrail.activeTimer =
@@ -1025,7 +1026,11 @@ export class SceneEngine {
       m.pendingClip = clip;
       const close = clip === 'iron_mountain_shoulder' || clip.includes('palm');
       const distance = close ? 0.83 : this.weaponClass === 'qiang' ? 2.29 : 1.34;
-      m.targetPos.set(target.x, 0, target.z + distance);
+      // Step onto the foreground plane when lunging past another opponent.
+      const pass = Array.from(this.enemyMotions.values()).some(
+        (other) => other.alive && other.homePos.z > target.z,
+      );
+      m.targetPos.set(pass ? 0.84 : target.x, 0, target.z + distance);
       rig.anim.play('forward_dash', 0.07, speed, false);
       this.spawnInkDroplets(m.homePos.x, 0.15, m.homePos.z, accent, 12, 0.7);
     }
@@ -1236,7 +1241,7 @@ export class SceneEngine {
       const pos = m?.homePos ?? new THREE.Vector3(0, 0, -3.45);
       _projVec.set(pos.x, 2.45, pos.z);
     }
-    _projVec.project(this.camera);
+    _projVec.project(this.viewCamera);
     if (!Number.isFinite(_projVec.x) || !Number.isFinite(_projVec.y) || _projVec.z > 1) {
       return { x: target === 'player' ? 36 : 55, y: target === 'player' ? 58 : 34 };
     }
@@ -1246,20 +1251,8 @@ export class SceneEngine {
     };
   }
 
-  /** Anchors the Clair Obscur radial ink-brush menu near Lin Feng's torso/shoulder */
-  public getPlayerHubScreenPosition(): { x: number; y: number } {
-    _projVec.set(this.playerMotion.homePos.x + 0.25, 1.24, this.playerMotion.homePos.z);
-    _projVec.project(this.camera);
-    if (!Number.isFinite(_projVec.x) || !Number.isFinite(_projVec.y) || _projVec.z > 1) {
-      return { x: 40, y: 54 };
-    }
-    return {
-      x: THREE.MathUtils.clamp((_projVec.x * 0.5 + 0.5) * 100, 35, 52),
-      y: THREE.MathUtils.clamp((-_projVec.y * 0.5 + 0.5) * 100, 46, 59),
-    };
-  }
-
   private spawnInkSlash(x: number, y: number, z: number, hex: string, scale = 1.0) {
+    this.stage.impact(z, hex, scale);
     const slot = this.slashPool.find((s) => !s.active) ?? this.slashPool[0];
     slot.active = true;
     slot.life = 0;
@@ -1267,12 +1260,8 @@ export class SceneEngine {
     slot.baseScale = scale;
     slot.spinSpeed = (Math.random() > 0.5 ? 1 : -1) * (5 + Math.random() * 1.8);
     slot.group.visible = true;
-    slot.group.position.set(x, y, z);
-    slot.group.rotation.set(
-      (Math.random() - 0.5) * 0.8,
-      Math.random() * Math.PI * 2,
-      (Math.random() - 0.5) * 0.9,
-    );
+    slot.group.position.set(x + 0.62, y, z);
+    slot.group.rotation.set(0, Math.PI / 2, slot.spinSpeed > 0 ? -0.72 : 0.72, 'YXZ');
     slot.group.scale.setScalar(scale * 0.72);
     slot.inkMat.opacity = 0.92;
     slot.accentMat.color.set(hex);
@@ -1347,12 +1336,12 @@ export class SceneEngine {
         (s === 0 || s === segs ? 0 : (Math.random() - 0.5) * 0.45);
       const w = 0.08 * (1 - t * 0.35);
       const v0 = s * 6;
-      arr[v0] = px - w;
+      arr[v0] = px;
       arr[v0 + 1] = py;
-      arr[v0 + 2] = pz;
-      arr[v0 + 3] = px + w;
+      arr[v0 + 2] = pz - w;
+      arr[v0 + 3] = px;
       arr[v0 + 4] = py;
-      arr[v0 + 5] = pz;
+      arr[v0 + 5] = pz + w;
     }
     posAttr.needsUpdate = true;
   }
@@ -1400,12 +1389,7 @@ export class SceneEngine {
       if (m.timer >= m.strikeDur) {
         m.phase = 'return';
         m.timer = 0;
-        rig.anim.play(
-          m.targetPos.equals(m.homePos) ? 'combat_idle' : 'forward_dash',
-          0.12,
-          speed,
-          false,
-        );
+        rig.anim.play(m.targetPos.equals(m.homePos) ? 'combat_idle' : 'forward_dash', 0.12, speed, false);
       }
     } else if (m.phase === 'return') {
       m.timer += dt;
@@ -1424,7 +1408,7 @@ export class SceneEngine {
       rig.root.position.set(
         m.homePos.x + (isPlayer ? Math.sin(m.dodgeOffset * Math.PI) * -0.95 : 0),
         m.homePos.y,
-        m.homePos.z,
+        m.homePos.z + (isPlayer ? 0.52 * Math.sin(m.dodgeOffset * Math.PI) : 0),
       );
     }
 
@@ -1453,6 +1437,7 @@ export class SceneEngine {
       rig.shieldOrb.rotation.y = this.elapsed * 0.8;
     }
 
+    rig.contactShadow.scale.setScalar(this.stage.visible ? 1.43 : 1);
     const ringMat = rig.targetRing.material as THREE.MeshBasicMaterial;
     if (isPlayer) {
       ringMat.opacity = this.cameraMode === 'combat_player' && m.alive ? 0.42 : 0;
@@ -1467,10 +1452,31 @@ export class SceneEngine {
 
   private updateScene(dt: number) {
     this.skyUniforms.time.value = this.elapsed;
-    this.world.update(this.elapsed, dt);
+    const side = this.cameraMode.startsWith('combat') && ![1, 2].includes(this.inspection);
+    this.world.group.visible = this.skyMesh.visible = !side;
+    this.stage.visible = side;
+    if (side) {
+      const shot = this.performanceShot;
+      const track =
+        shot && this.elapsed < shot.until && !shot.ranged
+          ? -0.37
+          : this.cameraMode === 'combat_enemy'
+            ? 0.31
+            : 0;
+      this.stage.update(
+        this.camera.aspect,
+        this.activeBiome,
+        this.elapsed,
+        dt,
+        this.shakeIntensity,
+        track,
+        this.biomePhase2Override,
+      );
+    } else this.world.update(this.elapsed, dt);
     this.skills.tick(dt);
     while (this.comboImpacts.length && this.comboImpacts[0].time <= this.elapsed) {
       const beat = this.comboImpacts.shift()!;
+      this.stage.impact(beat.target.z, beat.art.accentHex, 0.82);
       this.skills.burst(beat.art, beat.target, this.getSpeedMultiplier(), beat.angle);
       this.spawnInkDroplets(beat.target.x, 1.26, beat.target.z, beat.art.accentHex, 13, 1.24);
     }
@@ -1573,7 +1579,7 @@ export class SceneEngine {
         continue;
       }
       const p = s.life / s.maxLife;
-      s.group.rotation.y += s.spinSpeed * dt;
+      s.group.rotation.z += s.spinSpeed * dt * 0.38;
       s.group.scale.setScalar(s.baseScale * (0.75 + p * 0.48));
       s.inkMat.opacity = (1 - p) * 0.92;
       s.accentMat.opacity = (1 - p) * 0.72;
@@ -1612,12 +1618,14 @@ export class SceneEngine {
       b.mat.opacity = 1 - b.life / b.maxLife;
     }
 
-    // Dynamic Camera Choreography
+    if (side) {
+      this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.9);
+      return;
+    }
+    // Perspective remains available for model inspection and non-combat scenes.
     const focusMotion =
       (this.focusEnemyUid ? this.enemyMotions.get(this.focusEnemyUid) : null) ??
       (this.selectedEnemyUid ? this.enemyMotions.get(this.selectedEnemyUid) : null);
-    const fx = focusMotion?.homePos.x ?? 0;
-    const fz = focusMotion?.homePos.z ?? -3.45;
 
     if (this.cameraMode === 'title') {
       const ang = Math.sin(this.elapsed * 0.22) * 0.42;
@@ -1626,73 +1634,15 @@ export class SceneEngine {
     } else if (this.cameraMode === 'map') {
       _camGoal.set(Math.sin(this.elapsed * 0.14) * 2.2, 5.4, 11.2);
       _lookGoal.set(0, 2.4, -7.0);
-    } else if (this.cameraMode === 'combat_attack') {
-      _camGoal.set(fx * 0.4 + 3.4, 2.15, 2.6);
-      _lookGoal.set(fx * 0.7, 1.35, fz + 0.6);
-    } else if (this.cameraMode === 'combat_enemy') {
-      _camGoal.set(-4.65, 2.12, 6.75);
-      _lookGoal.set(fx * 0.55, 1.04, .55);
-    } else if (this.cameraMode === 'combat_counter') {
-      _camGoal.set(-3.1, 1.85, 2.1);
-      _lookGoal.set(fx * 0.65, 1.35, fz * 0.35);
-    } else if (this.cameraMode === 'combat_boss_phase2') {
-      _camGoal.set(2.3, 1.7, 0.9);
-      _lookGoal.set(fx, 1.85, fz);
-    } else if (this.enemyRigs.size === 1 && this.camera.aspect >= 1.3) {
-      // Frame the fighters on opposite sides of the command wheel.
-      const spread = Math.atan(.263 * Math.min(this.camera.aspect, 2.2));
-      const heading = spread + Math.asin(3.9 * Math.sin(2 * spread) / 7.1);
-      _camGoal.set(3.9*Math.sin(heading+spread), 1.58, 3.65+3.9*Math.cos(heading+spread));
-      _lookGoal.set(_camGoal.x-7*Math.sin(heading), .82, _camGoal.z-7*Math.cos(heading));
     } else {
-      // Over-the-shoulder Clair Obscur combat framing (hero left-of-center, room for angled radial fan)
-      _camGoal.set(2.67, 1.68, 6.46);
-      _lookGoal.set(fx * 0.45 - .56, 1.16, -1.65);
-    }
-
-    const shot = this.performanceShot;
-    if (shot && this.elapsed < shot.until && this.camera.aspect >= 1) {
-      const { clip, target, ranged } = shot;
-      const high = clip === 'solstice_thunder_arc' || clip === 'crimson_lotus';
-      const low = clip === 'azure_dragon_slash' || clip === 'iron_mountain_shoulder';
-      const reverse =
-        clip === 'shadow_blade' ||
-        clip === 'blood_moon_flurry' ||
-        clip === 'jade_frost_needle' ||
-        clip === 'thunder_palm';
-      const side = reverse ? -1 : 1;
-      if (ranged) {
-        _camGoal.set(side * 2.05, 1.65, 5.15);
-        _lookGoal.set(target.x * 0.22, 1.29, 2.25);
-      } else {
-        _camGoal.set(
-          target.x + side * (high ? 3.65 : 3.12),
-          high ? 3.42 : low ? 0.86 : 1.67,
-          target.z + 2.32,
-        );
-        _lookGoal.set(target.x, high ? 1.22 : 1.05, target.z + 0.7);
-      }
-    }
-    if (this.camera.aspect < 1 && this.cameraMode.startsWith('combat')) {
-      _camGoal.x *= 0.44;
-      _camGoal.z += 0.65;
-      _lookGoal.x *= 0.52;
-      _lookGoal.y -= 0.35;
-    }
-    if (this.inspection) {
-      if (this.inspection === 3) {
-        _camGoal.set(8.2, 1.5, .65);
-        _lookGoal.set(0, 1, .1);
-      } else {
-        const player = this.inspection === 1;
-        const angle = this.elapsed * .39;
-        const center = player ? this.playerRig.root.position : focusMotion?.homePos;
-        const z = center?.z ?? -3.45;
-        const x = center?.x ?? 0;
-        const radius = player ? 3.13 : 3.86;
-        _camGoal.set(x + radius*Math.sin(angle), 1.18, z + radius*Math.cos(angle));
-        _lookGoal.set(x, player ? .96 : 1.12, z);
-      }
+      const player = this.inspection === 1;
+      const angle = this.elapsed * 0.39;
+      const center = player ? this.playerRig.root.position : focusMotion?.homePos;
+      const z = center?.z ?? laneZ(lane(0, 1));
+      const x = center?.x ?? 0;
+      const radius = player ? 3.13 : 3.86;
+      _camGoal.set(x + radius * Math.sin(angle), 1.18, z + radius * Math.cos(angle));
+      _lookGoal.set(x, player ? 0.96 : 1.12, z);
     }
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 4.8, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camGoal.y, 4.8, dt);
@@ -1734,9 +1684,10 @@ export class SceneEngine {
       if (!this.contextLost && gl && !gl.isContextLost()) {
         try {
           if (this.composer && !this.isSoftwareGl) {
+            (this.composer.passes[0] as RenderPass).camera = this.viewCamera;
             this.composer.render();
           } else {
-            this.renderer.render(this.scene, this.camera);
+            this.renderer.render(this.scene, this.viewCamera);
           }
         } catch (error) {
           if (gl.isContextLost()) {
@@ -1787,6 +1738,7 @@ export class SceneEngine {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
 
+    this.stage.dispose();
     this.world.dispose();
     this.playerRig.dispose();
     this.scene.remove(this.playerTrail.mesh);

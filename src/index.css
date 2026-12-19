@@ -241,3 +241,124 @@
   .combat-overlay { position:fixed;bottom:4%;left:50%;width:min(94vw,430px);margin-left:max(-47vw,-215px);z-index:39 }
   .battle-footer .duel-wheel {top:62% !important}
 }
+
+/* Side-on battle stage. Marks align to each actor's home lane. */
+.stage-head {
+  position:fixed;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+  min-height:58px;padding:8px 2vw;gap:10px;color:#fff0ce;
+  background:linear-gradient(180deg,#08141afc,#0d2428f5);
+  box-shadow:0 5px 24px #02070db0;border-bottom:1px solid #9e8552;
+}
+.stage-head:after {content:"";position:absolute;bottom:3px;left:0;right:0;border-bottom:1px solid #c7ac6a52}
+.stage-head button:not(.stage-mark) {display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:#f8ead1;border-color:#ba9c5c66}
+.dojo .stage-head button {padding:8px 15px;font-size:14px;background-color:#0c181caa}
+.dojo .stage-head button:hover,.dojo .stage-head button[aria-pressed=true] {color:#0b1b21;background-color:#edcf91}
+.stage-title,.stage-stock,.stage-stock>span,.turn-strip,.stage-weakness,.intent-mark {
+  display:flex;align-items:center;gap:8px;
+}
+.stage-title {font-family:Georgia,serif;letter-spacing:.06em;font-size:19px}
+.stage-title i {width:6px;height:6px;background:#f6da98;rotate:45deg;margin:0 6px}
+.stage-title span,.stage-weakness,.turn-strip {font:11px system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#dfcda6}
+.stage-stock {font:bold clamp(13px,1.28vw,20px) Georgia,serif;gap:1.6vw;white-space:nowrap}
+.stage-stock svg {width:1.22em;height:1.22em;color:#f3ca72;filter:drop-shadow(1px 2px 1px #000)}
+.stage-stock span:first-child svg{color:#ec5965}
+.stage-stock span:nth-child(3) svg{color:#8be1ea}
+.stage-stock span:nth-child(4) svg{color:#ffa35d}
+.stage-stock span:nth-child(5) svg{color:#8edcb2}
+.turn-strip,.stage-weakness {position:fixed;top:59px;padding:8px 18px;background:#091418ed;box-shadow:0 3px 10px #0004;max-width:49vw;white-space:nowrap;font-size:10px;letter-spacing:.06em;pointer-events:auto}
+.turn-strip {left:0;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.turn-strip span,.stage-weakness span {overflow:hidden;text-overflow:ellipsis}
+.turn-strip span:first-child {color:#ffe7a7;font-weight:bold}
+.turn-strip span.enemy:first-child{color:#ff8989}
+.stage-weakness {right:0;gap:14px;clip-path:polygon(0 0,100% 0,100% 100%,12px 100%)}
+.stage-weakness b {font-weight:500}
+.stage-mark,.intent-mark {
+  position:fixed;transform:translateX(-50%);top:70%;width:clamp(180px,21vw,280px);
+  text-align:center;color:#fff5df;line-height:1.3;
+  text-shadow:0 1px 3px #000,0 0 5px #000;
+  padding:6px 12px 10px;background:linear-gradient(90deg,transparent,#06121aed 15%,#06121aed 85%,transparent);
+}
+.stage-mark {--vital:#56d6ca}
+.stage-mark.foe {--vital:#f15661}
+.stage-mark strong {display:block;font-family:Georgia,serif;font-size:clamp(13px,1.38vw,21px);line-height:1.15;font-weight:600}
+.stage-mark>span {font-size:12px;color:#eedbb3}
+.stage-mark.hero>div {justify-content:center;gap:12px}
+.stage-mark.hero>div:last-child {color:#e3ceaa;font-size:11px}
+.stage-mark.hero>div:last-child>div {justify-content:center}
+.stage-mark.foe:disabled {opacity:.45}
+.stage-mark.foe:enabled {cursor:pointer}
+.stage-mark.foe:hover strong,.stage-mark.foe[aria-pressed=true] strong {color:#ffe197}
+.intent-mark {
+ top:26%;width:max-content;font-size:13px;font-weight:bold;padding:6px 17px;
+ background:linear-gradient(90deg,transparent,#0a1118f5 12%,#0a1118f5 88%,transparent);
+ justify-content:center;
+}
+.intent-mark svg {flex-shrink:0}
+.seal-rule,.life-track,.posture-track {
+  position:relative;height:11px;background:#04090c;border:1px solid #d1b87a9c;margin:8px 0;
+  box-shadow:0 2px 5px #0009;
+}
+.life-track i,.posture-track i {display:block;height:100%;background:var(--vital);transition:width .26s}
+.life-track b {position:absolute;inset:50% 0 auto;transform:translateY(-50%);font:bold 16px Georgia,serif;paint-order:stroke fill;-webkit-text-stroke:3px #09141a}
+.posture-track {margin:0;height:4px;border:0}
+.posture-track i {background:#ecc67d}
+.seal-rule {height:3px;background:linear-gradient(90deg,transparent,var(--vital),transparent);border:0;margin:6px 0 2px}
+.seal-rule:after {content:"";display:block;position:absolute;left:50%;top:-2px;width:7px;height:7px;rotate:45deg;background:var(--vital);box-shadow:0 0 0 2px #06121a}
+.battle-stage .battle-footer {justify-content:flex-end}
+.battle-stage .battle-footer>div:nth-child(2) {z-index:34}
+.battle-stage .damage-estimate {position:fixed;right:1.5vw;top:14%}
+.battle-stage .combat-overlay {z-index:24}
+.damage-pop {z-index:42}
+@media(min-width:768px) {
+  .dojo .duel-wheel {left:47%;top:69%;transform:scale(min(1,calc(100vw / 1390px),calc(100vh / 730px)))}
+  .battle-stage .desktop-commands[data-submenu=root] {left:45%;top:68%;transform:translate(-50%,-50%);scale:min(1,calc(100vw / 1390px),calc(100vh / 780px))}
+  .battle-stage .desktop-commands[data-submenu=root]:not([data-count="1"]) {left:40%;top:73%;scale:min(.93,calc(100vw / 1880px),calc(100vh / 860px))}
+  .dojo .drill-repeat {position:fixed;bottom:1.8%;left:50%;transform:translateX(-50%);border:0;background:linear-gradient(90deg,transparent,#061017f7 12%,#061017f7 88%,transparent);padding:5px 33px}
+  .drill-repeat button {padding:7px 14px;cursor:pointer}
+}
+@media(max-width:1000px) {
+  .stage-title span,.stage-title i,.stage-stock span:nth-child(5){display:none}
+  .stage-mark {padding:5px}
+  .turn-strip,.stage-weakness {font-size:9px}
+}
+
+/* The fan exposes only the actions already in the loadout. */
+.dojo .duel-panel[aria-label=Skills] {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));
+  gap:11px;width:min(96vw,875px);right:50%;translate:50% 0;
+  background:linear-gradient(150deg,#132932f7,#060e14fa);box-shadow:0 18px 80px #000c
+}
+.duel-panel[aria-label=Skills]>div:first-child {grid-column:1/-1;padding:4px 12px}
+.technique {
+  position:relative;display:flex;flex-direction:column;align-items:center;
+  border:1px solid var(--tone);border-radius:6px;box-shadow:0 5px 15px #000a,inset 0 0 0 3px #0a1319;
+  background:linear-gradient(0deg,#0c171f,#1b2a31);padding:5px 5px 10px;cursor:pointer;
+  transition:transform .18s,box-shadow .18s;rotate:var(--angle);transform-origin:50% 110%
+}
+.technique .sigil {
+  width:100%;height:clamp(55px,10vh,91px);position:relative;display:grid;place-items:center;color:var(--tone);
+  background:radial-gradient(ellipse at 48% 80%,var(--tone),#11212a 86%);border-bottom:1px solid var(--tone);overflow:hidden
+}
+.sigil svg:first-child {position:absolute;width:100%;height:100%;inset:0}
+.sigil svg:last-child {position:relative;color:#fff4d6;filter:drop-shadow(0 2px 3px #051217)}
+.technique strong {font:600 16px/1.15 Georgia,serif;color:#fff2cc;padding:7px 2px;flex:1;display:grid;align-items:center}
+.technique>span {font-size:12px;color:var(--tone);text-transform:capitalize}
+.technique kbd {position:absolute;z-index:1;top:-6px;left:-6px;border-radius:50%;background:#101c29;border:1px solid var(--tone);color:#fff6dc;padding:3px 9px}
+.technique:disabled {filter:grayscale(.8);opacity:.68;cursor:not-allowed}
+.technique:enabled:is(:hover,:focus-visible),.duel-panel button.technique:enabled:hover {transform:translateY(-5px);box-shadow:0 0 20px color-mix(in srgb,var(--tone) 55%,transparent);background:#20313b;z-index:2}
+.battle-stage .desktop-commands:not([data-submenu=root]) {
+ left:50%;top:67%;
+}
+.desktop-commands:not([data-submenu=root])>div {width:0;height:0}
+.desktop-commands:not([data-submenu=root])>div>:not(.technique-hand){display:none}
+.technique-hand {position:absolute;bottom:0;left:0;translate:-50% 0;display:flex;gap:3px;justify-content:center;align-items:stretch}
+.technique-hand::before {content:"";position:absolute;inset:-55px -38px -20px;background:radial-gradient(ellipse,#050d17ed,transparent 73%);pointer-events:none}
+.technique-hand .empty-hand {position:relative}
+.technique-hand .sigil {max-height:10vh}
+.stage-mark.foe:focus-visible {outline:1px solid #efd699}
+.stage-mark.foe:focus:not(:focus-visible) {outline:none}
+.technique-hand .technique {width:min(13vw,175px)}
+.technique-hand .technique:enabled:hover {transform:translateY(-14px) scale(1.07)}
+.hand-back,.empty-hand {padding:8px 15px;background:#081319f5;border:1px solid #bfa567;color:#ffe2a4}
+.hand-back {position:absolute;bottom:calc(100% + 28px);left:50%;translate:-50% 0;white-space:nowrap;cursor:pointer}
+.empty-hand {width:min(40vw,300px);text-align:center}

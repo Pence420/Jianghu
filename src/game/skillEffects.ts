@@ -49,7 +49,8 @@ export class SkillEffects extends THREE.Group {
     const mesh = new THREE.InstancedMesh(arcs ? this.arc : this.shard, mat, arcs ? 2 + art.hits : 18);
     mesh.frustumCulled = false;
     mesh.position.copy(point);
-    mesh.rotation.z = angle;
+    // Local XY is the visible plane of the side-on duel.
+    mesh.rotation.set(0, Math.PI / 2, angle, 'YXZ');
     mesh.position.y += 1.03;
     mesh.userData.speed = speed;
     this.active.push({ mesh, art, age: 0 });

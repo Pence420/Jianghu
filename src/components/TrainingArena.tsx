@@ -1,3 +1,6 @@
+import { TechniqueCard } from './TechniqueCard';
+import { DrillMarks } from './StageMarks';
+import { Swords, ScanEye, Settings2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { DefenseControls, DuelWheel } from './DuelControls';
 import {
@@ -165,8 +168,8 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
     return () => window.removeEventListener('keydown', keydown, true);
   });
   return (
-    <section className="pointer-events-none absolute inset-0 safe-area-pad flex flex-col justify-between text-[#f6ebd4]">
-      <header className="pointer-events-auto flex items-start justify-between gap-2">
+    <section className="dojo pointer-events-none absolute inset-0 safe-area-pad flex flex-col justify-between text-[#f6ebd4]">
+      <header className="stage-head pointer-events-auto">
         <button className="shrink-0 border border-[#cbb06a]/60 bg-black/75 px-3 py-3" onClick={onExit}>
           ← Exit
         </button>
@@ -184,11 +187,9 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
             ))}
           </div>
         ) : (
-          <div className="bg-[#090e14]/85 border-b border-[#cbb06a] px-3 py-2 text-center">
-            <div className="font-display font-bold text-lg leading-none sm:text-2xl">{tpl.name}</div>
-            <div className="text-[11px] text-[#dfc289]">
-              {activePattern.name} · ×{activePattern.hits}
-            </div>
+          <div className="stage-title">
+            <Swords size={19} /> Training Arena <i />{' '}
+            <span>{BIOME_OPTIONS.find((b) => b.id === sandboxBiome)?.label}</span>
           </div>
         )}
         {!view ? (
@@ -198,25 +199,32 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
               className="border border-[#cbb06a]/60 bg-black/75 px-3 py-3"
               onClick={() => setView(1)}
             >
-              Inspect
+              <ScanEye size={15} /> Inspect
             </button>
             <button
               disabled={busy}
               className="shrink-0 border border-[#cbb06a]/60 bg-black/75 px-3 py-3"
               onClick={() => setPanel('Arena')}
             >
-              Arena
+              <Settings2 size={15} /> Arena
             </button>
           </div>
         ) : (
           <div className="w-16" />
         )}
       </header>
+      {!busy && !view && !panel && (
+        <DrillMarks
+          weapon={activeWeapon.name}
+          name={tpl.name}
+          attack={activePattern.name + ' · ×' + activePattern.hits}
+        />
+      )}
       {!busy && !view && !panel && <DuelWheel commands={commands} />}
       {panel && (
         <div className="pointer-events-auto fixed inset-0 z-40 bg-black/25" onClick={() => setPanel(null)}>
           <div className="duel-panel" role="dialog" aria-label={panel} onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center sticky -top-4 bg-[#090d12] border-b border-[#cbb06a]/40 mb-2">
+            <div className="flex justify-between items-center sticky z-10 -top-4 bg-[#090d12] border-b border-[#cbb06a]/40 mb-2">
               <h2 className="font-display text-3xl font-bold">{panel}</h2>
               <button className="px-3 text-[#e5ca87]" onClick={() => setPanel(null)}>
                 Close ×
@@ -226,16 +234,9 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
               ALL_ART_IDS.map((id) => {
                 const art = ALL_MARTIAL_ARTS[id];
                 return (
-                  <button
-                    className="w-full flex justify-between items-center border-b border-white/10 text-left"
-                    key={id}
-                    onClick={() => attack(id)}
-                  >
-                    <span className="font-display text-xl font-bold">{art.name}</span>
-                    <span className="text-xs" style={{ color: art.accentHex }}>
-                      {art.damageType} · ×{art.hits}
-                    </span>
-                  </button>
+                  <TechniqueCard key={id} entry={art} artId={id} onClick={() => attack(id)}>
+                    {art.damageType} · ×{art.hits}
+                  </TechniqueCard>
                 );
               })}
             {panel === 'Weapons' &&
@@ -379,20 +380,26 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
         {view >= 2 && (
           <label className="pointer-events-auto bg-black/85 border-b border-[#dfc289] px-4 py-2">
             <span className="text-xs tracking-widest uppercase text-[#dfc289] mr-3">Opponent</span>
-            <select className="bg-[#10151d] p-2" value={selectedEnemyId}
-              onChange={e => onChangeEnemy(e.target.value as EnemyArchetypeId)}>
-              {ALL_ENEMY_IDS.map(id => <option key={id} value={id}>{ENEMY_TEMPLATES[id].name}</option>)}
+            <select
+              className="bg-[#10151d] p-2"
+              value={selectedEnemyId}
+              onChange={(e) => onChangeEnemy(e.target.value as EnemyArchetypeId)}
+            >
+              {ALL_ENEMY_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {ENEMY_TEMPLATES[id].name}
+                </option>
+              ))}
             </select>
           </label>
         )}
         {!busy && !view && (
-          <div className="flex max-w-full items-center gap-3 border-l-2 border-[#e5ca87] bg-[#090c10]/90 px-3 py-2 text-xs">
+          <div className="drill-repeat flex max-w-full items-center gap-3 border-l-2 border-[#e5ca87] bg-[#090c10]/90 px-3 py-2 text-xs">
             <div className="min-w-0">
-              <div className="text-[#e5ca87] truncate">
-                {activeWeapon.name} · {activeArt.name}
-              </div>
+              <div className="text-[#e5ca87] truncate">{activeArt.name}</div>
               <div className="text-[#bdd1c9]">
-                {stats.lastFeedback ?? (preview ? preview.minDamage + '–' + preview.maxDamage + ' DMG' : '')}{' '}
+                {stats.lastFeedback ??
+                  (preview ? preview.minDamage + '–' + preview.maxDamage + ' DMG' : '')}{' '}
                 · Streak {stats.streak}
               </div>
             </div>

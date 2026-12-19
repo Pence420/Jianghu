@@ -1,0 +1,464 @@
+import * as THREE from 'three';
+import type { ArenaBiomeId } from './rogueliteEngine';
+
+// Stable positions are shared with the HUD, including when a middle opponent falls.
+export function lane(index: number, count: number) {
+  return count === 1 ? 0.81 : count === 2 ? 0.71 + 0.17 * index : 0.625 + 0.14 * index;
+}
+export const heroLane = 0.19;
+const span = 10.2;
+export const laneZ = (fraction: number) => 3.65 - (fraction - heroLane) * span;
+const colors = {
+  bamboo_mist: ['#092734', '#568a81', '#ffdda2', '#163e44', '#122f31', '#cf4332'],
+  amber_shrine: ['#532e48', '#df8961', '#ffe9aa', '#773e48', '#3f2537', '#ffad39'],
+  crimson_pavilion: ['#250f28', '#aa4054', '#ffab74', '#511d33', '#2e152a', '#db2848'],
+  silver_moon: ['#101b3c', '#5975a3', '#e2fbff', '#243760', '#172645', '#dfa2bd'],
+};
+
+function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId) {
+  const c = canvas.getContext('2d')!;
+  const [night, haze, light, peak, base, red] = colors[biome];
+  let seed = 551 + layer;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const r = (a: number, b: number) => a + (b - a) * random();
+  type Paint = string | CanvasGradient;
+  const rect = (x: number, y: number, w: number, h: number, col: Paint) => {
+    c.fillStyle = col;
+    c.fillRect(x, y, w, h);
+  };
+  const grad = (top: number, bottom: number, ...cols: string[]) => {
+    const g = c.createLinearGradient(0, top, 0, bottom);
+    cols.forEach((s, i) => g.addColorStop(i / (cols.length - 1), s));
+    return g;
+  };
+  function shape(d: string, col: Paint, w = 0) {
+    const p = new Path2D(d);
+    if (w) {
+      c.lineWidth = w;
+      c.strokeStyle = col;
+      c.stroke(p);
+    } else {
+      c.fillStyle = col;
+      c.fill(p);
+    }
+  }
+  function oval(x: number, y: number, a: number, b: number, col: Paint, tilt = 0) {
+    c.beginPath();
+    c.ellipse(x, y, a, b, tilt, 0, Math.PI * 2);
+    c.fillStyle = col;
+    c.fill();
+  }
+  function glow(x: number, y: number, size: number, col: string) {
+    const g = c.createRadialGradient(x, y, 0, x, y, size);
+    g.addColorStop(0, col);
+    g.addColorStop(1, col.slice(0, 7) + '00');
+    rect(x - size, y - size, size * 2, size * 2, g);
+  }
+  function pagoda(x: number, y: number, k: number, ink: string) {
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    for (let i = 0; i < 5; i++) {
+      const w = 70 - i * 8;
+      rect(-w * 0.61, -50, w * 1.22, 53, ink);
+      for (let j = -3; j <= 3; j++) rect(w * j * 0.15 - 2, -29, 4, 14, random() > 0.28 ? light : '#160f1c');
+      for (const s of [-1, 1]) {
+        c.save();
+        c.scale(s, 1);
+        shape('M-1 -32L' + w + ' -32l19 -13Q' + w + ' -33 -1 -69Z', ink);
+        shape('M0 -32L' + w + ' -32l18 -12', light + '77', 1.6);
+        rect(w * 0.5, -38, 4, 37, '#081820');
+        c.restore();
+      }
+      c.translate(0, -45);
+    }
+    shape('M-6 -12L0 -74L6 -12Z', ink);
+    oval(0, -48, 4, 4, ink);
+    c.restore();
+  }
+  // Weathered mountain edges, recursively split like a dry brush dragged along paper.
+  function ridge(x: number, y: number, w: number, h: number, ink: Paint) {
+    const pts: number[][] = [];
+    function step(x1: number, y1: number, x2: number, y2: number, d: number) {
+      if (!d) {
+        pts.push([x1, y1]);
+        return;
+      }
+      const gap = Math.hypot(x1 - x2, y1 - y2) * 0.135;
+      const mx = (x1 + x2) / 2 + r(-gap, gap),
+        my = (y1 + y2) / 2 + r(-gap, gap);
+      step(x1, y1, mx, my, d - 1);
+      step(mx, my, x2, y2, d - 1);
+    }
+    step(x - w, y, x - w * 0.26, y - h * 0.91, 6);
+    step(x - w * 0.26, y - h * 0.91, x + w * 0.1, y - h, 5);
+    step(x + w * 0.1, y - h, x + w, y, 7);
+    shape('M' + pts.map((p) => p.join(' ')).join('L') + 'Z', ink);
+    for (let i = 0; i < 100; i++) {
+      const [u, v] = pts[Math.floor(r(0, 110))];
+      shape('M' + u + ' ' + v + 'l' + r(-9, 10) + ' ' + r(6, h * 0.42) + 'l7 -33Z', '#c7ded30b');
+    }
+  }
+  function lamp(x: number, y: number, k: number) {
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    rect(-1, -450, 2, 440, '#261819');
+    glow(0, 0, 93, '#ff742e70');
+    oval(0, 0, 17, 26, '#be3020');
+    oval(0, 0, 13, 25, '#ff9139');
+    oval(0, 0, 9, 22, '#ffdc85');
+    for (let i = -16; i < 19; i += 5) rect(-13, i, 26, 1, '#ae311e87');
+    for (const j of [-1, 1]) rect(-10, j * 23 - 3, 20, 6, '#301720');
+    rect(-1, 26, 2, 21, '#d67a41');
+    oval(0, 41, 3, 3, light);
+    shape('M0 42L4 71L-4 71Z', red);
+    c.restore();
+  }
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  c.save();
+  c.scale(canvas.width / 2048, canvas.height / 1080);
+  if (layer === 0) {
+    rect(0, 0, 2048, 1080, grad(0, 700, night, haze, light));
+    for (let i = 0; i < 400; i++) oval(r(0, 2048), r(0, 335), r(0.3, 1.7), 1, light + '88');
+    glow(942, 287, 372, light + 'b0');
+    oval(942, 287, 100, 100, light);
+    for (let i = 0; i < 110; i++) oval(r(0, 2048), r(210, 510), r(24, 300), r(1, 9), light + '17', -0.035);
+    for (let i = 0; i < 13; i++)
+      ridge(
+        i * 180,
+        644,
+        r(155, 370),
+        r(205, 366) + (i === 2 ? 72 : 0),
+        grad(220, 640, peak + '9c', haze + '08'),
+      );
+    for (let i = 0; i < 8; i++)
+      ridge(i * 295, 650, r(210, 370), r(160, 276), grad(340, 620, peak, haze + '3d'));
+    // A flock arcs away from the moon.
+    for (let i = 0; i < 10; i++) {
+      c.save();
+      c.translate(807 + i * 23, 259 + Math.sin(0.62 * i) * 27 + r(-14, 14));
+      c.rotate(r(-0.5, 0.3));
+      const k = r(0.29, 0.83);
+      c.scale(k, k);
+      shape('M-19 -6Q-6 -7 0 1Q7 -9 19 -5Q7 -5 0 6Q-4 -2 -19 -6', base);
+      c.restore();
+    }
+  }
+  if (layer === 1) {
+    for (const [x, y, k] of [
+      [573, 443, 0.44],
+      [1146, 427, 0.82],
+      [1215, 454, 0.37],
+      [1476, 419, 0.51],
+    ]) {
+      pagoda(x, y, k, peak);
+      ridge(x, 657, 224, 676 - y, grad(y - 24, 655, peak, haze));
+    }
+    for (let i = 0; i < 83; i++) {
+      const x = r(0, 2048),
+        y = 512 + Math.cos(x * 0.009) * 43;
+      const h = r(12, 62);
+      shape('M' + x + ' ' + y + 'l-1 ' + -h + 'l13 ' + h + 'Z', peak + 'ab');
+    }
+    rect(0, 490, 2048, 300, grad(490, 687, haze + '00', haze, base));
+    for (let i = 0; i < 280; i++) oval(r(0, 2048), r(498, 670), r(3, 119), r(0.4, 2.1), light + '33');
+    for (const s of [-1, 1]) {
+      c.save();
+      if (s < 0) {
+        c.translate(2048, 0);
+        c.scale(-1, 1);
+      }
+      ridge(140, 678, 547, 400, grad(286, 667, night, peak + '55'));
+      for (let i = 0; i < 38; i++) {
+        const x = r(0, 622),
+          h = r(140, 515) * (1 - x / 817);
+        c.save();
+        c.translate(x, 653);
+        c.rotate(r(-0.17, 0.2));
+        rect(-4, -h, 8, h, base + 'aa');
+        for (let j = 0; j < 38; j++)
+          oval(r(-46, 46), r(-h, -h * 0.48), r(12, 45), r(1, 4), base + '99', r(-1.5, 1.5));
+        c.restore();
+      }
+      c.restore();
+    }
+  }
+  if (layer === 2) {
+    // Broken balustrade and flagstones. Converging seams put the duelling line at 68%.
+    rect(0, 653, 2048, 427, grad(655, 1040, base, night, '#071116'));
+    for (let i = 0; i < 6; i++) {
+      const y = 656 + 34 * i + 6 * i * i,
+        h = 34 + 12 * i;
+      for (let j = -7; j < 7; j++) {
+        const x = 1024 + (j + (i % 2) * 0.5) * (195 + i * 25),
+          dx = (x - 1024) * 0.13,
+          w = 192 + i * 25;
+        c.save();
+        c.translate(x, y);
+        shape(
+          'M0 0h' + w + 'l' + (dx + 22) + ' ' + (h - 3) + 'h-' + (w + 23) + 'Z',
+          grad(0, h, random() > 0.5 ? '#a7c6ac30' : '#acc8b821', '#1429340a'),
+        );
+        rect(0, 1, w * r(0.32, 1), r(1, 3), light + '43');
+        for (let j = 0; j < 24; j++)
+          oval(r(0, w), r(0, h), r(2, 64), r(0.4, 2), random() > 0.55 ? '#030b1133' : light + '10');
+        c.restore();
+      }
+    }
+    // Mist backlights the fighters against the dark bamboo.
+    for (const x of [450, 1598]) glow(x, 550, 236, haze + '9d');
+    for (let i = 0; i < 20; i++) {
+      const x = i * 112;
+      rect(x, 606, 114, 9, base);
+      rect(x, 605, 114, 2, haze);
+      for (let j = 0; j < 4; j++) rect(x + 28 * j, 615, 5, 38, base);
+      rect(x - 10, 584, 20, 74, night);
+      rect(x - 15, 588, 30, 6, peak);
+      rect(x - 15, 586, 30, 2, light + 'aa');
+      oval(x, 575, 8, 12, base);
+      oval(x + 3, 570, 3, 5, light + 'aa');
+    }
+    for (const s of [-1, 1]) {
+      c.save();
+      if (s < 0) {
+        c.translate(2048, 0);
+        c.scale(-1, 1);
+      }
+      // Gnarled maple, hanging paper lanterns and cinnabar canopy.
+      c.translate(s > 0 ? 0 : -62, s > 0 ? 0 : -20);
+      shape(
+        'M0 781Q240 622 126 420Q48 232 198 -30L343 -40Q211 128 189 320Q365 91 712 108Q312 141 226 406Q289 622 390 712L270 690L337 746L172 701Z',
+        '#08161b',
+      );
+      for (let i = 0; i < 33; i++) {
+        c.save();
+        c.translate(r(125, 300), r(46, 231));
+        c.rotate(r(-0.72, 0.26));
+        const l = r(150, 570);
+        shape('M0 0Q' + l * 0.6 + ' -35 ' + l + ' 0Q' + l * 0.55 + ' -24 0 24Z', '#0c181b');
+        for (let j = 0; j < 21; j++) {
+          const x = r(36, l),
+            y = r(-57, 28);
+          oval(x, y, r(18, 61), r(12, 32), random() > 0.61 ? red + 'ab' : '#101d20');
+          for (let n = 0; n < 11; n++)
+            oval(
+              x + r(-50, 50),
+              y + r(-25, 43),
+              r(3, 17),
+              r(1, 6),
+              random() > 0.51 ? red : '#70282a',
+              r(-1, 1),
+            );
+        }
+        c.restore();
+      }
+      lamp(313, 340, 1.28);
+      lamp(375, 290, 0.84);
+      lamp(636, 210, 0.64);
+      for (let j = 0; j < 12; j++)
+        shape(
+          'M' + r(125, 222) + ' 671Q' + r(240, 310) + ' 535 ' + r(130, 192) + ' 337',
+          '#b88d5e1f',
+          r(1, 5),
+        );
+      c.restore();
+    }
+  }
+  if (layer === 3) {
+    rect(0, 769, 2048, 312, grad(769, 1070, '#050c1300', '#040b10ed'));
+    for (const s of [0, 1]) {
+      c.save();
+      if (s) {
+        c.translate(2048, 0);
+        c.scale(-1, 1);
+      }
+      for (let i = 0; i < 750; i++) {
+        const x = r(0, 850),
+          y = 793 + x * 0.34 + r(-33, 147);
+        c.save();
+        c.translate(x, y);
+        c.rotate(r(-0.58, 1.05));
+        shape('M0 0Q5 -60 34 -103Q18 -63 12 1Z', random() > 0.25 ? '#051013' : base);
+        if (i % 3 === 0) oval(26, -94, 4, 18, red + 'cf', 0.43);
+        c.restore();
+      }
+      c.restore();
+    }
+  }
+  c.restore();
+}
+
+// Painted depth planes surround the existing skinned actors. Moving the camera
+// only a little at impact keeps both the wind-up and the reaction readable.
+export class InkStage extends THREE.Group {
+  readonly camera = new THREE.OrthographicCamera(-span / 2, span / 2, 3, -3, 0.1, 60);
+  private sheets = Array.from({ length: 4 }, (_, i) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = i === 3 ? 1536 : 2048;
+    canvas.height = (canvas.width * 1080) / 2048;
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(),
+      new THREE.MeshBasicMaterial({
+        map,
+        transparent: i !== 0,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    );
+    mesh.renderOrder = i === 3 ? 50 : i - 100;
+    this.camera.add(mesh);
+    return mesh;
+  });
+  private biome?: ArenaBiomeId;
+  private readonly motes = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(1),
+    new THREE.MeshBasicMaterial({ color: 0xffcf76, toneMapped: false, fog: false }),
+    110,
+  );
+  private marker = new THREE.Object3D();
+  private readonly flare = new THREE.PlaneGeometry(1, 1);
+  private readonly glint = (() => {
+    const surface = document.createElement('canvas');
+    surface.width = surface.height = 512;
+    const ctx = surface.getContext('2d')!;
+    ctx.translate(256, 256);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 189);
+    g.addColorStop(0, '#fff');
+    g.addColorStop(0.3, '#ffffff4f');
+    g.addColorStop(1, '#ffffff00');
+    ctx.fillStyle = g;
+    ctx.fillRect(-256, -256, 512, 512);
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 32; i++) {
+      ctx.rotate(2.39996);
+      const length = i % 5 === 0 ? 240 : 80 + 63 * Math.sin(i * 74);
+      const start = i % 2 ? 7 : 51;
+      ctx.beginPath();
+      ctx.moveTo(start, -4);
+      ctx.lineTo(length, 0);
+      ctx.lineTo(start, 4);
+      ctx.fill();
+    }
+    return new THREE.CanvasTexture(surface);
+  })();
+  private flashes = Array.from({ length: 5 }, () => {
+    const mesh = new THREE.Mesh(
+      this.flare,
+      new THREE.MeshBasicMaterial({
+        map: this.glint,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    );
+    mesh.visible = false;
+    mesh.renderOrder = 5;
+    this.add(mesh);
+    return { mesh, life: 0, size: 1 };
+  });
+  impact(z: number, color: string, size = 1) {
+    const flash = this.flashes.find((f) => f.life <= 0) ?? this.flashes[0];
+    flash.life = 0.34;
+    flash.size = size;
+    const mesh = flash.mesh;
+    mesh.position.set(0.85, 1.1, z);
+    mesh.rotation.set(0, Math.PI / 2, Math.random() * Math.PI, 'YXZ');
+    mesh.material.color.set(color).lerp(new THREE.Color(0xffefd3), 0.23);
+    mesh.material.opacity = 1;
+    mesh.scale.setScalar(0.95 * size);
+    mesh.visible = true;
+  }
+  private pulse = 0;
+  private drift = 0;
+  constructor() {
+    super();
+    this.add(this.camera, this.motes);
+    this.motes.frustumCulled = false;
+    for (let i = 0; i < 110; i++)
+      this.motes.setColorAt(i, new THREE.Color(i % 4 === 0 ? 0xff5538 : 0xfff0c5));
+    this.visible = false;
+  }
+  update(
+    aspect: number,
+    biome: ArenaBiomeId,
+    t: number,
+    dt: number,
+    shake: number,
+    focus: number,
+    enraged: boolean,
+  ) {
+    if (this.biome !== biome) {
+      this.biome = biome;
+      this.sheets.forEach(({ material }, i) => {
+        paint(material.map!.image as HTMLCanvasElement, i, biome);
+        material.map!.needsUpdate = true;
+      });
+    }
+    for (const f of this.flashes) {
+      if (f.life <= 0) continue;
+      f.life = Math.max(0, f.life - dt);
+      const k = f.life / 0.34;
+      f.mesh.visible = f.life > 0;
+      f.mesh.material.opacity = k;
+      f.mesh.scale.setScalar((1 + 1.4 * (1 - k * k)) * f.size);
+    }
+    const cam = this.camera;
+    const h = span / aspect,
+      center = laneZ(0.5);
+
+    this.pulse = THREE.MathUtils.damp(this.pulse, Math.min(1, shake * 7), 13, dt);
+    this.drift = THREE.MathUtils.damp(this.drift, focus, 5, dt);
+    cam.zoom = 1 + this.pulse * 0.052;
+    cam.top = h / 2;
+    cam.bottom = -h / 2;
+    cam.updateProjectionMatrix();
+    const z = center + this.drift + Math.sin(t * 107) * shake * 0.27;
+    cam.position.set(14, h * 0.18 + 1.16 + Math.cos(t * 91) * shake * 0.18, z);
+    cam.lookAt(0, h * 0.18, z);
+    cam.updateMatrixWorld();
+    this.sheets.forEach((mesh, i) => {
+      mesh.scale.set(span * 1.09, h, 1);
+      mesh.position.set(
+        (0.024 * i + 0.018) * Math.sin(t * 0.26) + this.drift * i * 0.29,
+        -this.pulse * 0.038,
+        i === 3 ? -3 : -31 + i,
+      );
+      mesh.material.color.setHex(enraged ? 0xff8890 : 0xffffff);
+    });
+    for (let i = 0; i < 110; i++) {
+      const u = t * (0.26 + (i % 9) * 0.026),
+        leaf = i % 4 === 0,
+        d = this.marker;
+      d.position.set(
+        1.9 * Math.sin(i * 31.72),
+        leaf ? 5 - ((i * 1.77 + u) % 5) : 0.22 + ((i * 3.87 + u * 0.38) % 3.56),
+        center + 5.6 - ((i * 7.51 + u * 0.64) % 11.2) + 0.16 * Math.cos(u * 3 + i),
+      );
+      d.rotation.set(i + t * 1.8, i * 13, t + i);
+      d.scale.setScalar(0.004 + 0.01 * (0.5 + 0.5 * Math.sin(u * 5 + i)));
+      if (leaf) d.scale.set(0.016, 0.022, 0.065);
+      d.updateMatrix();
+      this.motes.setMatrixAt(i, d.matrix);
+    }
+    this.motes.instanceMatrix.needsUpdate = true;
+  }
+  dispose() {
+    for (const mesh of this.sheets) {
+      mesh.material.map!.dispose();
+      mesh.material.dispose();
+      mesh.geometry.dispose();
+    }
+    this.flare.dispose();
+    this.glint.dispose();
+    this.flashes.forEach((f) => f.mesh.material.dispose());
+    this.motes.geometry.dispose();
+    this.motes.material.dispose();
+    this.motes.dispose();
+  }
+}

@@ -66,6 +66,12 @@ export function finishCharacterMaterial(material: THREE.MeshStandardMaterial, cl
           : ''
       }
       outgoingLight *= 1.-.72*smoothstep(.83,.96,edgeInk);
+      if (isOrthographic) {
+        float rim = smoothstep(.38,.87,1.-abs(normal.z));
+        vec3 wash = diffuseColor.rgb * mix(vec3(.65,.74,.88),vec3(1.36,1.23,1.04),litInk);
+        outgoingLight = mix(outgoingLight, wash + totalEmissiveRadiance, .53);
+        outgoingLight += vec3(.37,.27,.16) * rim * smoothstep(-.22,.62,normal.y);
+      }
       #include <opaque_fragment>
     `,
         );

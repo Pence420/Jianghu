@@ -807,6 +807,7 @@ export function buildAbandonedMountainSectWorld(
   textures: ProceduralTextureSet,
   quality: GraphicsQuality
 ): {
+  group: THREE.Group;
   update: (elapsed: number, dt: number) => void;
   setEnrage: (active: boolean) => void;
   setQuality: (q: GraphicsQuality) => void;
@@ -1114,6 +1115,7 @@ export function buildAbandonedMountainSectWorld(
   setQuality(quality);
 
   return {
+    group: worldGroup,
     update: (elapsed: number, dt: number) => {
       enrageMix = THREE.MathUtils.damp(enrageMix, enrageTarget, 3.0, dt);
       bambooUniforms.time.value = elapsed * (1 + enrageMix * 0.4);

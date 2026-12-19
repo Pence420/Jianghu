@@ -15,6 +15,18 @@ import {
 } from '../src/game/rogueliteEngine.ts';
 import { SkillEffects } from '../src/game/skillEffects.ts';
 
+import { heroLane, lane, laneZ } from '../src/game/inkStage.ts';
+
+// Check the stage has ordered, separate target lanes for every encounter size.
+for (const count of [1, 2, 3]) {
+  let previous = heroLane;
+  for (let i=0;i<count;i++) {
+    const fraction=lane(i,count);
+    assert(fraction>previous && fraction<.96);
+    assert(laneZ(fraction)<laneZ(previous)-1.2);
+    previous=fraction;
+  }
+}
 let verifiedClips = 0;
 for (const { expectedPath } of Object.values(roster)) {
   const file = readFileSync('public' + expectedPath);
