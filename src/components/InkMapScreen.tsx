@@ -222,7 +222,7 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
               Abandoned Mountain Sect Trail
             </h2>
             <p className="hidden md:block text-xs text-[#9c9487]">
-              Select a highlighted connected node to advance. All paths converge upon The Nameless Sword Saint.
+              Choose a connected node. {map.totalLayers === 9 && 'Cross Tidefall Harbor to challenge the Sovereign or climb to the Silver Moon Sanctum.'}
             </p>
           </div>
           <div className="text-right text-xs font-mono-tabular">
@@ -230,10 +230,10 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
               Depth {map.completedNodeIds.length}/{map.totalLayers}
             </div>
             {(() => {
-              const b = getArenaBiomeForLayer(map.completedNodeIds.length);
+              const b = getArenaBiomeForLayer(map.completedNodeIds.length, false, undefined, map.totalLayers);
               return (
                 <div className="text-[11px] mt-0.5" style={{ color: b.accentHex }}>
-                  {b.name} · {b.chineseTitle}
+                  {map.totalLayers === 9 && map.completedNodeIds.length === 8 ? 'Silver Moon Sanctum / Tidefall Harbor' : b.name + ' · ' + b.chineseTitle}
                 </div>
               );
             })()}
@@ -241,7 +241,12 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
         </div>
 
         {/* Interactive Graph Canvas */}
-        <div className="relative w-full min-w-[760px] h-[calc(100%-58px)] min-h-[300px]">
+        <div className="relative w-full min-w-[890px] h-[calc(100%-58px)] min-h-[300px]">
+          {map.totalLayers === 9 && (
+            <div className="absolute inset-y-0 left-[65%] w-[21%] pointer-events-none border-x border-[#7fe2e4]/15 bg-gradient-to-b from-[#23546c]/30 via-[#216970]/10 to-transparent text-center">
+              <div className="mt-4 text-[10px] uppercase tracking-[0.18em] text-[#9bdfde]">Tidefall Harbor</div>
+            </div>
+          )}
           <svg
             viewBox="0 0 1000 500"
             preserveAspectRatio="none"

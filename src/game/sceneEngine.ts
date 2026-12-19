@@ -1,3 +1,4 @@
+import { InkBursts } from './inkBursts';
 import { strikeBeats } from './spriteMotion';
 import { InkStage, lane, laneZ } from './inkStage';
 import { SkillEffects } from './skillEffects';
@@ -84,6 +85,20 @@ const BIOME_PALETTES: Record<ArenaBiomeId, BiomePalette> = {
     lanternColor: 0xd93848,
     lanternInt: 3.3,
     enrage: 0.45,
+  },
+  tidefall: {
+    bg: 0x132341,
+    fogDensity: 0.013,
+    hemiSky: 0x85d6e3,
+    hemiGround: 0x16263e,
+    hemiInt: 0.74,
+    keyColor: 0xffd9ab,
+    keyInt: 1.7,
+    rimColor: 0x5bf1ed,
+    rimInt: 1.4,
+    lanternColor: 0xff874f,
+    lanternInt: 3,
+    enrage: 0.08,
   },
   silver_moon: {
     bg: 0x0a1019,
@@ -241,7 +256,12 @@ const _tmpColor = new THREE.Color();
 
 export class SceneEngine {
   private container: HTMLElement;
-  private renderer: THREE.WebGLRenderer;
+  private renderer: THREE.WebGLRenderer | null = null;
+  private overlay = document.createElement('canvas');
+  private ctx = this.overlay.getContext('2d')!;
+  private direct = false;
+  private ink = new InkBursts();
+  private dirtyOverlay = false;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private stage = new InkStage();
@@ -317,7 +337,7 @@ export class SceneEngine {
   };
 
   private handleContextRestored = () => {
-    if (this.disposed) return;
+    if (this.disposed || !this.renderer) return;
     this.contextLost = false;
     const gl = this.renderer.getContext();
     if (!gl || gl.isContextLost()) return;
@@ -327,7 +347,7 @@ export class SceneEngine {
 
   private handlePointerDown = (ev: PointerEvent) => {
     if (this.disposed || !this.onEnemyClickCb || this.enemyRigs.size === 0) return;
-    const rect = this.renderer.domElement.getBoundingClientRect();
+    const rect = this.container.getBoundingClientRect();
     _ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
     _raycaster.setFromCamera(_ndc, this.viewCamera);
@@ -356,38 +376,46 @@ export class SceneEngine {
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'default',
-    });
-
-    this.isSoftwareGl = (() => {
+    // Keep gameplay and animation clocks independent of the graphics device.
+    const canvas = document.createElement('canvas');
+    try {
+      const context =
+        new URLSearchParams(location.search).get('canvas') === '1'
+          ? null
+          : canvas.getContext('webgl2', { antialias: true, alpha: false });
+      if (context) this.renderer = new THREE.WebGLRenderer({ canvas, context });
+    } catch (error) {
+      console.warn('Using Canvas 2D for this session', error);
+    }
+    const renderer = this.renderer;
+    this.isSoftwareGl = true;
+    if (renderer) {
+      const gl = renderer.getContext();
       try {
-        const gl = this.renderer.getContext();
-        if (!gl || gl.isContextLost()) return true;
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        const gpu = String(gl.getParameter(param));
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        const gpu = gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+        this.isSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(String(gpu));
       } catch {
-        return true;
+        /* Leave the conservative quality cap in place. */
       }
-    })();
-
-    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost, false);
-    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored, false);
-    this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown, false);
-
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.98;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.setSize(width, height);
-
-    this.renderer.domElement.style.display = 'block';
-    this.renderer.domElement.style.width = '100%';
-    this.renderer.domElement.style.height = '100%';
-    container.appendChild(this.renderer.domElement);
+      renderer.debug.onShaderError = () => {
+        console.warn('Shader compilation failed. Using the painted stage.');
+        this.direct = true;
+      };
+      canvas.addEventListener('webglcontextlost', this.handleContextLost);
+      canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.98;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      renderer.setSize(width, height);
+      canvas.style.display = 'block';
+      container.appendChild(canvas);
+    }
+    this.overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    container.appendChild(this.overlay);
+    container.addEventListener('pointerdown', this.handlePointerDown);
+    this.resizeOverlay(width, height);
 
     this.scene = new THREE.Scene();
     this.scene.add(this.stage);
@@ -401,17 +429,20 @@ export class SceneEngine {
     this.camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 280);
     this.camera.position.set(2.8, 3.2, 10.2);
 
-    const glCtx = this.renderer.getContext();
-    if (glCtx && !glCtx.isContextLost()) {
+    if (renderer && !this.isSoftwareGl && !renderer.getContext().isContextLost()) {
       const roomEnv = new RoomEnvironment();
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04);
-      this.scene.environment = this.envRenderTarget.texture;
-      this.scene.environmentIntensity = 0.56;
-      roomEnv.dispose();
-      pmrem.dispose();
-    } else {
-      this.contextLost = true;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      try {
+        this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04);
+        this.scene.environment = this.envRenderTarget.texture;
+        this.scene.environmentIntensity = 0.56;
+      } catch (error) {
+        console.warn('Lighting setup failed. Using the painted stage.', error);
+        this.direct = true;
+      } finally {
+        roomEnv.dispose();
+        pmrem.dispose();
+      }
     }
 
     this.hemiLight = new THREE.HemisphereLight(0x88aca8, 0x1b1a1e, 0.65);
@@ -438,7 +469,7 @@ export class SceneEngine {
     this.lanternLight.position.set(0, 4.4, -9.2);
     this.scene.add(this.lanternLight);
 
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = renderer?.capabilities.getMaxAnisotropy() ?? 1;
     this.textures = createProceduralTextures(maxAniso);
 
     const sky = buildAbandonedSectSkyDome();
@@ -716,6 +747,7 @@ export class SceneEngine {
 
   private applyGraphicsQuality(quality: GraphicsQuality) {
     this.graphicsQuality = quality;
+    if (!this.renderer || this.contextLost || this.direct) return;
     const gl = this.renderer.getContext();
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
@@ -814,6 +846,7 @@ export class SceneEngine {
   }
 
   public setEncounterEnemies(specs: { uid: string; archetypeId: EnemyArchetypeId }[]) {
+    this.ink.clear();
     this.comboImpacts.length = 0;
     this.performanceShot = undefined;
     this.playerMotion.phase = 'idle';
@@ -1122,6 +1155,16 @@ export class SceneEngine {
       }
     }
     if (t >= 1) {
+      const motif =
+        rig.archetype === 'tide_sovereign'
+          ? 'breaker'
+          : rig.archetype === 'lantern_wraith'
+            ? 'lantern'
+            : rig.archetype === 'reef_sentinel'
+              ? 'trident'
+              : null;
+      if (motif)
+        this.ink.strike(motif, this.playerMotion.homePos.z, this.elapsed, this.getSpeedMultiplier());
       if (beat.isUltimate) {
         this.spawnLightningBolt(0, 2.2);
         this.spawnInkSlash(0, 1.65, 2.3, beat.chromaColor, 1.65);
@@ -1189,6 +1232,7 @@ export class SceneEngine {
   public skillImpact(art: MartialArtDef, uid: string) {
     const point = art.isDefensive ? this.playerMotion.homePos : this.enemyMotions.get(uid)?.homePos;
     if (!point) return;
+    this.ink.strike(art.id, point.z, this.elapsed, this.getSpeedMultiplier());
     this.skills.burst(art, point, this.getSpeedMultiplier());
     if (art.id === 'crimson_lotus') this.spawnInkDroplets(point.x, 0.36, point.z, '#ff7134', 42, 1.7);
     if (art.id === 'iron_mountain_shoulder') {
@@ -1329,7 +1373,8 @@ export class SceneEngine {
     this.camera.aspect = aspect;
     this.camera.fov = aspect < 1 ? THREE.MathUtils.clamp(45 + (1 - aspect) * 24, 45, 58) : 43;
     this.camera.updateProjectionMatrix();
-
+    this.resizeOverlay(w, h);
+    if (!this.renderer || this.direct) return;
     const gl = this.renderer.getContext();
     if (this.contextLost || !gl || gl.isContextLost()) return;
     this.renderer.setSize(w, h);
@@ -1353,6 +1398,13 @@ export class SceneEngine {
       const t = Math.min(1, m.timer / m.dashDur);
       const ease = t * t * (3 - 2 * t);
       rig.root.position.lerpVectors(m.homePos, m.targetPos, ease);
+      if (isPlayer) {
+        const arc = Math.sin(t * Math.PI);
+        if (m.pendingClip === 'azure_dragon_slash') rig.root.position.y += 0.27 * arc;
+        if (m.pendingClip === 'shadow_blade') rig.root.position.z -= 0.58 * arc;
+        if (m.pendingClip === 'iron_mountain_shoulder')
+          rig.root.position.lerpVectors(m.homePos, m.targetPos, t * t);
+      }
       if (t >= 1) {
         m.phase = 'strike';
         m.timer = 0;
@@ -1414,7 +1466,7 @@ export class SceneEngine {
     const side = this.cameraMode.startsWith('combat');
     this.world.group.visible = this.skyMesh.visible = !side;
     this.stage.visible = side;
-    if (side) {
+    if (side || this.useCanvas) {
       const shot = this.performanceShot;
       const track =
         shot && this.elapsed < shot.until && !shot.ranged
@@ -1440,6 +1492,7 @@ export class SceneEngine {
     this.skills.tick(dt);
     while (this.comboImpacts.length && this.comboImpacts[0].time <= this.elapsed) {
       const beat = this.comboImpacts.shift()!;
+      this.ink.strike(beat.art.id, beat.target.z, this.elapsed, this.getSpeedMultiplier(), beat.angle);
       this.stage.impact(beat.target.z, beat.art.accentHex, 0.82);
       this.skills.burst(beat.art, beat.target, this.getSpeedMultiplier(), beat.angle);
       this.spawnInkDroplets(beat.target.x, 1.26, beat.target.z, beat.art.accentHex, 13, 1.24);
@@ -1610,8 +1663,87 @@ export class SceneEngine {
     this.camera.lookAt(_lookCurrent);
   }
 
+  private get useCanvas() {
+    return !this.renderer || this.direct || this.contextLost || this.renderer.getContext().isContextLost();
+  }
+
+  private resizeOverlay(w: number, h: number) {
+    const scale = Math.min(1.5, window.devicePixelRatio, 2048 / w);
+    this.overlay.width = Math.round(w * scale);
+    this.overlay.height = Math.round(h * scale);
+  }
+
+  private paintOverlay() {
+    const ctx = this.ctx;
+    const { width: w, height: h } = this.overlay;
+    const fallback = this.useCanvas;
+    const camera = this.stage.camera;
+    const scale = (w * camera.zoom) / (camera.right - camera.left);
+    const project = (pos: THREE.Vector3) => {
+      const v = _projVec.copy(pos).project(camera);
+      return [((1 + v.x) * w) / 2, ((1 - v.y) * h) / 2];
+    };
+    if (fallback) {
+      this.stage.drawPlanes(ctx, false);
+      if (this.stage.visible) {
+        const paint = (rig: SpriteRig) => {
+          rig.root.updateMatrixWorld(true);
+          const [x, y] = project(rig.root.position);
+          const width = rig.sheet.scale.x * scale,
+            height = rig.sheet.scale.y * scale;
+          ctx.save();
+          ctx.globalAlpha = rig.sheet.material.opacity;
+          ctx.fillStyle = '#02071180';
+          ctx.beginPath();
+          ctx.ellipse(x, y, 0.7 * scale, 0.07 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.drawImage(
+            rig.sheet.material.map!.image as HTMLCanvasElement,
+            x - width / 2,
+            y - height * 0.875,
+            width,
+            height,
+          );
+          ctx.restore();
+        };
+        this.enemyRigs.forEach(paint);
+        paint(this.playerRig);
+        for (const shot of this.projectilePool) {
+          if (!shot.active || !shot.mesh.visible) continue;
+          const [x, y] = project(shot.mesh.position);
+          ctx.fillStyle = '#' + shot.mat.color.getHexString();
+          ctx.beginPath();
+          ctx.ellipse(x, y, 0.27 * scale, 0.044 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      this.stage.drawPlanes(ctx, true);
+      if (this.biomePhase2Override) {
+        ctx.fillStyle = '#b20d292b';
+        ctx.fillRect(0, 0, w, h);
+      }
+    } else if (this.dirtyOverlay) ctx.clearRect(0, 0, w, h);
+    this.dirtyOverlay = fallback || this.ink.active;
+    if (this.stage.visible && this.ink.active) {
+      this.ink.draw(ctx, this.elapsed, scale / 100, (z) => {
+        const [x, y] = project(new THREE.Vector3(0, 1.06, z));
+        return [x, y];
+      });
+    }
+    const mode = fallback ? 'canvas' : 'webgl';
+    if (this.overlay.dataset.mode !== mode) this.overlay.dataset.mode = mode;
+  }
+
   private startLoop() {
     const tick = () => {
+      try {
+        renderFrame();
+      } catch (error) {
+        console.error('Arena frame failed', error);
+        this.container.dispatchEvent(new Event('arenaerror'));
+      }
+    };
+    const renderFrame = () => {
       if (this.disposed) return;
       this.clock.update();
       const rawDt = this.clock.getDelta();
@@ -1630,29 +1762,19 @@ export class SceneEngine {
         this.updateScene(scaledDt);
       }
 
-      const gl = this.renderer.getContext();
-      if (!this.contextLost && gl && !gl.isContextLost()) {
+      const renderer = this.renderer;
+      if (renderer && !this.useCanvas) {
         try {
-          if (this.composer && !this.isSoftwareGl) {
-            (this.composer.passes[0] as RenderPass).camera = this.viewCamera;
-            this.composer.render();
-          } else {
-            this.renderer.render(this.scene, this.viewCamera);
-          }
+          // The ink stage is already color graded and uses its own orthographic
+          // camera. Don't send it through the 3D title's HDR framebuffer.
+          if (this.composer && !this.stage.visible) this.composer.render();
+          else renderer.render(this.scene, this.viewCamera);
         } catch (error) {
-          if (gl.isContextLost()) {
-            this.contextLost = true;
-          } else if (this.composer) {
-            console.warn('Postprocessing failed, switching to direct rendering', error);
-            this.renderer.setRenderTarget(null);
-            this.applyGraphicsQuality('low');
-          } else {
-            console.error(error);
-            this.container.dispatchEvent(new Event('arenaerror'));
-            return;
-          }
+          console.warn('Switching to Canvas 2D after a render failure', error);
+          this.direct = true;
         }
       }
+      this.paintOverlay();
 
       // Perf metrics emission (~400ms)
       this.fpsFrames += 1;
@@ -1665,8 +1787,8 @@ export class SceneEngine {
             .join(', ');
           this.onPerfMetricsCb({
             fps: Math.round(this.fpsFrames / this.fpsAccum),
-            triangles: this.renderer.info.render.triangles,
-            drawCalls: this.renderer.info.render.calls,
+            triangles: this.renderer?.info.render.triangles ?? 0,
+            drawCalls: this.renderer?.info.render.calls ?? 0,
             activeClips: `Hero: ${this.playerRig.anim.currentClip}${enemyClips ? ` | Foe: ${enemyClips}` : ''}`,
           });
         }
@@ -1684,9 +1806,9 @@ export class SceneEngine {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     window.removeEventListener('resize', this.handleResize);
-    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
-    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
-    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
+    this.renderer?.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer?.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
+    this.container.removeEventListener('pointerdown', this.handlePointerDown);
 
     this.stage.dispose();
     this.world.dispose();
@@ -1729,9 +1851,8 @@ export class SceneEngine {
     if (this.envRenderTarget) this.envRenderTarget.dispose();
     if (this.composer) this.composer.dispose();
     this.clock.dispose();
-    this.renderer.dispose();
-    if (this.renderer.domElement.parentNode === this.container) {
-      this.container.removeChild(this.renderer.domElement);
-    }
+    this.renderer?.dispose();
+    this.renderer?.domElement.remove();
+    this.overlay.remove();
   }
 }

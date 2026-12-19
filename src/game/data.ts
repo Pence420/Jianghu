@@ -1,3 +1,4 @@
+import { tidefallEnemies } from './tidefall';
 import type {
   AscensionModifierDef,
   BasicEvolutionDef,
@@ -87,7 +88,7 @@ export interface CharacterPortraitInfo {
   sizeRatio: number;
 }
 
-export const CHARACTER_PORTRAITS: Record<'player' | EnemyArchetypeId, CharacterPortraitInfo> = {
+export const CHARACTER_PORTRAITS: Partial<Record<'player' | EnemyArchetypeId, CharacterPortraitInfo>> = {
   player: {
     id: 'player',
     name: 'Lin Feng',
@@ -1068,6 +1069,7 @@ export const CONSUMABLES: Record<ConsumableId, ConsumableDef> = {
 export const CONSUMABLE_IDS = Object.keys(CONSUMABLES) as ConsumableId[];
 
 export const ENEMY_TEMPLATES: Record<EnemyArchetypeId, EnemyTemplate> = {
+  ...tidefallEnemies,
   bandit_swordsman: {
     id: 'bandit_swordsman',
     name: 'Bandit Swordsman',

@@ -156,6 +156,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const rankDef = getCultivationRankDef(player);
   const selectedEnemy =
     enemies.find((e) => e.uid === selectedTargetUid && e.alive) ?? enemies.find((e) => e.alive) ?? null;
+  const boss = enemies.find(e=>e.tier==='boss');
   const targetExecutable = canExecuteEnemy(player, selectedEnemy);
   const guardShieldAmt = getGuardShieldAmount(player);
   const momentumPct = Math.max(0, Math.min(100, player.momentum ?? 0));
@@ -363,7 +364,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 ? 'Broken (+40% DMG)'
                 : enemy.counterStance
                   ? 'Counter stance'
-                  : enemy.chargeTurns > 0
+                  : enemy.chargeTurns > 0 || nextPat.isUnparryable
                     ? 'Unparryable'
                     : intentMeta.label + (nextPat.hits > 1 ? ' ×' + nextPat.hits : '');
             return (
@@ -775,11 +776,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           <div className="pointer-events-auto relative border border-[#cbb06a] bg-[#090b10]/96 px-8 py-6 max-w-lg text-center shadow-[0_18px_50px_rgba(0,0,0,0.8)]">
             <CornerOrnaments tone="brass" size={14} />
             <div className="text-xs tracking-[0.2em] text-[#c94954] mb-1">Phase II Awakening</div>
-            <h3 className="font-display text-3xl font-bold text-[#f2ece1]">Ten Thousand Swords Return</h3>
+            <h3 className="font-display text-3xl font-bold text-[#f2ece1]">{boss?.name} · Phase II</h3>
             <HairlineDivider tone="brass" className="my-3" />
             <p className="text-sm text-[#c4bcb0]">
-              The Nameless Sword Saint shatters the courtyard mist. Four spirit blades ignite—prepare for
-              fourfold combos and his celestial ultimate!
+              {boss?.archetypeId==='tide_sovereign' ? 'The drowned fleet rises. Parry the four breakers, then dodge the anchor when the tide recedes.' :
+              boss?.archetypeId==='crimson_empress' ? 'The lotus blooms in fire. Watch for four waves of burning petals.' :
+              'Four spirit blades ignite. Prepare for fourfold combos and a celestial ultimate!'}
             </p>
             <button
               type="button"

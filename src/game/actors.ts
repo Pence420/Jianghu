@@ -170,6 +170,7 @@ export function createSpriteRig(
   }
   return {
     uid,
+    archetype,
     root,
     anim,
     paint,

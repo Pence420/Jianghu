@@ -45,7 +45,7 @@ export const REQUIRED_ANIMATION_CLIPS: AnimationClipName[] = [
   'victory',
 ];
 
-export const REQUIRED_EXTERNAL_GLB_ASSETS: Record<'player' | EnemyArchetypeId, ExternalGlbAssetSpec> = {
+export const REQUIRED_EXTERNAL_GLB_ASSETS = {
   player: {
     id: 'player',
     expectedPath: '/assets/models/lin_feng_swordsman.glb',
@@ -156,7 +156,7 @@ export const REQUIRED_EXTERNAL_GLB_ASSETS: Record<'player' | EnemyArchetypeId, E
     textureMaps: ['baseColor', 'normal', 'roughnessMetallic', 'emissive (lotus embers)'],
     requiredClips: REQUIRED_ANIMATION_CLIPS,
   },
-};
+} satisfies Partial<Record<'player' | EnemyArchetypeId, ExternalGlbAssetSpec>>;
 
 interface CachedGlbEntry {
   scene: THREE.Group;

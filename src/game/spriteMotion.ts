@@ -138,6 +138,42 @@ export const cast = {
     '#fffae8',
     '#fff176',
   ),
+  tide_sovereign: costume(
+    'greatsword',
+    1.22,
+    -6,
+    4.6,
+    '#154361',
+    '#11203d',
+    '#087782',
+    '#ffe19b',
+    '#a1ebf4',
+    '#38fbe1',
+  ),
+  lantern_wraith: costume(
+    'strings',
+    1.01,
+    1,
+    2.92,
+    '#bc477d',
+    '#421f57',
+    '#67296f',
+    '#ffb882',
+    '#261735',
+    '#ff90de',
+  ),
+  reef_sentinel: costume(
+    'qiang',
+    1.08,
+    7,
+    3.2,
+    '#1c9ca3',
+    '#133856',
+    '#ad4a34',
+    '#fae08f',
+    '#182442',
+    '#81fce2',
+  ),
   crimson_empress: costume(
     'fan',
     1.16,
@@ -292,6 +328,26 @@ export function samplePose(
       palmY: -54 + b * 5,
       palmX: 52,
     });
+  if (id === 'reef_sentinel')
+    Object.assign(p, { handX: -26, handY: -21, blade: -38 + 3 * swing, palmY: -51 });
+  if (id === 'lantern_wraith')
+    Object.assign(p, {
+      y: -97 + 5 * b,
+      handX: 46,
+      handY: -57 + 5 * swing,
+      palmX: -20,
+      wind: 18 + 8 * swing,
+      lean: -3,
+    });
+  if (id === 'tide_sovereign')
+    Object.assign(p, {
+      handX: 28,
+      handY: -18 + 3 * b,
+      blade: 38 + 3 * swing,
+      lean: -2,
+      back: -59,
+      foot: 47,
+    });
   type Pose = typeof p;
   const blend = (amount: number, values: Partial<Pose>) => {
     for (const key of Object.keys(values) as (keyof Pose)[]) p[key] += (values[key]! - p[key]) * amount;
@@ -401,14 +457,14 @@ export function samplePose(
       break;
     case 'flowing_water':
       blend(peak, {
-        x: -6,
-        y: -73,
+        x: -6 + 8 * Math.sin(t * 2 * Math.PI),
+        y: -73 - 12 * t,
         lean: -8,
         handX: 38,
         handY: -61 + 22 * Math.sin(t * 6.28),
         blade: -120 + 180 * t,
-        palmX: 43,
-        palmY: -30,
+        palmX: 43 + 10 * Math.cos(t * 2 * Math.PI),
+        palmY: -30 - 25 * Math.sin(t * 2 * Math.PI),
         glow: 1,
         wind: 30,
       });
@@ -622,6 +678,36 @@ export function samplePose(
         p.x -= 8 * trailing;
         p.lean -= 14 * trailing;
         p.blade -= 6 * trailing;
+      } else if (id === 'reef_sentinel') {
+        blend(load, { x: -13, lean: 10, blade: heavy ? -102 : 14, handX: -33, handY: -24, y: -65 });
+        blend(lunge, {
+          x: 37,
+          foot: 69,
+          handX: 49,
+          handY: -31,
+          blade: heavy ? -32 + 55 * trailing : -6,
+          lean: 39,
+          wind: 44,
+        });
+      } else if (id === 'lantern_wraith') {
+        p.lift += 32 * aim;
+        p.rearLift += 19 * aim;
+        p.y -= 25 * aim;
+        blend(load, { handY: -84, handX: -18, blade: -71, lean: -16 });
+        blend(lunge, { handX: 60, handY: -56, palmX: 49, palmY: -22, blade: 12, wind: 47, glow: 1 });
+      } else if (id === 'tide_sovereign') {
+        blend(load, { x: -22, lean: -18, handX: -18, handY: -86, blade: -126, foot: 50, wind: 21 });
+        blend(lunge, {
+          x: 32,
+          handX: 60,
+          handY: castSpell ? -74 : -44,
+          blade: castSpell ? -50 : -25 + 60 * trailing,
+          lean: castSpell ? 10 : 42,
+          wind: 52,
+          glow: 1,
+          foot: 79,
+        });
+        p.y += 18 * trailing;
       } else if (id === 'jade_puppet_master') {
         p.handY -= 30 * load;
         p.palmY -= 41 * trailing;
@@ -646,10 +732,65 @@ export function samplePose(
         p.y += 14 * trailing;
         p.lean += 9 * trailing;
         p.foot += 9 * trailing;
+      } else if (clip === 'azure_dragon_slash') {
+        // Coil both arms back, then open into the descending cut.
+        blend(load, { handX: -21, handY: -86, palmX: 14, palmY: -76, blade: -146, lean: -27 });
+        p.twist += 16 * peak;
+        p.foot += 18 * trailing;
+        p.x += 14 * trailing;
+        p.wind += 20 * peak;
+      } else if (clip === 'solstice_thunder_arc') {
+        p.palmY -= 35 * load;
+        p.blade -= 31 * load;
+        p.x += 13 * Math.sin(4 * Math.PI * t) * aim;
+        p.twist -= 16 * Math.cos(4 * Math.PI * t) * aim;
+        p.glow = Math.max(p.glow, aim);
+      } else if (clip === 'jade_frost_needle') {
+        blend(load, { handX: -29, handY: -39, palmX: 14, palmY: -69, blade: 164, lean: -8 });
+        p.lift += 32 * load;
+        p.rearLift += 8 * push;
+        p.head -= 4 * aim;
+      } else if (clip === 'thunder_palm') {
+        blend(load, { handX: -10, handY: -21, blade: 159, palmX: 17, palmY: -36, lean: -4, y: -68 });
+        p.x += 14 * lunge;
+        p.lean += 9 * trailing;
+        p.rearLift += 15 * lunge;
+        p.foot += 14 * lunge;
+      } else if (clip === 'crescent_sword_qi') {
+        p.palmY -= 40 * load;
+        p.y += 15 * load;
+        p.y -= 13 * trailing;
+        p.rearLift += 20 * trailing;
+        p.blade -= 32 * trailing;
+        p.glow = aim;
+      } else if (clip === 'shadow_blade') {
+        p.y += 13 * load;
+        p.twist += 16 * Math.sin(t * 4 * Math.PI);
+        p.fade = 1 - 0.52 * Math.sin(Math.PI * t) ** 2;
+        p.x += 15 * push;
+      } else if (clip === 'venom_mist_palm') {
+        p.twist += 13 * Math.sin(4 * Math.PI * t) * aim;
+        p.y += 12 * trailing;
+        p.x += 9 * push;
+      } else if (clip === 'heavenly_gale_thrust') {
+        p.lean -= 17 * load;
+        p.x -= 8 * load;
+        p.foot += 14 * push;
+        p.back -= 9 * push;
+      } else if (clip === 'iron_mountain_shoulder') {
+        p.lean += 14 * load;
+        p.y += 8 * aim;
+        p.foot += 15 * lunge;
+        p.twist += 16 * push;
       } else if (clip === 'crimson_lotus') {
         p.lift += 30 * Math.sin(Math.PI * t) ** 4;
+        p.rearLift += 18 * lunge;
+        p.y -= 16 * lunge;
+        p.glow = aim;
         p.twist += 11 * Math.sin(4 * Math.PI * t);
       } else if (clip === 'blood_moon_flurry') {
+        p.foot += 12 * trailing;
+        p.twist += 12 * Math.sin(t * 6 * Math.PI) * aim;
         p.x += 10 * Math.sin(t * 6 * Math.PI - 0.6) * aim;
         p.y += 8 * Math.cos(t * 6 * Math.PI) * aim;
       }
@@ -679,7 +820,7 @@ export function samplePose(
         if (strike >= 3) {
           p.foot += 12 * lunge;
           p.x += 9 * lunge;
-          p.glow = Math.max(aim * .8, p.glow);
+          p.glow = Math.max(aim * 0.8, p.glow);
         }
       }
       if (leap) {
@@ -688,7 +829,7 @@ export function samplePose(
         p.lift += 69 * air;
         p.rearLift += 46 * air;
         p.lean -= 16 * air;
-        p.glow = air;
+        p.glow = Math.max(p.glow, air);
       }
       if (clip === 'shadow_blade') {
         p.y += 14 * push;

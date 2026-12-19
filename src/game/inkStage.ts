@@ -12,6 +12,7 @@ const colors = {
   bamboo_mist: ['#092734', '#568a81', '#ffdda2', '#163e44', '#122f31', '#cf4332'],
   amber_shrine: ['#532e48', '#df8961', '#ffe9aa', '#773e48', '#3f2537', '#ffad39'],
   crimson_pavilion: ['#250f28', '#aa4054', '#ffab74', '#511d33', '#2e152a', '#db2848'],
+  tidefall: ['#10162f', '#5589a5', '#ffd799', '#303361', '#142840', '#e27455'],
   silver_moon: ['#101b3c', '#5975a3', '#e2fbff', '#243760', '#172645', '#dfa2bd'],
 };
 
@@ -118,6 +119,112 @@ function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId) {
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.save();
   c.scale(canvas.width / 2048, canvas.height / 1080);
+  if (biome === 'tidefall' && layer !== 3) {
+    if (layer === 0) {
+      rect(0, 0, 2048, 1080, grad(0, 530, '#101432', '#4c5080', '#de8888', '#ffd39d'));
+      glow(1095, 362, 400, '#ffa562a1');
+      oval(1095, 362, 186, 186, '#ffe9be');
+      for (let i = 0; i < 84; i++)
+        oval(r(0, 2048), r(177, 455), r(30, 330), r(0.5, 7), i % 2 ? '#ffd3a72b' : '#48407124', -0.035);
+      for (let i = 0; i < 11; i++)
+        ridge(210 * i, 559, r(120, 343), r(40, 142), grad(406, 552, '#6246759f', '#493e6587'));
+      for (let i = 0; i < 8; i++) {
+        const x = r(790, 1171),
+          y = r(217, 332);
+        shape('M' + x + ' ' + y + ' q-12 -14 -27 -9 q17 -9 27 4 q11 -14 20 -10 q-11 4 -20 15', peak);
+      }
+      rect(0, 520, 2048, 560, grad(520, 682, '#a27a8b', '#2e546b', '#13293d'));
+      for (let i = 0; i < 970; i++) oval(r(0, 2048), r(521, 690), r(3, 89), r(0.4, 2.1), light + '39');
+      for (let i = 0; i < 170; i++) oval(r(983, 1204), r(520, 660), r(20, 123), r(0.5, 2), light + 'ad');
+    }
+    if (layer === 1) {
+      // Junk sails, bamboo battens, rigging and lantern reflections.
+      function junk(x: number, y: number, k: number) {
+        c.save();
+        c.translate(x, y);
+        c.scale(k, k);
+        shape('M-186 -46 Q-61 -16 125 -51 L168 -85 153 -9 111 0 -152 0Z', '#161c37');
+        shape('M-175 -39 Q-20 -15 144 -50', red, 4);
+        for (const [u, v] of [
+          [-100, 0.58],
+          [-20, 1],
+          [75, 0.77],
+        ]) {
+          c.save();
+          c.translate(u, -35);
+          c.scale(v, v);
+          rect(-4, -279, 7, 280, night);
+          shape('M-4 -270 L-58 -283 -93 -273 -56 -267 -4 -254Z', '#8c2640');
+          shape('M-135 -6 L0 -259 114 -10', night, 2.2);
+          shape(
+            'M-16 -241 Q80 -195 59 -29 L-67 -24 Q-87 -118 -16 -241Z',
+            grad(-243, -28, '#b95553', '#702a49', '#28213c'),
+          );
+          for (let j = 0; j < 8; j++) {
+            const v = j / 8;
+            shape(
+              'M' +
+                (-18 - 56 * Math.sin(v * 1.8)) +
+                ' ' +
+                (-237 + j * 29) +
+                ' l' +
+                (13 + 125 * Math.sin(v * 1.94)) +
+                ' -7',
+              night,
+              3,
+            );
+          }
+          rect(-3, -239, 4, 225, night);
+          c.restore();
+        }
+        for (let i = -5; i <= 5; i++) {
+          glow(24 * i, -22, 11, '#ff853896');
+          oval(24 * i, -22, 3, 4, light);
+        }
+        for (let j = 0; j < 19; j++) oval(r(-77, 77), r(4, 41), r(20, 131), 1.3, night + '80');
+        c.restore();
+      }
+      junk(1470, 558, 1.26);
+      junk(774, 539, 0.6);
+      junk(1854, 592, 0.72);
+      junk(310, 573, 1.6);
+      for (let j = 0; j < 9; j++) {
+        const x = 117 + j * 234;
+        rect(x, 552, 12, 106, base);
+        shape('M' + x + ' 567 q117 110 234 0', base, 6);
+        rect(x - 5, 551, 23, 10, night);
+      }
+    }
+    if (layer === 2) {
+      rect(0, 651, 2048, 430, grad(651, 925, '#45354a', '#132436', night));
+      for (let i = 0; i < 11; i++) {
+        const y = 651 + i * 20 + i * i * 3;
+        rect(0, y, 2048, 4, night);
+        rect(0, y + 4, 2048, 2, '#f4bf8f77');
+        for (let j = 0; j < 50; j++) oval(r(0, 2048), y + r(2, 19), r(15, 110), 1.15, '#f1a78324');
+        for (let j = 0; j < 5; j++) rect(j * 535 + 100 * (i % 3), y, 5, 21 + i * 6, night);
+      }
+      for (let j = 0; j < 2; j++) {
+        c.save();
+        if (j) {
+          c.translate(2048, 0);
+          c.scale(-1, 1);
+        }
+        shape('M0 0 H196 L249 712 H72Z', night);
+        shape('M-32 76 L617 38 581 91 100 147Z', base);
+        shape('M549 58 L178 223 160 182Z', night);
+        shape('M144 84 Q312 289 654 72 M120 52 L514 0 M210 312 L440 0', night, 5);
+        for (let i = 0; i < 13; i++)
+          shape('M62 ' + (370 + 9 * i) + ' l156 -32', i % 2 ? '#996450' : '#382843', 9);
+        lamp(543, 219, 1.35);
+        lamp(393, 262, 0.86);
+        lamp(288, 176, 0.7);
+        c.restore();
+      }
+    }
+    c.restore();
+    return;
+  }
   if (layer === 0) {
     rect(0, 0, 2048, 1080, grad(0, 700, night, haze, light));
     for (let i = 0; i < 400; i++) oval(r(0, 2048), r(0, 335), r(0.3, 1.7), 1, light + '88');
@@ -313,6 +420,21 @@ export class InkStage extends THREE.Group {
     this.camera.add(mesh);
     return mesh;
   });
+  // Reuse the same cached paintings if WebGL is lost or unavailable.
+  drawPlanes(ctx: CanvasRenderingContext2D, front: boolean) {
+    const { width, height } = ctx.canvas;
+    this.sheets.forEach(({ material, position }, i) => {
+      if ((i === 3) !== front) return;
+      const offset = (position.x * width) / span;
+      ctx.drawImage(
+        material.map!.image as HTMLCanvasElement,
+        offset - width * 0.045,
+        0,
+        width * 1.09,
+        height,
+      );
+    });
+  }
   private biome?: ArenaBiomeId;
   private readonly motes = new THREE.InstancedMesh(
     new THREE.OctahedronGeometry(1),

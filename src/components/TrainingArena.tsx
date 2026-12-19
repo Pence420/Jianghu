@@ -81,6 +81,7 @@ const BIOME_OPTIONS: { id: ArenaBiomeId; label: string }[] = [
   { id: 'amber_shrine', label: 'Amber Shrine' },
   { id: 'crimson_pavilion', label: 'Crimson' },
   { id: 'silver_moon', label: 'Silver Moon' },
+  { id: 'tidefall', label: 'Tidefall Harbor' },
 ];
 
 export const TrainingArena: React.FC<TrainingArenaProps> = ({

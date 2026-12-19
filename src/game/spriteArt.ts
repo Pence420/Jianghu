@@ -35,12 +35,23 @@ export function drawFighter(
     monk = id === 'iron_monk',
     general = id === 'blood_blade_general',
     assassin = id === 'poison_assassin',
+    sovereign = id === 'tide_sovereign',
+    reef = id === 'reef_sentinel',
+    wraith = id === 'lantern_wraith',
     empress = id === 'crimson_empress',
     puppet = id === 'jade_puppet_master',
     archer = id === 'shadow_archer';
   const frameWidth =
-    monk || general ? 1.22 : bandit || master ? 1.08 : assassin || empress || archer ? 0.86 : 1;
-  const armored = general || demon || monk,
+    monk || general || sovereign
+      ? 1.22
+      : wraith
+        ? 0.83
+        : bandit || master
+          ? 1.08
+          : assassin || empress || archer
+            ? 0.86
+            : 1;
+  const armored = sovereign || reef || general || demon || monk,
     ragged = bandit || master;
   const flutter = Math.sin(time * 3.4),
     flick = Math.cos(time * 4.3);
@@ -156,7 +167,7 @@ export function drawFighter(
     strings: 36,
   }[w];
   c.lineCap = c.lineJoin = 'round';
-  if (phase2 || demon || saint || empress) {
+  if (phase2 || sovereign || demon || saint || empress) {
     aura(shoulder, 95, light, 0.32);
     local(shoulder, time * 13, () => {
       for (let i = 0; i < (phase2 ? 9 : 5); i++)
@@ -280,7 +291,7 @@ export function drawFighter(
   }
   function weapon(at: Point, angle: number) {
     local(at, angle, () => {
-      const glow = saint || demon || assassin || general;
+      const glow = sovereign || saint || demon || assassin || general;
       const shaft = w === 'qiang' || w === 'staff';
       const tail = shaft ? -81 : -24;
       path(`M${tail} -3 H${shaft ? 106 : 17} V3 H${tail}Z`, boot, ink, 2);
@@ -305,6 +316,23 @@ export function drawFighter(
         for (let i = -74; i <= 17; i += 13)
           local([0, 0], i, () => path('M0 0 L45 -5 56 -2 61 0 55 3 46 5Z', cloth, trim, 1));
         path('M9 -43 Q50 -30 44 13', '', trim, 4);
+      } else if (wraith) {
+        path('M-12 -6 L20 -5 27 0 19 5 -12 6Z', sash, trim, 1.5);
+        const reach = 46 + 7 * flutter;
+        local([18, 0], -angle + 12 * flick + p.wind * 1.2, () => {
+          for (let i = 0; i < 7; i++) disk(0, (i * reach) / 7, 3, ink, trim, 1);
+          local([0, reach], 0, () => {
+            aura([0, 0], 46, light, 0.8);
+            path(
+              'M-16 -8 L-10 -16 10 -16 16 -8 11 15 0 21 -11 15Z',
+              grad(-12, 0, 14, 0, sash, '#fff0ba', light),
+              ink,
+              2.3,
+            );
+            path('M-20 -11 L0 -22 20 -11Z M-12 13 H12 L0 23Z', shade, trim, 1.4);
+            path('M-14 -9 H14 M-7 -10 L-5 13 M7 -10 L5 13 M-3 22 L-5 39 M1 21 L3 38', '', sash, 2);
+          });
+        });
       } else if (w === 'strings') {
         path('M-17 0 H28 M2 -18 V18', '', gold, 4);
         for (let i = -1; i < 2; i++) {
@@ -316,7 +344,16 @@ export function drawFighter(
           });
         }
       } else if (shaft) {
-        if (w === 'qiang') {
+        if (reef) {
+          path(
+            'M90 -4 Q101 -8 95 -23 L128 -16 112 -12 105 -15 110 -5 119 -6 145 0 119 6 110 5 105 15 112 12 128 16 95 23 Q101 8 90 4Z',
+            steel,
+            ink,
+            2.5,
+          );
+          path('M94 0 L110 -3 140 0 110 3Z M99 19 L105 13 111 16 M99 -19 L105 -13 111 -16', light);
+          gem(104, 0, 1);
+        } else if (w === 'qiang') {
           local([102, 0], -angle, () => ribbon([0, 0], 39, 36, 9, '#f63432', 2));
           path('M98 -3 L113 -7 142 0 113 7 98 3Z', steel, ink, 2);
           path('M103 0 L138 0 113 -6Z', high);
@@ -353,6 +390,15 @@ export function drawFighter(
           broad ? boot : edge,
         );
         path(curve ? 'M12 7 Q79 11 93 -15' : `M13 -4 L${bladeLength} 0`, '', edge, 1.6);
+        if (sovereign) {
+          path(
+            'M64 -4 Q76 -11 65 -29 L55 -24 61 -42 Q86 -27 84 -10 L100 -8 114 0 100 8 84 10 Q86 27 61 42 L55 24 65 29 Q76 11 64 4Z',
+            grad(61, -36, 88, 39, light, shade, sash),
+            ink,
+            3,
+          );
+          path('M62 -37 Q84 -19 78 0 Q84 19 62 37 M26 0 H111', '', trim, 2);
+        }
         if (broad) for (let i = 26; i <= 90; i += 16) gem(i, -1, 0.66);
         path('M6 -14 L19 -9 13 0 19 9 6 14 9 0Z', trim, ink, 1.9);
         gem(12, 0, 0.89);
@@ -366,7 +412,7 @@ export function drawFighter(
     hip,
     0,
     () => {
-      const tail = saint || empress || demon ? 110 : 85;
+      const tail = sovereign || wraith || saint || empress || demon ? 110 : 85;
       const wind = p.wind + flutter * 8;
       path(
         `M-14 -14 Q-46 42 ${-tail - wind} ${52 - wind * 0.63} L${-tail + 22 - wind} ${55 - wind * 0.63} l-9 10 Q-27 87 22 62 L15 -6Z`,
@@ -463,7 +509,8 @@ export function drawFighter(
   });
   // Wind trails behind the head even when the torso reverses direction.
   if (!monk && !archer) {
-    const length = saint ? 121 : assassin || empress ? 96 : hero || master || demon ? 79 : 48;
+    const length =
+      sovereign || wraith || saint ? 121 : assassin || empress ? 96 : hero || master || demon ? 79 : 48;
     const gloss = saint || master ? '#b6a9bd' : '#514355';
     local(head, 0, () => {
       const tip = -length - p.wind * 0.9;
@@ -534,6 +581,38 @@ export function drawFighter(
         );
       disk(-4, -32, 4, boot, gold, 1);
       path('M-13 -8 Q-11 12 6 16 L15 12', '', trim, 1);
+    } else if (sovereign) {
+      for (const m of [-1, 1])
+        local(
+          [-2, -10],
+          0,
+          () => {
+            path(
+              'M-9 1 Q-37 -9 -30 -42 L-20 -25 -11 -28 -15 -17 1 -7Z',
+              grad(-25, -30, 0, -6, trim, sash, ink),
+              ink,
+              2,
+            );
+            path('M-27 -33 Q-25 -17 -9 -7', '', trim, 2);
+          },
+          m,
+          1,
+        );
+      path('M-22 -4 L-12 -20 -2 -38 7 -20 19 -9 14 -5 4 -9 -6 -4Z', shade, trim, 1.5);
+      gem(1, -15, 1.2);
+      path('M-4 4 L7 8 16 4 11 22 5 16 2 27 -3 16 -13 22Z', sash, trim, 1.3);
+      path('M0 7 L3 16 M6 10 L7 16 M11 9 L10 14', '', light, 1);
+    } else if (reef) {
+      path('M-18 10 L-23 -16 -34 -34 -10 -22 Q10 -23 21 -5 L-6 -4 -4 9Z', shade, ink, 2);
+      path('M-29 -29 L-12 -12 15 -8 M-20 -17 L-9 -5 18 -5 M-19 -9 L-10 0 -19 3', '', trim, 1.8);
+      path('M-2 3 L21 1 14 16 4 20Z', sash, ink, 1.6);
+      ribbon([-21, -20], 91, 22, 10, sash, 1.3);
+    } else if (wraith) {
+      path('M-25 19 Q-35 -8 -10 -38 L23 -33 11 -22 24 -3 15 -7 5 -13 -10 6 -6 22Z', cloth, ink, 2.4);
+      path('M-21 7 L-8 -20 6 -17 17 -10 M-14 -30 L12 -29', '', trim, 1.5);
+      path('M-11 3 Q-6 -17 15 -6 L19 2 13 13 3 20 -5 14Z', '#ffeac6', ink, 1.8);
+      path('M-2 -2 L14 -3 6 2Z M9 6 L15 4 11 9Z', sash);
+      ribbon([-12, -12], 79, 14, 5, light, 2);
     } else if (general || empress || demon || puppet) {
       path('M-13 -7 L-27 -33 -10 -19 -4 -37 4 -20 17 -33 13 -8 1 -4Z', sash, ink, 2.4);
       path('M-24 -29 L-8 -13 -4 -31 1 -13 15 -30 M-14 -11 L2 -7 12 -10', '', trim, 2);

@@ -47,7 +47,7 @@ export const RunSummaryScreen: React.FC<RunSummaryScreenProps> = ({
           {isVictory ? 'Expedition Complete' : 'Fallen Upon the Mountain'} · Seed #{seed} · A{ascensionLevel}
         </p>
         <h2 className="font-display text-4xl font-bold text-[#f2ece1] mt-1">
-          {isVictory ? 'The Nameless Saint Vanquished' : 'Run Ended'}
+          {isVictory ? 'The Expedition Triumphant' : 'Run Ended'}
         </h2>
         <p className="mt-2 text-sm text-[#b4ab9d]">
           {isVictory

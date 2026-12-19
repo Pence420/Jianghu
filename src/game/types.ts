@@ -466,6 +466,9 @@ export type EnemyArchetypeId =
   | 'blood_blade_general'
   | 'jade_puppet_master'
   | 'nameless_sword_saint'
+  | 'reef_sentinel'
+  | 'lantern_wraith'
+  | 'tide_sovereign'
   | 'crimson_empress';
 
 export interface EnemyAttackPattern {

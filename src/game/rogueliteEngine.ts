@@ -103,7 +103,7 @@ function shuffleWithRng<T>(arr: readonly T[], rng: () => number = Math.random): 
 }
 
 // ============================================================================
-// PROCEDURAL BRANCHING ACT 1 MAP GENERATOR (8 LAYERS -> CONVERGING TO BOSS)
+// PROCEDURAL BRANCHING ACT 1 MAP GENERATOR (9 LAYERS WITH A CHOICE OF FINAL BOSS)
 // ============================================================================
 
 const NODE_LABELS: Record<MapNodeType, string> = {
@@ -116,7 +116,7 @@ const NODE_LABELS: Record<MapNodeType, string> = {
   boss: 'Sword Saint',
 };
 
-export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon';
+export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon' | 'tidefall';
 
 export interface ArenaBiomeMeta {
   id: ArenaBiomeId;
@@ -125,8 +125,11 @@ export interface ArenaBiomeMeta {
   accentHex: string;
 }
 
-export function getArenaBiomeForLayer(layer: number, isBoss = false): ArenaBiomeMeta {
-  if (isBoss || layer >= 7) {
+export function getArenaBiomeForLayer(layer: number, isBoss = false, opponent?: EnemyArchetypeId, totalLayers = 9): ArenaBiomeMeta {
+  if (opponent === 'tide_sovereign' || (!isBoss && totalLayers === 9 && (layer === 6 || layer === 7))) {
+    return { id:'tidefall',name:'Tidefall Harbor',chineseTitle:'落潮港',accentHex:'#7fe2e4' };
+  }
+  if (isBoss || layer >= totalLayers - 1) {
     return {
       id: 'silver_moon',
       name: 'Silver Moon Sanctum',
@@ -222,7 +225,7 @@ function buildEncounterEnemies(type: MapNodeType, layer: number, rng: () => numb
 
 export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): RunMapState {
   const rng = mulberry32(seed);
-  const totalLayers = 8;
+  const totalLayers = 9;
   const nodes: RunMapNode[] = [];
   const layerIds: string[][] = [];
 
@@ -248,23 +251,25 @@ export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): R
         });
       });
     } else if (layer === totalLayers - 1) {
-      const id = `n_${layer}_0`;
-      idsInLayer.push(id);
-      const bossId: EnemyArchetypeId = buildEncounterEnemies('boss', layer, rng)[0] ?? 'nameless_sword_saint';
-      nodes.push({
-        id,
-        layer,
-        lane: 1,
-        xPct: 91,
-        yPct: 50,
-        type: 'boss',
-        label: bossId === 'crimson_empress' ? 'Empress Boss' : NODE_LABELS.boss,
-        nextIds: [],
-        visited: false,
-        encounterEnemyIds: [bossId],
+      const bosses: EnemyArchetypeId[] = [buildEncounterEnemies('boss', layer, rng)[0], 'tide_sovereign'];
+      bosses.forEach((bossId, idx) => {
+        const id = `n_${layer}_${idx}`;
+        idsInLayer.push(id);
+        nodes.push({
+          id,
+          layer,
+          lane: idx * 2,
+          xPct: 91,
+          yPct: idx === 0 ? 30 : 70,
+          type: 'boss',
+          label: bossId === 'tide_sovereign' ? 'Sovereign' : bossId === 'crimson_empress' ? 'Empress' : 'Saint',
+          nextIds: [],
+          visited: false,
+          encounterEnemyIds: [bossId],
+        });
       });
     } else {
-      const laneCount = layer === totalLayers - 2 ? 2 : rng() < 0.65 ? 3 : 2;
+      const laneCount = layer >= totalLayers - 3 ? 2 : rng() < 0.65 ? 3 : 2;
       const lanes = laneCount === 3 ? [0, 1, 2] : [0, 2];
 
       lanes.forEach((lane, idx) => {
@@ -292,7 +297,7 @@ export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): R
           // Crimson Pavilion escalation: Elite + Combat + Event/Treasure
           type = idx === 0 ? 'elite' : idx === 1 ? 'combat' : rng() < 0.5 ? 'treasure' : 'event';
         } else if (layer === totalLayers - 2) {
-          // Final preparation before Silver Moon Sanctum
+          // A final rest before choosing the harbor or mountain boss.
           type = idx === 0 ? 'meditation' : 'merchant';
         }
 
@@ -309,10 +314,12 @@ export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): R
           xPct,
           yPct,
           type,
-          label: NODE_LABELS[type],
+          label: layer === 6 ? (idx ? 'Lanterns' : 'Reef') : NODE_LABELS[type],
           nextIds: [],
           visited: false,
-          encounterEnemyIds: buildEncounterEnemies(type, layer, rng),
+          encounterEnemyIds: layer === 6
+            ? (idx ? ['lantern_wraith','shadow_archer'] : ['reef_sentinel','lantern_wraith'])
+            : buildEncounterEnemies(type, layer, rng),
         });
       });
     }
@@ -335,7 +342,7 @@ export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): R
       node.nextIds.push(primary.id);
       incomingCount.set(primary.id, (incomingCount.get(primary.id) ?? 0) + 1);
 
-      if (sorted.length > 1 && Math.abs(sorted[1].lane - node.lane) <= 2 && rng() < 0.58) {
+      if (sorted.length > 1 && Math.abs(sorted[1].lane - node.lane) <= 2 && (l === totalLayers - 2 || rng() < 0.58)) {
         node.nextIds.push(sorted[1].id);
         incomingCount.set(sorted[1].id, (incomingCount.get(sorted[1].id) ?? 0) + 1);
       }
@@ -1378,7 +1385,7 @@ export function pickNextEnemyPattern(
 
   // Final Bosses Phase 2 unleash signature ultimate every 3rd turn
   if (
-    (enemy.archetypeId === 'nameless_sword_saint' || enemy.archetypeId === 'crimson_empress') &&
+    enemy.tier === 'boss' &&
     enemy.phase === 2
   ) {
     const ult = pool.find((p) => p.isUltimate);
@@ -1389,7 +1396,7 @@ export function pickNextEnemyPattern(
   if (
     (enemy.archetypeId === 'fallen_martial_master' ||
       enemy.archetypeId === 'blood_blade_general' ||
-      enemy.archetypeId === 'crimson_empress') &&
+      enemy.tier === 'boss') &&
     !enemy.counterStance &&
     enemy.turnsActed > 0 &&
     enemy.turnsActed % 3 === 2
@@ -2274,8 +2281,15 @@ export function loadSavedRun(): RunSaveState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as RunSaveState;
     if (parsed && parsed.version === 1 && parsed.active && parsed.player && parsed.map) {
+      // Older or interrupted saves must never crash the title during hydration.
+      const { nodes, completedNodeIds, currentNodeId } = parsed.map;
+      if (!Array.isArray(nodes) || !nodes.length || !Array.isArray(completedNodeIds) ||
+          (currentNodeId && !nodes.some(n => n.id === currentNodeId)) ||
+          nodes.some(n => !Object.hasOwn(NODE_LABELS,n.type) || !Array.isArray(n.nextIds) ||
+            n.encounterEnemyIds?.some(id => !Object.hasOwn(ENEMY_TEMPLATES,id)))) return null;
       const defaults = createInitialPlayerState();
       const merged: PlayerState = { ...defaults, ...parsed.player };
+      if (!Object.hasOwn(BASIC_EVOLUTIONS,merged.basicEvolution)) merged.basicEvolution = 'none';
       merged.paths = (Array.isArray(merged.paths) ? merged.paths : [])
         .filter(id => BREAKTHROUGH_CHOICES.some(c => c.id === id)).slice(0, CULTIVATION_RANKS.length - 1);
       Object.assign(merged, clearPathCharges);

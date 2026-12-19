@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { FighterPortrait } from './FighterPortrait';
 import { CHARACTER_PORTRAITS } from '../game/data';
 import type { EnemyArchetypeId } from '../game/types';
 
@@ -26,6 +27,7 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
   const [errored, setErrored] = useState(false);
 
   useEffect(() => {
+    if(!meta)return;
     const cached = croppedPortraitCache.get(characterId);
     if (cached) {
       setDataUrl(cached);
@@ -73,7 +75,7 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [characterId, meta.cxRatio, meta.sizeRatio, meta.src, meta.syRatio]);
+  }, [characterId, meta]);
 
   const borderClass =
     tone === 'crimson'
@@ -94,7 +96,7 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
         fallen ? 'grayscale opacity-45' : ''
       } ${className}`}
     >
-      {!errored && dataUrl ? (
+      {!meta ? <FighterPortrait id={characterId}/> : !errored && dataUrl ? (
         <img
           src={dataUrl}
           alt={meta.name}

@@ -188,6 +188,7 @@ function defenseTiming(
   return { duration, followUp, parrySeconds, dodgeSeconds };
 }
 
+const harborPreview = new URLSearchParams(location.search).get('arena') === 'tidefall';
 export default function App() {
   const [sceneError,setSceneError]=useState(false);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -197,7 +198,7 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadAppSettings());
   const [metaProgress, setMetaProgress] = useState<MetaProgressState>(() => loadMetaProgress());
   const [savedRun, setSavedRun] = useState<RunSaveState | null>(() => loadSavedRun());
-  const [screen, setScreen] = useState<GameScreen>('title');
+  const [screen, setScreen] = useState<GameScreen>(harborPreview ? 'training' : 'title');
 
   const [player, setPlayer] = useState<PlayerState>(() => createInitialPlayerState());
   const [mapState, setMapState] = useState<RunMapState>(() => createNewRunSave().map);
@@ -232,12 +233,12 @@ export default function App() {
   const [treasureInfo, setTreasureInfo] = useState<{ title: string; detail: string } | null>(null);
 
   // Isolated Training Arena state (never touches active run or meta progress)
-  const [trainingEnemyId, setTrainingEnemyId] = useState<EnemyArchetypeId>('bandit_swordsman');
+  const [trainingEnemyId, setTrainingEnemyId] = useState<EnemyArchetypeId>(harborPreview ? 'tide_sovereign' : 'bandit_swordsman');
   const [trainingPatternIdx, setTrainingPatternIdx] = useState(0);
   const [trainingArtId, setTrainingArtId] = useState<MartialArtId>('basic_slash');
   const [trainingWeaponId, setTrainingWeaponId] = useState<EquipmentId>('iron_jian');
   const [trainingParryBonus, setTrainingParryBonus] = useState(false);
-  const [trainingBiome, setTrainingBiome] = useState<ArenaBiomeId>('bamboo_mist');
+  const [trainingBiome, setTrainingBiome] = useState<ArenaBiomeId>(harborPreview ? 'tidefall' : 'bamboo_mist');
   const [trainingStats, setTrainingStats] = useState<TrainingStats>(INITIAL_TRAINING_STATS);
   const [trainingQte, setTrainingQte] = useState<ActiveQTEState | null>(null);
   const [trainingReaction, setTrainingReaction] = useState<ReactionPromptState | null>(null);
@@ -467,6 +468,9 @@ export default function App() {
         }
       }
     });
+    if (harborPreview) {
+      engine.setEncounterEnemies([{ uid: 'training_dummy', archetypeId: trainingEnemyIdRef.current }]);
+    }
     engineRef.current = engine;
 
     return () => {
@@ -511,7 +515,7 @@ export default function App() {
       const node = activeNode;
       const biome = getArenaBiomeForLayer(
         node?.layer ?? mapState.completedNodeIds.length,
-        node?.type === 'boss'
+        node?.type === 'boss', node?.encounterEnemyIds?.[0], mapState.totalLayers
       );
       const hasBossPhase2 = enemies.some((e) => e.alive && e.phase === 2);
       setBiome(biome.id, hasBossPhase2 || combatPhase === 'boss_phase2');
@@ -525,12 +529,12 @@ export default function App() {
       }
       soundEngine.setBattleMood(paused ? 'silent' : hasBossPhase2 ? 'enraged' : 'combat');
     } else {
-      const mapBiome = getArenaBiomeForLayer(mapState.completedNodeIds.length, false);
+      const mapBiome = getArenaBiomeForLayer(mapState.completedNodeIds.length, false, undefined, mapState.totalLayers);
       setBiome(mapBiome.id, false);
       eng.setCameraMode('map');
       soundEngine.setBattleMood('calm');
     }
-  }, [screen, combatPhase, selectedTargetUid, paused, enemies, activeNode, mapState.completedNodeIds.length, trainingBiome, Boolean(trainingReaction)]);
+  }, [screen, combatPhase, selectedTargetUid, paused, enemies, activeNode, mapState.completedNodeIds.length, mapState.totalLayers, trainingBiome, Boolean(trainingReaction)]);
 
   const spawnPopup = useCallback(
     (
@@ -815,7 +819,7 @@ export default function App() {
       // Handle Charge turn (Demonic Cultivator)
       if (pattern.chargeTurn) {
         activeEnemy.chargeTurns = 1;
-        activeEnemy.nextPatternId = 'cultist_abyss_burst';
+        activeEnemy.nextPatternId = pickNextEnemyPattern(activeEnemy).id;
         const chargedFoes = foes.map((e) => (e.uid === activeEnemy.uid ? activeEnemy : e));
         enemiesRef.current = chargedFoes;
         setEnemies(chargedFoes);
@@ -838,7 +842,7 @@ export default function App() {
         enemiesRef.current = stanceFoes;
         setEnemies(stanceFoes);
         syncVisuals(p, stanceFoes);
-        setCombatBanner(`${activeEnemy.name} enters Iron Bell Counter Stance!`);
+        setCombatBanner(`${activeEnemy.name} prepares ${pattern.name}!`);
         engineRef.current?.triggerEnemyAction(activeEnemy.uid, 'counter', { accentHex: '#cbb06a' });
         soundEngine.playParrySuccess(false);
         spawnPopup(activeEnemy.uid, 'COUNTER STANCE', 'parry', 'Avoid Melee');
@@ -2416,6 +2420,11 @@ export default function App() {
     setTrainingReaction(null);
     setTrainingBusy(false);
     engineRef.current?.clearEncounterEnemies();
+    if (harborPreview) {
+      const url = new URL(location.href);
+      url.searchParams.delete('arena');
+      history.replaceState(null,'',url);
+    }
     setScreen('title');
   }, [clearCombatTimers]);
 
@@ -2861,7 +2870,8 @@ export default function App() {
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
 
       {sceneError && <div className="absolute inset-0 z-[100] grid place-content-center bg-[#10161b] text-center">
-        <p>WebGL unavailable. Check hardware acceleration.</p>
+        <p>The arena could not be drawn.</p>
+        <a href="?canvas=1" className="mt-3 text-[#ffde99] underline">Open in Canvas mode</a>
         <button className="border p-3 mt-3" onClick={()=>window.location.reload()}>Retry</button>
       </div>}
       {settings.showDebug && (

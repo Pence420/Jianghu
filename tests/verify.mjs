@@ -6,7 +6,7 @@ import {
   REQUIRED_EXTERNAL_GLB_ASSETS as roster,
   REQUIRED_ANIMATION_CLIPS as clips,
 } from '../src/game/assetPipeline.ts';
-import { ALL_MARTIAL_ARTS, BASIC_ATTACK, createInitialPlayerState } from '../src/game/data.ts';
+import { ALL_MARTIAL_ARTS, BASIC_ATTACK, ENEMY_TEMPLATES, createInitialPlayerState } from '../src/game/data.ts';
 import {
   buildEnemyRuntime,
   drawScrolls, learnScroll, generateCombatRewards, computeEffectiveBasicAttack,
@@ -21,7 +21,8 @@ import { beatSeconds, judgeBeat, timing } from '../src/game/skillTiming.ts';
 import { heroLane, lane, laneZ } from '../src/game/inkStage.ts';
 
 // The sheet renderer must cover every encounter and keep the original damage beat.
-assert.deepEqual(Object.keys(cast).sort(), Object.keys(roster).sort());
+assert.deepEqual(Object.keys(cast).sort(), ['player', ...Object.keys(ENEMY_TEMPLATES)].sort());
+assert.deepEqual(Object.keys(cast).filter(id=>!roster[id]).sort(),['lantern_wraith','reef_sentinel','tide_sovereign']);
 for (const art of Object.values(ALL_MARTIAL_ARTS)) {
   const beats = strikeBeats(art.animationClip);
   assert.equal(beats.length, art.hits, art.name);
@@ -35,7 +36,7 @@ for (const [id, look] of Object.entries(cast)) {
   assert.equal(rest.foot, breath.foot);
   assert.equal(rest.back, breath.back);
   for (const weapon of id === 'player' ? ['jian','dao','qiang'] : [look.weapon]) {
-    for (const name of roster[id].requiredClips) {
+    for (const name of roster[id]?.requiredClips ?? clips) {
       assert(timings[name] > 0, name);
       for (let i = 0; i <= 30; i++) {
         const pose = samplePose(id, weapon, name, i / 30, timings[name] * i / 30);
@@ -232,4 +233,47 @@ for (const [id, {weapon}] of Object.entries(cast)) {
     delete globalThis.window;
   }
   console.log('Verified path stacking, charge consumption, art links, previews and run saves.');
+}
+
+{
+  const {generateAct1Map, getArenaBiomeForLayer, pickNextEnemyPattern, createNewRunSave, loadSavedRun} =
+    await import('../src/game/rogueliteEngine.ts');
+  const finals = new Set();
+  for(let seed=0;seed<120;seed++){
+    const map = generateAct1Map(seed);
+    assert.deepEqual(map,generateAct1Map(seed));
+    assert.equal(map.totalLayers,9);
+    let reachable=map.nodes.filter(n=>n.layer===0);
+    for(let depth=0;depth<map.totalLayers;depth++){
+      const layer=map.nodes.filter(n=>n.layer===depth);
+      assert.deepEqual(reachable,layer);
+      for (const n of layer){
+        if(depth===6){
+          assert.equal(getArenaBiomeForLayer(depth).id,'tidefall');
+          assert(n.encounterEnemyIds.includes('lantern_wraith'));
+        }
+        if(depth===7)assert.equal(n.nextIds.length,2);
+        if(depth===8){
+          assert.equal(n.type,'boss');
+          const id=n.encounterEnemyIds[0];
+          finals.add(id);
+          assert.equal(getArenaBiomeForLayer(depth,true,id).id,id==='tide_sovereign'?'tidefall':'silver_moon');
+        }
+        if(depth<8)assert(n.nextIds.length);
+        for (const enemy of n.encounterEnemyIds??[])assert(ENEMY_TEMPLATES[enemy]);
+      }
+      reachable=map.nodes.filter(n=>layer.some(prev=>prev.nextIds.includes(n.id)));
+    }
+  }
+  assert.equal(finals.size,3);
+  assert.equal(getArenaBiomeForLayer(6,false,undefined,8).id,'crimson_pavilion');
+  const boss=buildEnemyRuntime('tide_sovereign',0,'boss',8);
+  assert.equal(pickNextEnemyPattern({...boss,phase:2,turnsActed:4}).id,'tide_fleet');
+  const save=createNewRunSave(7);
+  globalThis.window={localStorage:{getItem:()=>JSON.stringify(save)}};
+  try {
+    delete save.map.completedNodeIds;
+    assert.equal(loadSavedRun(),null,'Incomplete maps must not crash the title');
+  } finally { delete globalThis.window }
+  console.log('Verified Tidefall over 120 seeds, three boss routes, phase changes and incomplete-save recovery.');
 }

@@ -132,7 +132,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <p className="mt-3 text-sm text-[#b8b0a3] leading-relaxed">
             Ascend the mist-shrouded ruins as wandering swordsman{' '}
             <strong className="text-[#f2ece1] font-medium">Lin Feng</strong>. Master timed strikes,
-            parries, meridians, and ancient relics to confront The Nameless Sword Saint.
+            parries, meridians, and ancient relics to challenge the rulers of the mountain and the sea.
           </p>
 
           {/* Seed & Ascension Controls */}
