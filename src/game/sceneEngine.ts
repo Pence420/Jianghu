@@ -144,6 +144,8 @@ interface InkSlashArc {
 }
 
 interface QiWaveProjectile {
+  delay?: number;
+  technique?: AnimationClipName;
   active: boolean;
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
@@ -595,6 +597,8 @@ export class SceneEngine {
   private createRibbonTrail(hex: number): WeaponRibbonTrail {
     const segments = 16;
     const positions = new Float32Array((segments + 1) * 2 * 3);
+    const uv = [];
+    for (let i = 0; i <= segments; i++) uv.push(i / segments, 0, i / segments, 1);
     const indices: number[] = [];
     for (let i = 0; i < segments; i++) {
       const a = i * 2;
@@ -603,6 +607,7 @@ export class SceneEngine {
     const geo = new THREE.BufferGeometry();
     const posAttr = new THREE.BufferAttribute(positions, 3);
     geo.setAttribute('position', posAttr);
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(indices);
     const mat = new THREE.MeshBasicMaterial({
       color: hex,
@@ -612,6 +617,27 @@ export class SceneEngine {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec2 vStroke;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vStroke=uv;');
+      shader.fragmentShader =
+        'varying vec2 vStroke;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+        float age = vStroke.x;
+        float edge = 1. - vStroke.y;
+        float fiber = .76 + .24*sin(173.*edge+6.*age);
+        float taper = 1.-smoothstep(.08,.99,age);
+        float core = exp(-45.*edge);
+        float wash = .55*exp(-5.*edge/(taper+.05))*fiber;
+        diffuseColor.a *= taper*(core+wash+.4*exp(-120.*abs(edge-.13)));
+        outgoingLight += vec3(.85,.68,.46)*core;
+        #include <opaque_fragment>
+      `,
+        );
+    };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     mesh.visible = false;
@@ -635,7 +661,7 @@ export class SceneEngine {
       trail.fadeTimer = 0.22;
       rig.weaponBaseMarker.getWorldPosition(_tmpBase);
       rig.weaponTipMarker.getWorldPosition(_tmpTip);
-      trail.historyBase.unshift(_tmpBase.clone());
+      trail.historyBase.unshift(_tmpBase.clone().lerp(_tmpTip, 0.18));
       trail.historyTip.unshift(_tmpTip.clone());
       if (trail.historyBase.length > 17) {
         trail.historyBase.pop();
@@ -679,7 +705,7 @@ export class SceneEngine {
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
 
-    const dprCap = quality === 'low' ? 1.0 : quality === 'medium' ? 1.25 : 1.5;
+    const dprCap = quality === 'low' ? 1.0 : quality === 'medium' ? 1.5 : 2;
     this.renderer.setPixelRatio(
       this.isSoftwareGl || width < 768 ? 1 : Math.min(window.devicePixelRatio, dprCap),
     );
@@ -765,6 +791,7 @@ export class SceneEngine {
   }
 
   public setPlayerWeaponClass(weaponClass: WeaponClass) {
+    this.weaponClass = weaponClass;
     this.actors.setWeapon(weaponClass);
     if (!this.playerRig.hipsBone.visible) return;
     const variants = this.playerRig.weaponVariants;
@@ -774,8 +801,8 @@ export class SceneEngine {
       if (grp) grp.visible = cls === weaponClass;
     });
     if (weaponClass === 'qiang') {
-      this.playerRig.weaponBaseMarker.position.set(0, -0.18, 1.05);
-      this.playerRig.weaponTipMarker.position.set(0, -0.3, 1.66);
+      this.playerRig.weaponBaseMarker.position.set(0, 0.19, 1.05);
+      this.playerRig.weaponTipMarker.position.set(0, 0.32, 1.66);
     } else if (weaponClass === 'dao') {
       this.playerRig.weaponBaseMarker.position.set(0, 0.06, 0.18);
       this.playerRig.weaponTipMarker.position.set(0, 0.34, 1.28);
@@ -790,6 +817,8 @@ export class SceneEngine {
   }
 
   public setEncounterEnemies(specs: { uid: string; archetypeId: EnemyArchetypeId }[]) {
+    this.comboImpacts.length = 0;
+    this.performanceShot = undefined;
     this.playerMotion.phase = 'idle';
     this.playerMotion.timer = 0;
     this.playerMotion.dodgeOffset = 0;
@@ -917,51 +946,102 @@ export class SceneEngine {
     }
   }
 
+  private comboImpacts: { time: number; target: THREE.Vector3; art: MartialArtDef; angle: number }[] =
+    [];
+  private performanceShot?: {
+    clip: AnimationClipName;
+    until: number;
+    target: THREE.Vector3;
+    ranged: boolean;
+  };
+  private weaponClass: WeaponClass = 'jian';
+
+  public performArt(art: MartialArtDef, targetUid: string, accent = art.accentHex) {
+    const speed = this.getSpeedMultiplier();
+    const m = this.playerMotion;
+    const target = this.enemyMotions.get(targetUid)?.homePos ?? new THREE.Vector3(0, 0, -3.45);
+    const rig = this.playerRig;
+    const basic =
+      this.weaponClass === 'dao'
+        ? 'dao_cleave'
+        : this.weaponClass === 'qiang'
+          ? 'qiang_drive'
+          : 'basic_sword_attack';
+    const requested = art.id === 'basic_slash' ? basic : art.animationClip;
+    const ranged = Boolean(art.isRanged || art.isDefensive);
+    const clip = rig.anim.actions.has(requested)
+      ? requested
+      : ranged
+        ? 'martial_arts_casting'
+        : 'basic_sword_attack';
+    const length = rig.anim.actions.get(clip)?.getClip().duration ?? 0.8;
+    const duration = (clip === 'basic_sword_attack' ? 0.62 : length) / speed;
+    const approach =
+      (clip === 'shadow_blade' ? 0.16 : clip === 'iron_mountain_shoulder' ? 0.22 : 0.3) / speed;
+    const flight = art.isRanged ? 0.26 / speed : 0;
+    const beats =
+      clip === 'blood_moon_flurry'
+        ? [0.21, 0.5, 0.79]
+        : clip === 'crimson_lotus' || clip === 'shadow_blade'
+          ? [0.29, 0.71]
+          : [0.48];
+    // Earlier cuts are visual. Resolve aggregate damage once on the last cut.
+    this.comboImpacts = beats.slice(0, -1).map((beat, index) => ({
+      time: this.elapsed + approach + duration * beat,
+      target,
+      art,
+      angle: index % 2 ? -0.65 : 0.65,
+    }));
+    const contact = (ranged ? 0 : approach) + duration * beats[beats.length - 1] + flight;
+    const finish = ranged ? Math.max(duration, contact) : approach + duration + 0.28 / speed;
+    this.performanceShot = { clip, until: this.elapsed + finish, target, ranged };
+    rig.root.lookAt(target.x, 0, target.z);
+    this.playerTrail.mat.color.set(accent);
+    this.playerTrail.activeTimer =
+      art.id.includes('palm') || clip === 'iron_mountain_shoulder' ? 0 : contact + 0.17 / speed;
+    if (ranged) {
+      rig.anim.play(clip, 0.09, length / duration, true);
+      if (art.isRanged) {
+        this.spawnProjectile(
+          new THREE.Vector3(m.homePos.x, 1.42, m.homePos.z - 0.5),
+          new THREE.Vector3(target.x, 1.26, target.z + 0.1),
+          accent,
+          flight,
+          contact - flight,
+          clip,
+        );
+      }
+    } else {
+      m.phase = 'dash';
+      m.timer = 0;
+      m.dashDur = approach;
+      m.strikeDur = duration;
+      m.returnDur = 0.28 / speed;
+      m.pendingClip = clip;
+      const close = clip === 'iron_mountain_shoulder' || clip.includes('palm');
+      const distance = close ? 0.83 : this.weaponClass === 'qiang' ? 2.29 : 1.34;
+      m.targetPos.set(target.x, 0, target.z + distance);
+      rig.anim.play('forward_dash', 0.07, speed, false);
+      this.spawnInkDroplets(m.homePos.x, 0.15, m.homePos.z, accent, 12, 0.7);
+    }
+    return { impactMs: contact * 1000, finishMs: finish * 1000 };
+  }
+
   public triggerPlayerAction(
-    kind: 'attack' | 'ranged' | 'dodge' | 'parry' | 'counter' | 'hit' | 'victory' | 'death',
+    kind: 'dodge' | 'parry' | 'counter' | 'hit' | 'victory' | 'death',
     opts: {
       targetUid?: string;
-      clip?: AnimationClipName;
       accentHex?: string;
       isCrit?: boolean;
     } = {},
   ) {
     const accent = opts.accentHex ?? '#cbb06a';
     const speed = this.getSpeedMultiplier();
-    const targetRig = opts.targetUid ? this.enemyRigs.get(opts.targetUid) : null;
     const targetHome =
       (opts.targetUid ? this.enemyMotions.get(opts.targetUid)?.homePos : null) ??
       new THREE.Vector3(0, 0, -3.45);
 
-    if (kind === 'attack') {
-      const m = this.playerMotion;
-      m.phase = 'dash';
-      m.timer = 0;
-      m.dashDur = 0.3 / speed;
-      m.strikeDur = 0.62 / speed;
-      m.returnDur = 0.32 / speed;
-      m.pendingClip = opts.clip ?? 'basic_sword_attack';
-      m.targetPos.set(targetHome.x, 0, targetHome.z + 1.55);
-      this.playerRig.root.lookAt(targetHome.x, 0, targetHome.z);
-      this.playerRig.anim.play('forward_dash', 0.1, speed, false);
-      this.playerTrail.mat.color.set(accent);
-      this.playerTrail.activeTimer = (m.dashDur + m.strikeDur) * 0.9;
-      this.spawnInkDroplets(m.homePos.x, 0.15, m.homePos.z, '#1a1e24', 10, 0.7);
-      if (opts.isCrit && m.pendingClip === 'heavy_sword_attack') {
-        this.slowMoTimer = 0.22;
-      }
-    } else if (kind === 'ranged') {
-      this.playerRig.root.lookAt(targetHome.x, 0, targetHome.z);
-      this.playerRig.anim.play('martial_arts_casting', 0.1, speed, true);
-      this.playerTrail.mat.color.set(accent);
-      this.playerTrail.activeTimer = 0.48 / speed;
-      this.spawnProjectile(
-        new THREE.Vector3(this.playerMotion.homePos.x, 1.35, this.playerMotion.homePos.z - 0.6),
-        new THREE.Vector3(targetHome.x, 1.45, targetHome.z + 0.3),
-        accent,
-        0.34 / speed,
-      );
-    } else if (kind === 'dodge') {
+    if (kind === 'dodge') {
       this.playerRig.anim.play('dodge', 0.08, speed, true);
       this.playerMotion.dodgeOffset = 1.0;
       this.spawnInkDroplets(0, 0.75, 3.6, '#c8c0b0', 12, 0.85);
@@ -998,7 +1078,6 @@ export class SceneEngine {
     } else if (kind === 'death') {
       this.playerRig.anim.play('death', 0.12, 1.0, false);
     }
-    void targetRig;
   }
 
   // Sample the anticipation and swing on the same clock as the input window.
@@ -1126,6 +1205,11 @@ export class SceneEngine {
     const point = art.isDefensive ? this.playerMotion.homePos : this.enemyMotions.get(uid)?.homePos;
     if (!point) return;
     this.skills.burst(art, point, this.getSpeedMultiplier());
+    if (art.id === 'crimson_lotus') this.spawnInkDroplets(point.x, 0.36, point.z, '#ff7134', 42, 1.7);
+    if (art.id === 'iron_mountain_shoulder') {
+      this.shakeIntensity = 0.32;
+      this.spawnInkDroplets(point.x, 0.09, point.z, '#c9a883', 32, 1.8);
+    }
     if (art.damageType === 'thunder') this.spawnLightningBolt(point.x, point.z);
     if (art.category === 'ultimate') this.shakeIntensity = 0.26;
   }
@@ -1210,16 +1294,25 @@ export class SceneEngine {
     }
   }
 
-  private spawnProjectile(start: THREE.Vector3, end: THREE.Vector3, hex: string, duration = 0.35) {
+  private spawnProjectile(
+    start: THREE.Vector3,
+    end: THREE.Vector3,
+    hex: string,
+    duration = 0.35,
+    delay = 0,
+    technique?: AnimationClipName,
+  ) {
     const slot = this.projectilePool.find((p) => !p.active) ?? this.projectilePool[0];
     slot.active = true;
     slot.start.copy(start);
     slot.end.copy(end);
+    slot.delay = delay;
+    slot.technique = technique;
     slot.progress = 0;
     slot.duration = duration;
     slot.mat.color.set(hex);
     slot.mat.opacity = 0.92;
-    slot.mesh.visible = true;
+    slot.mesh.visible = delay === 0;
     slot.mesh.position.copy(start);
     slot.mesh.lookAt(end);
     slot.mesh.rotateX(Math.PI * 0.45);
@@ -1302,7 +1395,12 @@ export class SceneEngine {
       if (m.timer >= m.strikeDur) {
         m.phase = 'return';
         m.timer = 0;
-        rig.anim.play(m.targetPos.equals(m.homePos) ? 'combat_idle' : 'forward_dash', 0.12, speed, false);
+        rig.anim.play(
+          m.targetPos.equals(m.homePos) ? 'combat_idle' : 'forward_dash',
+          0.12,
+          speed,
+          false,
+        );
       }
     } else if (m.phase === 'return') {
       m.timer += dt;
@@ -1366,6 +1464,11 @@ export class SceneEngine {
     this.skyUniforms.time.value = this.elapsed;
     this.world.update(this.elapsed, dt);
     this.skills.tick(dt);
+    while (this.comboImpacts.length && this.comboImpacts[0].time <= this.elapsed) {
+      const beat = this.comboImpacts.shift()!;
+      this.skills.burst(beat.art, beat.target, this.getSpeedMultiplier(), beat.angle);
+      this.spawnInkDroplets(beat.target.x, 1.26, beat.target.z, beat.art.accentHex, 13, 1.24);
+    }
 
     // Smoothly blend active arena biome lighting, fog, and Boss Phase 2 enrage
     const pal = BIOME_PALETTES[this.activeBiome] ?? BIOME_PALETTES.bamboo_mist;
@@ -1474,6 +1577,11 @@ export class SceneEngine {
     // Update Qi Projectiles
     for (const p of this.projectilePool) {
       if (!p.active) continue;
+      if (p.delay && p.delay > 0) {
+        p.delay -= dt;
+        if (p.delay > 0) continue;
+        p.mesh.visible = true;
+      }
       p.progress += dt / p.duration;
       if (p.progress >= 1) {
         p.active = false;
@@ -1481,7 +1589,9 @@ export class SceneEngine {
         continue;
       }
       p.mesh.position.lerpVectors(p.start, p.end, p.progress);
-      p.mesh.scale.setScalar(0.9 + p.progress * 0.45);
+      if (p.technique === 'jade_frost_needle') p.mesh.scale.set(0.045, 1.35, 0.045);
+      else if (p.technique === 'heavenly_gale_thrust') p.mesh.scale.set(0.45, 0.45, 0.7);
+      else p.mesh.scale.setScalar(0.9 + p.progress * 0.45);
       p.mat.opacity = 1 - p.progress * 0.4;
     }
 
@@ -1529,6 +1639,29 @@ export class SceneEngine {
       _lookGoal.set(fx * 0.45 + 0.42, 1.28, -1.65);
     }
 
+    const shot = this.performanceShot;
+    if (shot && this.elapsed < shot.until && this.camera.aspect >= 1) {
+      const { clip, target, ranged } = shot;
+      const high = clip === 'solstice_thunder_arc' || clip === 'crimson_lotus';
+      const low = clip === 'azure_dragon_slash' || clip === 'iron_mountain_shoulder';
+      const reverse =
+        clip === 'shadow_blade' ||
+        clip === 'blood_moon_flurry' ||
+        clip === 'jade_frost_needle' ||
+        clip === 'thunder_palm';
+      const side = reverse ? -1 : 1;
+      if (ranged) {
+        _camGoal.set(side * 2.05, 1.65, 5.15);
+        _lookGoal.set(target.x * 0.22, 1.29, 2.25);
+      } else {
+        _camGoal.set(
+          target.x + side * (high ? 3.65 : 3.12),
+          high ? 3.42 : low ? 0.86 : 1.67,
+          target.z + 2.32,
+        );
+        _lookGoal.set(target.x, high ? 1.22 : 1.05, target.z + 0.7);
+      }
+    }
     if (this.camera.aspect < 1 && this.cameraMode.startsWith('combat')) {
       _camGoal.x *= 0.44;
       _camGoal.z += 0.65;

@@ -207,6 +207,7 @@ for i in range(19):
  u=(i-9)/9; h=rng.uniform(-1,1);l=rng.uniform(245,330); r=rng.uniform(3,6) if idx not in (2,4,6) else rng.uniform(2.1,4.5)
  lock([(56+7*h,3,4,22*u,-27),(87+3*h,5,5,33*u,-41+h*7),(125+6*h,5,r,35*u+h*3,-52+h*7),(160+8*h,r,r,41*u+h*5,-70+h*9),(205-8*h,r,r,46*u+h*8,-87+h*12),(234-7*h,3,4,43*u+h*6,-88+h*12),(l,.2,.22,31*u+h*18+10,-90+h*17)],7)
 exec(open('tools/details.py').read())
+exec(open('tools/finery.py').read())
 if not idx:
  group='Hat'
  loft([(30,18,18,0,-9),(35,32,32,0,-8),(43,58,58,0,-6),(55,85,85,0,-4),(70,116,116),(74,117,117),(76,113,113),(69,109,109),(46,50,50),(39,18,18,0,-9)],lambda x,y,z,t,a:(257+x*.76, min(72,y+4)),80,gear)
@@ -257,6 +258,7 @@ for name,(v,f,u,mats) in parts.items():
 bpy.context.view_layer.update()
 exec(open('tools/attack.py').read())
 exec(open('tools/actions.py').read())
+if idx==0:exec(open('tools/arts.py').read())
 for screen in bpy.data.screens:
  for area in screen.areas:
   if area.type=='VIEW_3D':
@@ -276,12 +278,12 @@ for ob in scene.objects:
  if ob.type=='MESH' and len(ob.data.vertices)>130:
   bpy.context.view_layer.objects.active=ob
   mod=ob.modifiers.new('Web LOD','DECIMATE')
-  mod.ratio=.27 if ob.name in ('Hair','Ponytail','Portrait') else .68
+  mod.ratio=.72 if ob.name in ('Hair','Ponytail') else .96
 
   bpy.ops.object.modifier_move_to_index(modifier=mod.name,index=0)
   bpy.ops.object.modifier_apply(modifier=mod.name)
 path=os.path.abspath('../public/assets/models/'+slug+'.glb')
-bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',export_apply=True,export_image_format='JPEG',export_jpeg_quality=90,export_animation_mode='ACTIONS',export_force_sampling=True)
+bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',export_apply=True,export_image_format='JPEG',export_jpeg_quality=98,export_animation_mode='ACTIONS',export_force_sampling=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=path)
 for o in bpy.context.scene.objects:

@@ -1,10 +1,30 @@
 import * as THREE from 'three';
 import type { MartialArtDef } from './types';
 
+// Blade-width tapers into a fine point at both ends of each brushstroke.
+function brushArc() {
+  const points: number[] = [],
+    indices: number[] = [];
+  for (let i = 0; i <= 64; i++) {
+    const u = i / 64,
+      angle = u * Math.PI * 1.4;
+    const width = 0.13 * Math.pow(Math.sin(Math.PI * u), 1.25) * (1 - 0.55 * u);
+    for (const radius of [1 - width, 1]) {
+      points.push(radius * Math.cos(angle), radius * Math.sin(angle), 0);
+    }
+    const k = i * 2;
+    if (i) indices.push(k - 2, k - 1, k, k, k - 1, k + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geo.setIndex(indices);
+  return geo;
+}
+
 // One instanced draw per burst, with independent lifetimes for overlapping hits.
 export class SkillEffects extends THREE.Group {
   private readonly shard = new THREE.OctahedronGeometry(1);
-  private readonly arc = new THREE.TorusGeometry(1, 0.018, 5, 48, Math.PI * 1.45);
+  private readonly arc = brushArc();
   private readonly dummy = new THREE.Object3D();
   private active: Array<{
     mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -12,7 +32,7 @@ export class SkillEffects extends THREE.Group {
     age: number;
   }> = [];
 
-  burst(art: MartialArtDef, point: THREE.Vector3, speed: number) {
+  burst(art: MartialArtDef, point: THREE.Vector3, speed: number, angle = 0) {
     const arcs =
       art.isDefensive ||
       art.id === 'azure_dragon_slash' ||
@@ -21,6 +41,7 @@ export class SkillEffects extends THREE.Group {
     const mat = new THREE.MeshBasicMaterial({
       color: art.accentHex,
       transparent: true,
+      side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
@@ -28,6 +49,7 @@ export class SkillEffects extends THREE.Group {
     const mesh = new THREE.InstancedMesh(arcs ? this.arc : this.shard, mat, arcs ? 2 + art.hits : 18);
     mesh.frustumCulled = false;
     mesh.position.copy(point);
+    mesh.rotation.z = angle;
     mesh.position.y += 1.03;
     mesh.userData.speed = speed;
     this.active.push({ mesh, art, age: 0 });
@@ -102,6 +124,16 @@ export class SkillEffects extends THREE.Group {
             art.damageType === 'frost' || art.damageType === 'pierce' ? 0.39 : 0.13,
             0.044,
           );
+        }
+        if (art.id === 'crimson_lotus') {
+          const petal = (i / mesh.count) * Math.PI * 2;
+          d.position.set(
+            radius * Math.cos(petal),
+            -0.7 + radius * (0.5 + 0.22 * (i % 3)),
+            radius * Math.sin(petal),
+          );
+          d.rotation.set(0, -petal, 1.18 - radius);
+          d.scale.set(0.075, 0.42 * (1 - t), 0.135);
         }
         if (art.id === 'venom_mist_palm') {
           d.scale.setScalar(0.05 + 0.11 * t);

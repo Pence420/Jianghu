@@ -1531,14 +1531,8 @@ export default function App() {
 
       const speedMult = getAnimSpeedScale(animSpeedRef.current);
       engineRef.current?.setCameraMode('combat_attack', sess.targetUid);
-      engineRef.current?.triggerPlayerAction(sk.isRanged ? 'ranged' : 'attack', {
-        targetUid: sess.targetUid,
-        clip: sk.animationClip,
-        accentHex: sk.accentHex,
-        isCrit,
-      });
-
-      const impactDelay = (sk.isRanged ? 340 : 590) * speedMult;
+      const motion = engineRef.current?.performArt(sk, sess.targetUid);
+      const impactDelay = motion?.impactMs ?? 590 * speedMult;
       scheduleCombatTimeout(() => {
         engineRef.current?.skillImpact(sk, sess.targetUid);
         soundEngine.playElement(sk.damageType);
@@ -1635,7 +1629,7 @@ export default function App() {
         playerRef.current = nextPlayer;
         setPlayer(nextPlayer);
         syncVisuals(nextPlayer, enemiesRef.current);
-        engineRef.current?.triggerPlayerAction('parry', { accentHex: sk.accentHex });
+        engineRef.current?.performArt(sk, selectedTargetRef.current ?? '');
         engineRef.current?.skillImpact(sk, 'player');
         soundEngine.playHeal();
         spawnPopup('player', `+${shieldGain} Shield`, 'dodge', 'Flowing Water');
@@ -2448,32 +2442,29 @@ export default function App() {
 
     const art = ALL_MARTIAL_ARTS[trainingArtIdRef.current];
     const weapon = EQUIPMENT[trainingWeaponRef.current].weaponClass ?? 'jian';
-    engineRef.current?.triggerPlayerAction(art.isDefensive ? 'parry' : art.isRanged ? 'ranged' : 'attack', {
-      targetUid: 'training_dummy',
-      clip: art.animationClip,
-      accentHex: art.id === 'basic_slash' ? WEAPON_CLASSES[weapon].accentHex : art.accentHex,
-      isCrit: isPerfect,
-    });
-    scheduleCombatTimeout(
-      () => {
+    const isFinished = tQte.hitsDone + 1 >= tQte.totalHits;
+    let recoveryMs = 0;
+    if (isFinished) {
+      const accent = art.id === 'basic_slash' ? WEAPON_CLASSES[weapon].accentHex : art.accentHex;
+      const motion = engineRef.current?.performArt(art, 'training_dummy', accent);
+      recoveryMs = motion?.finishMs ?? 1100;
+      scheduleCombatTimeout(() => {
         engineRef.current?.skillImpact(art, 'training_dummy');
-        if (!art.isDefensive && !trainingReactionRef.current) {
+        if (!art.isDefensive) {
           engineRef.current?.triggerEnemyAction('training_dummy', 'hit', {
-            accentHex: art.accentHex,
+            accentHex: accent,
             isCrit: isPerfect,
           });
+          soundEngine.playWeaponAttack(weapon, isPerfect);
         }
-        if (!art.isDefensive) soundEngine.playWeaponAttack(weapon, isPerfect);
         soundEngine.playElement(art.damageType);
-      },
-      (art.isDefensive ? 0 : art.isRanged ? 340 : 590) * getAnimSpeedScale(animSpeedRef.current),
-    );
+      }, motion?.impactMs ?? 590);
+    }
     if (isPerfect) soundEngine.playParrySuccess(true);
     else if (isGood) soundEngine.playUiClick();
     else soundEngine.playEnemyHit();
 
     tQte.hitsDone += 1;
-    const isFinished = tQte.hitsDone >= tQte.totalHits;
 
     setTrainingStats((prev) => {
       const nextStreak = isPerfect || isGood ? prev.streak + 1 : 0;
@@ -2507,10 +2498,7 @@ export default function App() {
       tQte.active = false;
       trainingQteRef.current = null;
       setTrainingQte(null);
-      scheduleCombatTimeout(
-        () => setTrainingBusy(false),
-        (art.isDefensive ? 420 : art.isRanged ? 720 : 1100) * getAnimSpeedScale(animSpeedRef.current),
-      );
+      scheduleCombatTimeout(() => setTrainingBusy(false), recoveryMs);
     } else {
       tQte.progress = 0;
       tQte.respondedThisBeat = false;

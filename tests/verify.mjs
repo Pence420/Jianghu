@@ -15,6 +15,7 @@ import {
 } from '../src/game/rogueliteEngine.ts';
 import { SkillEffects } from '../src/game/skillEffects.ts';
 
+let verifiedClips = 0;
 for (const { expectedPath } of Object.values(roster)) {
   const file = readFileSync('public' + expectedPath);
   assert.equal(file.toString('ascii', 0, 4), 'glTF');
@@ -22,7 +23,14 @@ for (const { expectedPath } of Object.values(roster)) {
   const glb = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
   assert(glb.skins.length && glb.nodes.some((n) => n.name === 'WeaponMount_R'), expectedPath);
   assert(glb.images.every((i) => i.bufferView != null));
-  for (const name of clips) {
+  const required = new Set(clips);
+  if (expectedPath.endsWith('lin_feng_swordsman.glb')) {
+    const moves = Object.values(ALL_MARTIAL_ARTS).map(art => art.animationClip);
+    assert.equal(new Set(moves).size, moves.length, 'Each art needs its own animation');
+    for (const name of [...moves, 'dao_cleave', 'qiang_drive']) required.add(name);
+  }
+  verifiedClips += required.size;
+  for (const name of required) {
     const anim = glb.animations.find((a) => a.name === name);
     assert(
       anim?.channels.length && anim.samplers.some((s) => glb.accessors[s.input].count > 1),
@@ -64,8 +72,8 @@ for (const [weapon, cls] of [
 console.log(
   'Verified',
   Object.keys(roster).length,
-  'rigs ×',
-  clips.length,
+  'rigs,',
+  verifiedClips,
   'clips, animation timing,',
   Object.keys(ALL_MARTIAL_ARTS).length,
   'effects and 3 weapon classes.',

@@ -1,3 +1,4 @@
+import { finishCharacterMaterial } from './inkMaterial';
 import * as THREE from 'three';
 import {
   CharacterAnimationController,
@@ -38,6 +39,7 @@ export class ActorLibrary {
     const mount = root.getObjectByName('WeaponMount_R');
     if (!mount) return;
     const materials = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    const fabrics = new Map<THREE.Material, THREE.MeshStandardMaterial>();
     const skeletons = new Set<THREE.Skeleton>();
     root.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
@@ -46,12 +48,20 @@ export class ActorLibrary {
       node.frustumCulled = false;
       if (node instanceof THREE.SkinnedMesh) skeletons.add(node.skeleton);
       const local = (source: THREE.MeshStandardMaterial) => {
-        if (!materials.has(source)) materials.set(source, source.clone());
-        return materials.get(source)!;
+        const cloth = node.name.startsWith('Hanfu') && !!source.map;
+        const cache = cloth ? fabrics : materials;
+        if (!cache.has(source)) {
+          const material = source.clone();
+          finishCharacterMaterial(material, cloth);
+          cache.set(source, material);
+        }
+        return cache.get(source)!;
       };
       node.material = Array.isArray(node.material) ? node.material.map(local) : local(node.material);
     });
-    rig.hitFlashMaterials = [...materials.values()].filter((m) => !m.emissive.getHex());
+    rig.hitFlashMaterials = [...materials.values(), ...fabrics.values()].filter(
+      (m) => !m.emissive.getHex(),
+    );
     root.scale.setScalar(spec.scale);
     const previous = rig.anim.currentClip;
     rig.anim.dispose();
@@ -73,14 +83,14 @@ export class ActorLibrary {
       const variants = rig.weaponVariants!;
       for (const weapon of [variants.dao, variants.qiang]) {
         if (!weapon) continue;
-        weapon.rotation.x = -Math.PI * 0.44;
+        weapon.rotation.x = weapon === variants.qiang ? 0 : -Math.PI * 0.42;
         mount.add(weapon);
       }
       this.equipped = (cls) => {
         if (sword) sword.visible = cls === 'jian';
         if (variants.dao) variants.dao.visible = cls === 'dao';
         if (variants.qiang) variants.qiang.visible = cls === 'qiang';
-        rig.weaponTipMarker.position.set(0, cls === 'qiang' ? 1.65 : cls === 'dao' ? 1.24 : 0.95, 0);
+        rig.weaponTipMarker.position.set(0, cls === 'qiang' ? 1.69 : cls === 'dao' ? 1.24 : 0.95, 0);
       };
       this.equipped(this.currentWeapon);
     }
@@ -92,6 +102,7 @@ export class ActorLibrary {
         this.equipped = undefined;
         for (const variant of Object.values(rig.weaponVariants ?? {})) rig.weaponMount.add(variant);
       }
+      fabrics.forEach((m) => m.dispose());
       materials.forEach((m) => m.dispose());
       skeletons.forEach((s) => s.dispose());
       release();

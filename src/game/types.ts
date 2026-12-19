@@ -19,6 +19,9 @@ export type MeridianBranch = 'arm' | 'leg' | 'heart' | 'dantian';
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 
 export type AnimationClipName =
+  | Exclude<MartialArtId, 'basic_slash'>
+  | 'dao_cleave'
+  | 'qiang_drive'
   | 'combat_idle'
   | 'forward_dash'
   | 'basic_sword_attack'

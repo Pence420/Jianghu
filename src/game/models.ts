@@ -1464,29 +1464,38 @@ export function createPlayerRig(textures: ProceduralTextureSet): CharacterActorR
   // 3) QIANG — Long ashwood war spear with leaf-shaped steel tip & crimson silk tassel
   const qiangGroup = new THREE.Group();
   qiangGroup.visible = false;
-  const qiangPole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 2.08, 10), ashWoodMat);
-  qiangPole.position.set(0, -0.02, 0.24);
-  qiangPole.rotation.x = Math.PI * 0.44;
+  // Build along the mount's local Y axis so tip, grip and trail stay collinear.
+  qiangGroup.rotation.x = Math.PI * 0.44;
+  const qiangPole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 2.08, 16), ashWoodMat);
+  qiangPole.position.y = 0.24;
   qiangPole.castShadow = true;
-  addInkContour(qiangPole, 0.0042);
+  addInkContour(qiangPole, 0.002);
   qiangGroup.add(qiangPole);
 
-  const qiangCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.07, 10), brassMat);
-  qiangCollar.position.set(0, -0.18, 1.16);
-  qiangCollar.rotation.x = Math.PI * 0.44;
-  qiangGroup.add(qiangCollar);
-
-  const qiangTip = new THREE.Mesh(createJianBladeGeo(0.48, 0.07), bladeMat);
-  qiangTip.position.set(0, -0.22, 1.24);
-  qiangTip.rotation.x = Math.PI * 0.44;
+  for (const y of [-0.79, -0.21, -0.18, 0.16, 0.19, 0.69, 0.73, 1.14, 1.19, 1.235]) {
+    const band = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.022, y > 1.2 ? 0.08 : 0.018, 16),
+      brassMat,
+    );
+    band.position.y = y;
+    qiangGroup.add(band);
+  }
+  const qiangTip = new THREE.Mesh(createJianBladeGeo(0.43, 0.083), bladeMat);
+  qiangTip.position.y = 1.26;
   qiangTip.castShadow = true;
-  addInkContour(qiangTip, 0.0048);
+  addInkContour(qiangTip, 0.0028);
   qiangGroup.add(qiangTip);
 
-  const qiangTassel = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.24, 9), crimsonTasselMat);
-  qiangTassel.position.set(0, -0.26, 1.1);
-  qiangTassel.rotation.x = Math.PI * 0.92;
-  qiangGroup.add(qiangTassel);
+  for (let i = 0; i < 7; i++) {
+    const tassel = new THREE.Mesh(
+      new THREE.ConeGeometry(0.016, 0.24 + 0.04 * Math.sin(i), 7),
+      crimsonTasselMat,
+    );
+    const a = (i * Math.PI * 2) / 7;
+    tassel.position.set(0.027 * Math.cos(a), 1.07, 0.027 * Math.sin(a));
+    tassel.rotation.set(-0.2 * Math.sin(a), 0, 0.2 * Math.cos(a));
+    qiangGroup.add(tassel);
+  }
 
   bones.weaponMount.add(jianGroup, daoGroup, qiangGroup);
   const weaponVariants: Partial<Record<WeaponClass, THREE.Group>> = {
