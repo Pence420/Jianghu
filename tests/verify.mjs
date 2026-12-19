@@ -15,7 +15,34 @@ import {
 } from '../src/game/rogueliteEngine.ts';
 import { SkillEffects } from '../src/game/skillEffects.ts';
 
+import { cast, samplePose, strikeBeats, timings } from '../src/game/spriteMotion.ts';
 import { heroLane, lane, laneZ } from '../src/game/inkStage.ts';
+
+// The sheet renderer must cover every encounter and keep the original damage beat.
+assert.deepEqual(Object.keys(cast).sort(), Object.keys(roster).sort());
+for (const art of Object.values(ALL_MARTIAL_ARTS)) {
+  const beats = strikeBeats(art.animationClip);
+  assert.equal(beats.length, art.hits, art.name);
+  assert.equal(beats.at(-1), art.hits === 3 ? .79 :
+    ['shadow_blade', 'crimson_lotus'].includes(art.id) ? .71 : .48, art.name);
+}
+for (const [id, look] of Object.entries(cast)) {
+  const rest = samplePose(id, look.weapon, 'combat_idle', 0, 0);
+  const breath = samplePose(id, look.weapon, 'combat_idle', .25, look.breath / 4);
+  assert.notEqual(rest.y, breath.y, id);
+  assert.equal(rest.foot, breath.foot);
+  assert.equal(rest.back, breath.back);
+  for (const weapon of id === 'player' ? ['jian','dao','qiang'] : [look.weapon]) {
+    for (const name of roster[id].requiredClips) {
+      assert(timings[name] > 0, name);
+      for (let i = 0; i <= 30; i++) {
+        const pose = samplePose(id, weapon, name, i / 30, timings[name] * i / 30);
+        assert(Object.values(pose).every(Number.isFinite), id + ' ' + weapon + ' ' + name);
+      }
+    }
+  }
+}
+console.log('Verified sprite coverage, motion and contact beats for all fighters and arts.');
 
 // Check the stage has ordered, separate target lanes for every encounter size.
 for (const count of [1, 2, 3]) {

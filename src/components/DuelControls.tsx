@@ -8,9 +8,6 @@ export function DuelWheel({ commands, ap }: { commands: Command[]; ap?: number }
     <div className="duel-wheel">
       <div className="duel-core">
         <ClairRadialArc activeGlow />
-        <span className="absolute right-12 top-2 whitespace-nowrap font-display text-2xl font-bold text-white drop-shadow-lg">
-          Lin Feng
-        </span>
         {ap !== undefined ? (
           <DiamondApCrest ap={ap} />
         ) : (
@@ -30,8 +27,8 @@ export function DuelWheel({ commands, ap }: { commands: Command[]; ap?: number }
             {key}
           </span>
           <span className="relative min-w-0">
-            <strong className="block font-display text-[27px] leading-none">{label}</strong>
-            <span className="block truncate text-[11px] text-[#dfd6bc]">{hint}</span>
+            <strong className="block font-display text-[23px] leading-none">{label}</strong>
+            <span className="block truncate text-xs text-[#dfd6bc]">{hint}</span>
           </span>
         </button>
       ))}

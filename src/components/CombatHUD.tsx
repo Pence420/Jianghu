@@ -490,19 +490,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             {/* Golden Astrolabe Crescent & Sumi-e Gold Leaf Splash */}
             <ClairRadialArc activeGlow={submenu !== 'root' || hasAffordableArt} />
 
-            {/* Central Hero Crest: Lin Feng + Glowing Diamond AP Badge (echoing Gustave ◇ 6) */}
-            <div className="pointer-events-none absolute right-[20px] top-1/2 -translate-y-1/2 flex items-center gap-2.5 z-20 whitespace-nowrap">
-              <div className="text-right">
-                <div className="font-display text-[22px] font-bold leading-none tracking-[0.02em] text-[#f5f0e4] drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
-                  {player.name}
-                </div>
-                {player.qi > 0 && (
-                  <div className="mt-0.5 font-mono-tabular text-[10px] tracking-[0.08em] text-[#9ad5e0] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
-                    {player.qi} QI{player.swordIntent > 0 ? ` · ${player.swordIntent} INTENT` : ''}
-                  </div>
-                )}
-              </div>
+            <div className="command-crest">
               <DiamondApCrest ap={player.ap} activeGlow={player.ap > 0} />
+              {player.swordIntent > 0 && <span>{player.swordIntent} Intent</span>}
             </div>
 
             {/* ROOT RADIAL FAN */}
@@ -510,7 +500,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               <>
                 {/* LEFT FLANK: Guard (mirroring Expedition 33's Aim [LT]) */}
                 <div
-                  className="pointer-events-auto absolute -left-[228px] -top-[70px] -rotate-[9deg] ink-slice-item"
+                  className="pointer-events-auto absolute -left-[205px] -top-[48px] -rotate-[9deg] ink-slice-item"
                   style={{ '--stagger': 1 } as React.CSSProperties}
                 >
                   <button
@@ -534,7 +524,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                       <div className="font-display text-[23px] font-semibold leading-none tracking-[0.02em] text-[#f2ece1] group-hover:text-[#f5e1a8] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
                         Guard
                       </div>
-                      <div className="text-[10px] text-[#cfc5b4]/90 mt-0.5 tracking-wide">
+                      <div className="text-[12px] text-[#cfc5b4]/90 mt-0.5 tracking-wide">
                         +{guardShieldAmt} Shield · +1 Qi
                       </div>
                     </div>
@@ -545,7 +535,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 {/* CONDITIONAL LEFT FLANK: Execute [X] when target is Staggered & Low HP */}
                 {targetExecutable && selectedEnemy && (
                   <div
-                    className="pointer-events-auto absolute -left-[236px] top-[14px] rotate-[6deg] ink-slice-item"
+                    className="pointer-events-auto absolute -left-[207px] top-[31px] rotate-[6deg] ink-slice-item"
                     style={{ '--stagger': 0 } as React.CSSProperties}
                   >
                     <button
@@ -564,7 +554,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                         <div className="font-display text-[23px] font-bold leading-none tracking-[0.03em] text-[#ffb2aa] group-hover:text-[#fff1ef] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
                           Execute
                         </div>
-                        <div className="text-[10px] text-[#f2b8b3] mt-0.5">Finish {selectedEnemy.name}</div>
+                        <div className="text-[12px] text-[#f2b8b3] mt-0.5">Finish {selectedEnemy.name}</div>
                       </div>
                       <KeycapBadge label="X" accentHex="#c94954" solid />
                     </button>
@@ -573,13 +563,13 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
                 {/* RIGHT ARC TOP: Items [I] */}
                 <div
-                  className="pointer-events-auto absolute left-[64px] -top-[88px] -rotate-[13deg] ink-slice-item"
+                  className="pointer-events-auto absolute left-[69px] -top-[71px] -rotate-[13deg] ink-slice-item"
                   style={{ '--stagger': 0 } as React.CSSProperties}
                 >
                   <button
                     type="button"
                     onClick={() => setSubmenu('items')}
-                    className="group relative flex items-center gap-3.5 h-[50px] w-[262px] pl-2.5 pr-10 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
+                    className="group relative flex items-center gap-2.5 h-[50px] w-[223px] pl-2.5 pr-7 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
                   >
                     <InkBrushBackdrop direction="right" active={totalConsumables > 0} accentHex="#82bec9" />
                     <KeycapBadge
@@ -588,11 +578,11 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                       solid={totalConsumables > 0}
                     />
                     <div className="relative z-10 min-w-0">
-                      <div className="font-display text-[24px] font-semibold leading-none tracking-[0.02em] text-[#f2ece1] group-hover:text-[#d9f3f8] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                      <div className="font-display text-[23px] font-semibold leading-none tracking-[0.02em] text-[#f2ece1] group-hover:text-[#d9f3f8] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
                         Items
                       </div>
-                      <div className="text-[10px] text-[#a9cfd6] mt-0.5">
-                        {totalConsumables}/{MAX_CONSUMABLE_SLOTS} Vials in Satchel
+                      <div className="text-[12px] text-[#a9cfd6] mt-0.5">
+                        {totalConsumables}/{MAX_CONSUMABLE_SLOTS} Vials
                       </div>
                     </div>
                   </button>
@@ -600,13 +590,13 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
                 {/* RIGHT ARC MID: Martial Arts / Skills [W] */}
                 <div
-                  className="pointer-events-auto absolute left-[96px] -top-[6px] -rotate-[2deg] ink-slice-item"
+                  className="pointer-events-auto absolute left-[87px] -top-[2px] -rotate-[2deg] ink-slice-item"
                   style={{ '--stagger': 1 } as React.CSSProperties}
                 >
                   <button
                     type="button"
                     onClick={() => setSubmenu('arts')}
-                    className="group relative flex items-center gap-3.5 h-[54px] w-[282px] pl-2.5 pr-10 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
+                    className="group relative flex items-center gap-2.5 h-[54px] w-[237px] pl-2.5 pr-7 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
                   >
                     <InkBrushBackdrop
                       direction="right"
@@ -615,11 +605,11 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     />
                     <KeycapBadge label="W" accentHex="#76ab9d" />
                     <div className="relative z-10 min-w-0">
-                      <div className="font-display text-[27px] font-bold leading-none tracking-[0.02em] text-[#f5f0e6] group-hover:text-[#e5ca87] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                      <div className="font-display text-[23px] font-bold leading-none tracking-[0.02em] text-[#f5f0e6] group-hover:text-[#e5ca87] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
                         Skills
                       </div>
-                      <div className="text-[10px] text-[#a7cfc2] mt-0.5">
-                        {equippedArts.length}/4 Martial Arts{hasAffordableArt ? ' · Ready' : ''}
+                      <div className="text-[12px] text-[#a7cfc2] mt-0.5">
+                        {equippedArts.length}/4 Arts{hasAffordableArt ? ' · Ready' : ''}
                       </div>
                     </div>
                   </button>
@@ -627,7 +617,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
                 {/* RIGHT ARC BOTTOM: Primary Attack / Evolved Blade [A] */}
                 <div
-                  className="pointer-events-auto absolute left-[74px] top-[76px] rotate-[10deg] ink-slice-item"
+                  className="pointer-events-auto absolute left-[69px] top-[69px] rotate-[10deg] ink-slice-item"
                   style={{ '--stagger': 2 } as React.CSSProperties}
                 >
                   <button
@@ -641,18 +631,18 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                       )
                     }
                     onMouseLeave={() => setPreview(null)}
-                    className="group relative flex items-center gap-3.5 h-[52px] w-[274px] pl-2.5 pr-10 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
+                    className="group relative flex items-center gap-2.5 h-[52px] w-[236px] pl-2.5 pr-7 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
                   >
                     <InkBrushBackdrop direction="right" active accentHex={basicAttack.accentHex} />
                     <KeycapBadge label="A" accentHex="#76ab9d" />
                     <div className="relative z-10 min-w-0">
                       <div
-                        className="font-display text-[24px] font-bold leading-none tracking-[0.02em] truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"
+                        className="font-display text-[23px] font-bold leading-none tracking-[0.02em] truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"
                         style={{ color: basicAttack.accentHex }}
                       >
                         {basicAttack.name}
                       </div>
-                      <div className="text-[10px] text-[#d6cebf] mt-0.5">+1 AP · +1 Qi</div>
+                      <div className="text-[12px] text-[#d6cebf] mt-0.5">+1 AP · +1 Qi</div>
                     </div>
                   </button>
                 </div>

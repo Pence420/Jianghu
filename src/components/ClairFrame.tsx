@@ -5,12 +5,8 @@ interface CornerOrnamentsProps {
   size?: number;
 }
 
-export const CornerOrnaments: React.FC<CornerOrnamentsProps> = ({
-  tone = 'brass',
-  size = 11,
-}) => {
-  const strokeColor =
-    tone === 'crimson' ? '#c94954' : tone === 'jade' ? '#76ab9d' : '#cbb06a';
+export const CornerOrnaments: React.FC<CornerOrnamentsProps> = ({ tone = 'brass', size = 11 }) => {
+  const strokeColor = tone === 'crimson' ? '#c94954' : tone === 'jade' ? '#76ab9d' : '#cbb06a';
 
   return (
     <>
@@ -152,16 +148,18 @@ export const InkBrushBackdrop: React.FC<{
         <line x1="28" y1="48" x2="218" y2="47" strokeOpacity={active ? 0.52 : 0.22} />
 
         {/* Outer geometric gilded seal */}
-        <path d="M214 14 H248 V46 H214" />
-        <path d="M220 19 H242 V41 H220 Z" strokeOpacity="0.8" />
-        <path d="M225 24 H237 V36 H225 Z" strokeOpacity="0.6" />
-        <line x1="231" y1="14" x2="231" y2="46" strokeOpacity="0.7" />
-        <line x1="214" y1="30" x2="248" y2="30" strokeOpacity="0.7" />
-        <circle cx="231" cy="30" r="1.8" fill={accentHex} opacity="0.85" />
+        <g transform="translate(91 5) scale(.82)">
+          <path d="M214 14 H248 V46 H214" />
+          <path d="M220 19 H242 V41 H220 Z" strokeOpacity="0.8" />
+          <path d="M225 24 H237 V36 H225 Z" strokeOpacity="0.6" />
+          <line x1="231" y1="14" x2="231" y2="46" strokeOpacity="0.7" />
+          <line x1="214" y1="30" x2="248" y2="30" strokeOpacity="0.7" />
+          <circle cx="231" cy="30" r="1.8" fill={accentHex} opacity="0.85" />
 
-        {/* Stepped inner bracket ticks */}
-        <path d="M206 16 V44" strokeOpacity="0.38" />
-        <path d="M198 18 L206 18 M198 42 L206 42" strokeOpacity="0.38" />
+          {/* Stepped inner bracket ticks */}
+          <path d="M206 16 V44" strokeOpacity="0.38" />
+          <path d="M198 18 L206 18 M198 42 L206 42" strokeOpacity="0.38" />
+        </g>
       </g>
 
       {/* Tiny flecks of ink/gold dust beyond the tail */}

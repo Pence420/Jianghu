@@ -225,7 +225,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
         <div className="pointer-events-auto fixed inset-0 z-40 bg-black/25" onClick={() => setPanel(null)}>
           <div className="duel-panel" role="dialog" aria-label={panel} onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center sticky z-10 -top-4 bg-[#090d12] border-b border-[#cbb06a]/40 mb-2">
-              <h2 className="font-display text-3xl font-bold">{panel}</h2>
+              <h2 className="font-display text-xl font-bold">{panel}</h2>
               <button className="px-3 text-[#e5ca87]" onClick={() => setPanel(null)}>
                 Close ×
               </button>
@@ -234,7 +234,13 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
               ALL_ART_IDS.map((id) => {
                 const art = ALL_MARTIAL_ARTS[id];
                 return (
-                  <TechniqueCard key={id} entry={art} artId={id} onClick={() => attack(id)}>
+                  <TechniqueCard
+                    key={id}
+                    aria-current={id === selectedArtId}
+                    entry={art}
+                    artId={id}
+                    onClick={() => attack(id)}
+                  >
                     {art.damageType} · ×{art.hits}
                   </TechniqueCard>
                 );
@@ -345,7 +351,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
         </div>
       )}
       {reaction?.active && <DefenseControls state={reaction} respond={onReactionInput} />}
-      <footer className="flex justify-center">
+      <footer className="fixed inset-x-0 bottom-[3%] flex justify-center">
         {qte?.active && (
           <div className="pointer-events-auto w-[430px] max-w-[90vw] border border-[#cbb06a]/70 bg-[#0d0b0a]/92 p-4 shadow-[0_16px_40px_rgba(0,0,0,0.82)]">
             <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.18em] text-[#e5ca87] mb-2">
@@ -393,7 +399,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
             </select>
           </label>
         )}
-        {!busy && !view && (
+        {!busy && !view && !panel && (
           <div className="drill-repeat flex max-w-full items-center gap-3 border-l-2 border-[#e5ca87] bg-[#090c10]/90 px-3 py-2 text-xs">
             <div className="min-w-0">
               <div className="text-[#e5ca87] truncate">{activeArt.name}</div>

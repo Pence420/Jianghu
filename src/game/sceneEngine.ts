@@ -1,7 +1,8 @@
+import { strikeBeats } from './spriteMotion';
 import { InkStage, lane, laneZ } from './inkStage';
 import { SkillEffects } from './skillEffects';
 import type { MartialArtDef } from './types';
-import { ActorLibrary } from './actors';
+import { createSpriteRig, type SpriteRig } from './actors';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -12,10 +13,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import {
   buildAbandonedMountainSectWorld,
   buildAbandonedSectSkyDome,
-  createEnemyActorRig,
-  createPlayerRig,
   updateStatusAurasVisual,
-  type CharacterActorRig,
 } from './models';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
 import type { ArenaBiomeId } from './rogueliteEngine';
@@ -269,17 +267,16 @@ export class SceneEngine {
   private fog: THREE.FogExp2;
 
   private skills = new SkillEffects();
-  private actors = new ActorLibrary();
   private inspection = 0;
   inspectPlayer(view: number) {
     this.inspection = view;
   }
 
-  private playerRig: CharacterActorRig;
+  private playerRig: SpriteRig;
   private playerMotion: ActorMotionState;
   private playerTrail: WeaponRibbonTrail;
 
-  private enemyRigs = new Map<string, CharacterActorRig>();
+  private enemyRigs = new Map<string, SpriteRig>();
   private enemyMotions = new Map<string, ActorMotionState>();
   private enemyTrails = new Map<string, WeaponRibbonTrail>();
   private selectedEnemyUid: string | null = null;
@@ -334,23 +331,21 @@ export class SceneEngine {
     _ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
     _raycaster.setFromCamera(_ndc, this.viewCamera);
 
-    const candidates: { uid: string; root: THREE.Object3D }[] = [];
+    // Ignore transparent padding and wide weapon arcs when selecting a lane.
+    let nearest = Infinity;
+    let target: string | undefined;
     this.enemyRigs.forEach((rig, uid) => {
-      const m = this.enemyMotions.get(uid);
-      if (m && m.alive) candidates.push({ uid, root: rig.root });
-    });
-
-    for (const c of candidates) {
-      const hits = _raycaster.intersectObject(c.root, true).filter(({ object }) => {
-        for (let node: THREE.Object3D | null = object; node; node = node.parent)
-          if (!node.visible) return false;
-        return true;
-      });
-      if (hits.length > 0) {
-        this.onEnemyClickCb(c.uid);
-        break;
+      if (!this.enemyMotions.get(uid)?.alive) return;
+      const uv = _raycaster.intersectObject(rig.sheet, false)[0]?.uv;
+      if (!uv) return;
+      const dx = Math.abs(uv.x - 0.5) * rig.sheet.scale.x;
+      const y = (uv.y - rig.sheet.center.y) * rig.sheet.scale.y;
+      if (dx < Math.min(0.7, nearest) && y > -0.1 && y < 2.3) {
+        nearest = dx;
+        target = uid;
       }
-    }
+    });
+    if (target) this.onEnemyClickCb(target);
   };
 
   constructor(container: HTMLElement, initialQuality: GraphicsQuality = 'medium') {
@@ -453,11 +448,10 @@ export class SceneEngine {
     this.world = buildAbandonedMountainSectWorld(this.scene, this.textures, initialQuality);
 
     // Single Playable Martial Artist (Lin Feng)
-    this.playerRig = createPlayerRig(this.textures);
+    this.playerRig = createSpriteRig('player', 'player', this.textures);
     this.playerRig.root.position.set(0, 0, 3.65);
     this.playerRig.root.lookAt(0, 0, -3.4);
     this.scene.add(this.playerRig.root, this.skills);
-    void this.actors.mount(this.playerRig);
 
     this.playerMotion = {
       homePos: new THREE.Vector3(0, 0, 3.65),
@@ -675,7 +669,7 @@ export class SceneEngine {
     };
   }
 
-  private updateTrail(trail: WeaponRibbonTrail, rig: CharacterActorRig, dt: number) {
+  private updateTrail(trail: WeaponRibbonTrail, rig: SpriteRig, dt: number) {
     if (trail.activeTimer > 0) {
       trail.activeTimer = Math.max(0, trail.activeTimer - dt);
       trail.fadeTimer = 0.22;
@@ -812,24 +806,6 @@ export class SceneEngine {
 
   public setPlayerWeaponClass(weaponClass: WeaponClass) {
     this.weaponClass = weaponClass;
-    this.actors.setWeapon(weaponClass);
-    if (!this.playerRig.hipsBone.visible) return;
-    const variants = this.playerRig.weaponVariants;
-    if (!variants) return;
-    (['jian', 'dao', 'qiang'] as WeaponClass[]).forEach((cls) => {
-      const grp = variants[cls];
-      if (grp) grp.visible = cls === weaponClass;
-    });
-    if (weaponClass === 'qiang') {
-      this.playerRig.weaponBaseMarker.position.set(0, 0.19, 1.05);
-      this.playerRig.weaponTipMarker.position.set(0, 0.32, 1.66);
-    } else if (weaponClass === 'dao') {
-      this.playerRig.weaponBaseMarker.position.set(0, 0.06, 0.18);
-      this.playerRig.weaponTipMarker.position.set(0, 0.34, 1.28);
-    } else {
-      this.playerRig.weaponBaseMarker.position.set(0, 0.06, 0.16);
-      this.playerRig.weaponTipMarker.position.set(0, 0.34, 1.24);
-    }
   }
 
   public setSelectedTarget(uid: string | null) {
@@ -859,11 +835,15 @@ export class SceneEngine {
 
     specs.forEach((spec, idx) => {
       const pos = new THREE.Vector3(0, 0, laneZ(lane(idx, specs.length)));
-      const rig = createEnemyActorRig(spec.archetypeId, spec.uid, this.textures);
+      const rig = createSpriteRig(
+        spec.archetypeId,
+        spec.uid,
+        this.textures,
+        specs.length === 3 ? 0.76 : specs.length === 2 ? 0.9 : 1,
+      );
       rig.root.position.copy(pos);
       rig.root.lookAt(0, 0, 3.65);
       this.scene.add(rig.root);
-      void this.actors.mount(rig);
 
       this.enemyRigs.set(spec.uid, rig);
       this.enemyMotions.set(spec.uid, {
@@ -936,9 +916,6 @@ export class SceneEngine {
     m.counterStance = state.counterStance ?? false;
     m.statuses = state.statuses;
 
-    if (rig.phase2Group) {
-      rig.phase2Group.visible = state.phase2;
-    }
     if (state.phase2) {
       this.world.setEnrage(true);
       this.skyUniforms.uEnrage.value = 1;
@@ -985,12 +962,7 @@ export class SceneEngine {
     const approach =
       (clip === 'shadow_blade' ? 0.16 : clip === 'iron_mountain_shoulder' ? 0.22 : 0.3) / speed;
     const flight = art.isRanged ? 0.26 / speed : 0;
-    const beats =
-      clip === 'blood_moon_flurry'
-        ? [0.21, 0.5, 0.79]
-        : clip === 'crimson_lotus' || clip === 'shadow_blade'
-          ? [0.29, 0.71]
-          : [0.48];
+    const beats = strikeBeats(clip);
     // Earlier cuts are visual. Resolve aggregate damage once on the last cut.
     this.comboImpacts = beats.slice(0, -1).map((beat, index) => ({
       time: this.elapsed + approach + duration * beat,
@@ -1025,7 +997,7 @@ export class SceneEngine {
       m.returnDur = 0.28 / speed;
       m.pendingClip = clip;
       const close = clip === 'iron_mountain_shoulder' || clip.includes('palm');
-      const distance = close ? 0.83 : this.weaponClass === 'qiang' ? 2.29 : 1.34;
+      const distance = close ? 1.02 : this.weaponClass === 'qiang' ? 2.29 : 1.61;
       // Step onto the foreground plane when lunging past another opponent.
       const pass = Array.from(this.enemyMotions.values()).some(
         (other) => other.alive && other.homePos.z > target.z,
@@ -1366,7 +1338,7 @@ export class SceneEngine {
     }
   };
 
-  private updateActorMotion(rig: CharacterActorRig, m: ActorMotionState, dt: number, isPlayer: boolean) {
+  private updateActorMotion(rig: SpriteRig, m: ActorMotionState, dt: number, isPlayer: boolean) {
     m.hitFlash = Math.max(0, m.hitFlash - dt * 3.4);
     m.dodgeOffset = Math.max(0, m.dodgeOffset - dt * 2.8);
 
@@ -1412,24 +1384,8 @@ export class SceneEngine {
       );
     }
 
-    // Hit flash + charge/counter stance tinting
-    rig.hitFlashMaterials.forEach((mat) => {
-      if (m.hitFlash > 0.02) {
-        mat.emissive.setHex(0xc94954);
-        mat.emissiveIntensity = m.hitFlash * 0.7;
-      } else if (m.chargeTurns > 0 && !isPlayer) {
-        mat.emissive.setHex(0x9d4edd);
-        mat.emissiveIntensity = 0.28 + Math.sin(this.elapsed * 6) * 0.14;
-      } else if (m.counterStance && !isPlayer) {
-        mat.emissive.setHex(0xcbb06a);
-        mat.emissiveIntensity = 0.26 + Math.sin(this.elapsed * 4.5) * 0.1;
-      } else if (m.flowingWater && isPlayer) {
-        mat.emissive.setHex(0x82bec9);
-        mat.emissiveIntensity = 0.25;
-      } else {
-        mat.emissiveIntensity = 0;
-      }
-    });
+    rig.root.visible = this.stage.visible;
+    if (rig.root.visible) rig.paint(this.elapsed, this.weaponClass, m);
 
     if (rig.shieldOrb) {
       const mat = rig.shieldOrb.material as THREE.MeshBasicMaterial;
@@ -1452,7 +1408,7 @@ export class SceneEngine {
 
   private updateScene(dt: number) {
     this.skyUniforms.time.value = this.elapsed;
-    const side = this.cameraMode.startsWith('combat') && ![1, 2].includes(this.inspection);
+    const side = this.cameraMode.startsWith('combat');
     this.world.group.visible = this.skyMesh.visible = !side;
     this.stage.visible = side;
     if (side) {
@@ -1471,6 +1427,11 @@ export class SceneEngine {
         this.shakeIntensity,
         track,
         this.biomePhase2Override,
+        this.inspection === 1
+          ? this.playerMotion.homePos.z
+          : this.inspection === 2
+            ? this.enemyMotions.values().next().value?.homePos.z
+            : undefined,
       );
     } else this.world.update(this.elapsed, dt);
     this.skills.tick(dt);
@@ -1622,27 +1583,13 @@ export class SceneEngine {
       this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.9);
       return;
     }
-    // Perspective remains available for model inspection and non-combat scenes.
-    const focusMotion =
-      (this.focusEnemyUid ? this.enemyMotions.get(this.focusEnemyUid) : null) ??
-      (this.selectedEnemyUid ? this.enemyMotions.get(this.selectedEnemyUid) : null);
-
     if (this.cameraMode === 'title') {
       const ang = Math.sin(this.elapsed * 0.22) * 0.42;
       _camGoal.set(Math.sin(ang) * 4.4, 2.35, 7.6 + Math.cos(ang) * 0.6);
       _lookGoal.set(0, 1.35, 2.4);
-    } else if (this.cameraMode === 'map') {
+    } else {
       _camGoal.set(Math.sin(this.elapsed * 0.14) * 2.2, 5.4, 11.2);
       _lookGoal.set(0, 2.4, -7.0);
-    } else {
-      const player = this.inspection === 1;
-      const angle = this.elapsed * 0.39;
-      const center = player ? this.playerRig.root.position : focusMotion?.homePos;
-      const z = center?.z ?? laneZ(lane(0, 1));
-      const x = center?.x ?? 0;
-      const radius = player ? 3.13 : 3.86;
-      _camGoal.set(x + radius * Math.sin(angle), 1.18, z + radius * Math.cos(angle));
-      _lookGoal.set(x, player ? 0.96 : 1.12, z);
     }
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 4.8, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camGoal.y, 4.8, dt);
@@ -1773,7 +1720,6 @@ export class SceneEngine {
     });
 
     this.skills.dispose();
-    this.actors.dispose();
     this.textures.dispose();
     this.skyMesh.geometry.dispose();
     (this.skyMesh.material as THREE.Material).dispose();

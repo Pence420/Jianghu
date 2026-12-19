@@ -1,0 +1,559 @@
+import type { AnimationClipName, EnemyArchetypeId, WeaponClass } from './types';
+
+export type Fighter = 'player' | EnemyArchetypeId;
+export type Armament = WeaponClass | 'bow' | 'knives' | 'greatsword' | 'staff' | 'fan' | 'strings';
+function costume(
+  weapon: Armament,
+  scale: number,
+  stance: number,
+  breath: number,
+  cloth: string,
+  shade: string,
+  sash: string,
+  trim: string,
+  hair: string,
+  light: string,
+) {
+  return { weapon, scale, stance, breath, cloth, shade, sash, trim, hair, light };
+}
+export const cast = {
+  player: costume('jian', 1.06, 0, 3.52, '#fff8e6', '#8dabb6', '#216382', '#ffd788', '#151b2b', '#84ffff'),
+  bandit_swordsman: costume(
+    'dao',
+    1.05,
+    9,
+    2.82,
+    '#835346',
+    '#402937',
+    '#c22f25',
+    '#ffbb69',
+    '#271823',
+    '#ff9046',
+  ),
+  spear_disciple: costume(
+    'qiang',
+    1.05,
+    1,
+    3.22,
+    '#fffbe5',
+    '#85b6a3',
+    '#166656',
+    '#ffe6a1',
+    '#152733',
+    '#66ffcf',
+  ),
+  poison_assassin: costume(
+    'knives',
+    1,
+    17,
+    2.47,
+    '#9557bc',
+    '#462a6c',
+    '#da72e7',
+    '#e8c2ff',
+    '#20172f',
+    '#b8ff43',
+  ),
+  demonic_cultivator: costume(
+    'dao',
+    1.13,
+    -5,
+    4.02,
+    '#44263c',
+    '#211426',
+    '#e01e3f',
+    '#fb9168',
+    '#1a1328',
+    '#ff2548',
+  ),
+  iron_monk: costume(
+    'staff',
+    1.13,
+    10,
+    3.72,
+    '#ffbd47',
+    '#b34823',
+    '#9f2925',
+    '#ffe88a',
+    '#4b2630',
+    '#ffd859',
+  ),
+  shadow_archer: costume(
+    'bow',
+    1.02,
+    4,
+    2.47,
+    '#386483',
+    '#26324e',
+    '#49a5af',
+    '#bccfe9',
+    '#151932',
+    '#6efffc',
+  ),
+  fallen_martial_master: costume(
+    'greatsword',
+    1.14,
+    5,
+    3.72,
+    '#b8a69a',
+    '#5a5362',
+    '#45566d',
+    '#ffcd84',
+    '#bac2ce',
+    '#fee7bd',
+  ),
+  blood_blade_general: costume(
+    'greatsword',
+    1.16,
+    4,
+    2.82,
+    '#b3343b',
+    '#582239',
+    '#e55137',
+    '#ffbc54',
+    '#2e1420',
+    '#ff5627',
+  ),
+  jade_puppet_master: costume(
+    'strings',
+    1.09,
+    -4,
+    3.22,
+    '#36af91',
+    '#12505a',
+    '#184159',
+    '#ffdc81',
+    '#283a51',
+    '#63ffbd',
+  ),
+  nameless_sword_saint: costume(
+    'jian',
+    1.2,
+    -6,
+    4.52,
+    '#3f4154',
+    '#171829',
+    '#191825',
+    '#ffcc64',
+    '#fffae8',
+    '#fff176',
+  ),
+  crimson_empress: costume(
+    'fan',
+    1.16,
+    -5,
+    2.47,
+    '#e62c57',
+    '#7a123f',
+    '#36122f',
+    '#ffdc77',
+    '#37102b',
+    '#ff6780',
+  ),
+} satisfies Record<Fighter, ReturnType<typeof costume>>;
+
+// Seconds on the existing combat clock. Enemy windups scrub this clock directly.
+export const timings: Record<AnimationClipName, number> = {
+  combat_idle: 3.517,
+  forward_dash: 0.433,
+  basic_sword_attack: 1.417,
+  heavy_sword_attack: 0.85,
+  parry: 0.45,
+  dodge: 0.5,
+  counterattack: 0.567,
+  hit_reaction: 0.333,
+  death: 1.117,
+  stagger: 1.133,
+  victory: 2.117,
+  martial_arts_casting: 0.733,
+  azure_dragon_slash: 1.083,
+  blood_moon_flurry: 1.183,
+  crescent_sword_qi: 0.817,
+  crimson_lotus: 1.05,
+  dao_cleave: 0.883,
+  flowing_water: 0.883,
+  heavenly_gale_thrust: 0.85,
+  iron_mountain_shoulder: 0.75,
+  jade_frost_needle: 0.683,
+  qiang_drive: 0.717,
+  shadow_blade: 0.817,
+  solstice_thunder_arc: 1.15,
+  thunder_palm: 0.75,
+  venom_mist_palm: 0.917,
+};
+// Keep the original final contact beat (which resolves aggregate damage).
+// Earlier hits cue only the sprite and impact particles.
+export function strikeBeats(clip: AnimationClipName) {
+  switch (clip) {
+    case 'blood_moon_flurry':
+      return [0.21, 0.5, 0.79];
+    case 'shadow_blade':
+    case 'crimson_lotus':
+      return [0.29, 0.71];
+    case 'solstice_thunder_arc':
+    case 'venom_mist_palm':
+      return [0.21, 0.48];
+    default:
+      return [0.48];
+  }
+}
+export const rad = Math.PI / 180;
+const smooth = (a: number, b: number, t: number) => {
+  const k = Math.max(0, Math.min(1, (t - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+// Local coordinates in hundredths of a world unit. Hand targets are relative to
+// the pelvis, feet are in stage space. Positive blade angles point down.
+export function samplePose(
+  id: Fighter,
+  weapon: Armament,
+  clip: AnimationClipName,
+  t: number,
+  time: number,
+  returning = false,
+) {
+  const { stance, breath } = cast[id];
+  const wave = (time * 2 * Math.PI) / breath;
+  const b = Math.sin(wave),
+    swing = Math.cos(wave + 0.45);
+  const tall = stance < 0,
+    low = stance > 7;
+  const pole = weapon === 'qiang' || weapon === 'staff';
+  const bow = weapon === 'bow';
+  const p = {
+    x: 2 * b,
+    y: -88 + stance + 2.6 * b,
+    lean: 8 + stance * 1.1 + swing * 2,
+    back: -46 - stance,
+    foot: 33 + stance * 0.6,
+    lift: 0,
+    rearLift: 0,
+    handX: low ? -15 : 16 + swing * 3,
+    handY: -12 + b * 4,
+    blade: 25 + swing * 4,
+    palmX: 54 + swing * 4,
+    palmY: -38 + b * 4,
+    wind: b * 4,
+    glow: 0,
+    head: 0,
+    fade: 1,
+  };
+  if (pole) Object.assign(p, { handX: -9, handY: -13 + b * 3, blade: -23 + swing * 3 });
+  if (weapon === 'greatsword') Object.assign(p, { handX: 25, handY: -23 + b * 3, blade: 32 + swing * 3 });
+  if (weapon === 'dao') Object.assign(p, { handX: 3, blade: 24 + swing * 5 });
+  if (id === 'bandit_swordsman')
+    Object.assign(p, {
+      handX: 12,
+      handY: -7 + swing * 4,
+      blade: 15 + b * 6,
+      palmX: 62,
+      palmY: -20 + b * 4,
+      lean: 24 + 4 * b,
+    });
+  if (tall) Object.assign(p, { palmX: 36, palmY: -23 + 5 * swing });
+  if (id === 'demonic_cultivator')
+    Object.assign(p, {
+      handX: 24,
+      handY: -19 + swing * 4,
+      blade: 39 + b * 5,
+      palmX: 48,
+      palmY: -54 + 5 * b,
+    });
+  if (id === 'blood_blade_general')
+    Object.assign(p, { handX: 34, handY: -23 + b * 4, blade: -38 + 4 * swing });
+  if (id === 'nameless_sword_saint')
+    Object.assign(p, {
+      foot: 20,
+      back: -27,
+      lean: -4 + swing * 2,
+      handY: -7 + b * 3,
+      handX: 29,
+      blade: 37 + swing * 4,
+    });
+  if (id === 'iron_monk')
+    Object.assign(p, { handX: 1, handY: -14 + b * 3, blade: -47 + swing * 4, lean: 13 + b * 3 });
+  if (weapon === 'knives')
+    Object.assign(p, {
+      handX: -38,
+      handY: -28 + b * 3,
+      blade: 146 + 5 * swing,
+      palmX: 69,
+      palmY: -28 + 4 * b,
+    });
+  if (bow)
+    Object.assign(p, { handX: 47, handY: -24 + b * 3, blade: 11 + swing * 4, palmX: 12, palmY: -30 });
+  if (weapon === 'fan' || weapon === 'strings')
+    Object.assign(p, {
+      handX: 24,
+      handY: -45 + b * 4,
+      blade: (weapon === 'fan' ? 13 : -34) + swing * 7,
+      palmY: -54 + b * 5,
+      palmX: 52,
+    });
+  type Pose = typeof p;
+  const blend = (amount: number, values: Partial<Pose>) => {
+    for (const key of Object.keys(values) as (keyof Pose)[]) p[key] += (values[key]! - p[key]) * amount;
+  };
+  const peak = Math.sin(Math.PI * t);
+  const contact =
+    clip === 'heavy_sword_attack' ? 0.56 : clip === 'counterattack' ? 0.38 : id === 'player' ? 0.48 : 0.5;
+  const castSpell =
+    clip === 'martial_arts_casting' || clip.includes('palm') || clip === 'jade_frost_needle';
+  switch (clip) {
+    case 'combat_idle':
+      if (weapon === 'fan') Object.assign(p, { handX: 33, handY: -28 + b * 4 });
+      p.head = 1.8 * Math.sin(wave - 0.65);
+      break;
+    case 'death':
+      blend(smooth(0, 0.72, t), {
+        y: -23,
+        x: -13,
+        lean: 83,
+        handX: 32,
+        handY: 13,
+        blade: 3,
+        palmX: 67,
+        palmY: 14,
+        head: 30,
+        fade: 0,
+      });
+      break;
+    case 'stagger':
+      blend(1, {
+        y: -53 + b * 4,
+        lean: 45 + b * 6,
+        handX: 21,
+        handY: 22,
+        blade: 16,
+        head: 26,
+        palmX: 57,
+        palmY: 17,
+      });
+      break;
+    case 'hit_reaction':
+      blend(Math.sin(Math.PI * Math.sqrt(t)), {
+        x: -18,
+        lean: -27,
+        head: -16,
+        blade: 53,
+        handX: -22,
+        handY: -11,
+        palmY: -21,
+        wind: 19,
+      });
+      break;
+    case 'forward_dash':
+      blend(1, {
+        lean: returning ? -14 : 52,
+        x: returning ? -11 : 15,
+        y: -67 - 12 * peak,
+        handX: returning ? 32 : -19,
+        handY: -21,
+        blade: returning ? -24 : 158,
+        back: -64,
+        foot: 45,
+        rearLift: 25 * peak,
+        lift: 14 * peak,
+        wind: returning ? -21 : 42,
+      });
+      break;
+    case 'victory':
+      blend(0.92 + 0.08 * b, {
+        lean: -6,
+        blade: -84,
+        handX: 36,
+        handY: -62,
+        palmX: -8,
+        palmY: -7,
+        head: -14,
+      });
+      break;
+    case 'dodge':
+      blend(peak, {
+        lean: -42,
+        x: -19,
+        y: -55,
+        lift: 27,
+        back: -54,
+        handY: -26,
+        blade: -14,
+        palmY: -60,
+        wind: -23,
+      });
+      break;
+    case 'parry':
+      blend(Math.min(1, peak * 2.6), {
+        x: -6,
+        y: -72,
+        lean: 19,
+        blade: -67,
+        handX: 42,
+        handY: -30,
+        palmX: 49,
+        palmY: -49,
+        glow: 1,
+      });
+      break;
+    case 'flowing_water':
+      blend(peak, {
+        x: -6,
+        y: -73,
+        lean: -8,
+        handX: 38,
+        handY: -61 + 22 * Math.sin(t * 6.28),
+        blade: -120 + 180 * t,
+        palmX: 43,
+        palmY: -30,
+        glow: 1,
+        wind: 30,
+      });
+      break;
+    default: {
+      const strikes = id === 'player' ? strikeBeats(clip) : [contact];
+      const triple = strikes.length === 3;
+      const double = strikes.length === 2;
+      const thrust =
+        clip === 'heavenly_gale_thrust' ||
+        clip === 'qiang_drive' ||
+        (pole && clip === 'basic_sword_attack');
+      const leap = clip === 'azure_dragon_slash' || clip === 'solstice_thunder_arc';
+      const shoulder = clip === 'iron_mountain_shoulder';
+      const heavy = clip === 'dao_cleave' || clip === 'heavy_sword_attack' || weapon === 'greatsword';
+      const end = strikes[strikes.length - 1];
+      const recover = 1 - smooth(end + 0.1, 1, t);
+      const aim = smooth(0, strikes[0] * 0.58, t) * recover;
+      const draw: Partial<Pose> = {
+        lean: -18,
+        x: -14,
+        y: -79,
+        handX: -16,
+        handY: -67,
+        blade: heavy ? -148 : -118,
+        palmX: 41,
+        palmY: -37,
+        wind: 12,
+      };
+      if (thrust || shoulder || castSpell)
+        Object.assign(draw, {
+          lean: 23,
+          handX: -32,
+          handY: -17,
+          blade: thrust ? -9 : 157,
+          palmX: 24,
+          palmY: -32,
+          y: -65,
+        });
+      if (bow) Object.assign(draw, { handX: 43, handY: -53, blade: 0, palmX: -20, palmY: -54, lean: -8 });
+      blend(aim, draw);
+      const release = bow || castSpell ? 0.49 : strikes[0];
+      const push = smooth(release - 0.16, release + 0.03, t) * recover;
+      blend(push, {
+        x: shoulder ? 47 : thrust ? 38 : 25,
+        lean: shoulder ? 61 : thrust ? 37 : 26,
+        foot: 64,
+        y: clip === 'shadow_blade' ? -52 : -70,
+        wind: 41,
+        palmX: -29,
+        palmY: -28,
+        handX: thrust ? 63 : 55,
+        handY: thrust ? -38 : -33,
+        blade: 0,
+      });
+      if (shoulder) blend(push, { handX: 21, handY: -53, blade: 169, palmX: 25, palmY: -51 });
+      else if (bow) blend(push, { handX: 64, handY: -54, palmX: 21, palmY: -54, blade: 0, lean: 10, x: 7 });
+      else if (castSpell) {
+        const high = clip === 'jade_frost_needle',
+          mist = clip === 'venom_mist_palm';
+        blend(push, {
+          palmX: 74,
+          palmY: high ? -61 : mist ? -21 : -42,
+          handX: mist ? 43 : -23,
+          handY: mist ? -46 : -16,
+          blade: 152,
+          glow: 1,
+          lean: high ? 8 : 34,
+        });
+        p.glow = Math.max(p.glow, aim * 0.65);
+        if (mist) {
+          const first = smooth(0.07, 0.21, t) * (1 - smooth(0.21, 0.36, t));
+          blend(first, { x: 19, lean: 32, palmX: 73, palmY: -48, glow: 1, blade: 164, wind: 25 });
+        }
+      } else if (!thrust) {
+        strikes.forEach((beat, i) => {
+          const dir =
+            (i % 2 ? -1 : 1) * (clip === 'crescent_sword_qi' || clip === 'crimson_lotus' ? -1 : 1);
+          const span = triple || clip === 'solstice_thunder_arc' ? 0.118 : double ? 0.16 : 0.2;
+          const f = smooth(beat - span, beat + span, t);
+          const arc = Math.sin((f - 0.5) * Math.PI);
+          blend(smooth(beat - span, beat - 0.025, t) * recover, {
+            handX: 62 - 38 * arc * arc,
+            handY: -39 + dir * arc * 39,
+            blade: dir * arc * (heavy ? 88 : 72),
+            y: -73 + dir * arc * 10,
+            lean: 25 + dir * arc * 16,
+            wind: 36 - arc * 8,
+          });
+        });
+      }
+      // Different silhouettes telegraph the same combat beat without moving the
+      // parry window. Keep the open hand on the casting side for projectiles.
+      if (weapon === 'fan') {
+        blend(aim * (1 - push), { lean: -8, handX: -8, handY: -77, blade: -95, wind: 26 });
+        blend(push, { handX: 65, handY: -46, blade: 24, lean: 15, glow: 1, palmX: 17, palmY: -15 });
+      }
+      if (weapon === 'strings') {
+        blend(aim * (1 - push), { lean: -7, handX: 25, handY: -88, blade: 0, glow: 0.7 });
+        blend(push, { handX: 63, handY: -57, blade: 7, lean: 29, palmX: 39, palmY: -40, glow: 1 });
+      }
+      if (id === 'nameless_sword_saint') {
+        blend(aim * (1 - push), {
+          lean: -8,
+          handX: 15,
+          handY: -43,
+          blade: -94,
+          palmX: 22,
+          palmY: -73,
+          glow: 0.7,
+        });
+        if (!castSpell) blend(push, { lean: 15, wind: 48, glow: 0.83 });
+      }
+      if (id === 'demonic_cultivator' && castSpell) {
+        blend(aim * (1 - push), { palmY: -74, palmX: 42, handX: 18, blade: 45, lean: -9, glow: 1 });
+        blend(push, { handX: 5, handY: -11, blade: 37, lean: 26, wind: 46 });
+      }
+      if (leap) {
+        const air = Math.sin(Math.PI * Math.min(1, t / 0.74)) ** 2;
+        p.y -= 43 * air;
+        p.lift += 69 * air;
+        p.rearLift += 46 * air;
+        p.lean -= 16 * air;
+        p.glow = air;
+      }
+      if (clip === 'shadow_blade') {
+        p.y += 14 * push;
+        p.wind += 17 * push;
+      }
+      if (clip === 'heavenly_gale_thrust') {
+        p.lift = 22 * peak;
+        p.glow = peak;
+      }
+      break;
+    }
+  }
+  if (weapon === 'knives' && clip === 'basic_sword_attack') {
+    // Unwind from a reverse grip, step through and cut across with the second knife.
+    const stab = smooth(0.28, 0.5, t) * (1 - smooth(0.54, 0.85, t));
+    blend(stab, { handX: 67, handY: -32, blade: 4, lean: 37, x: 38, palmX: 44, palmY: -54 });
+  }
+  // Keep the follow-through above ground. A pole slides through the guide
+  // hand as the leading arm reaches full extension.
+  const length = weapon === 'qiang' ? 142 : weapon === 'greatsword' ? 110 : weapon === 'knives' ? 47 : 98;
+  const limit = Math.asin(Math.min(1, Math.max(0, (-p.y - p.handY - 3) / length))) / rad;
+  if (p.blade > limit && p.blade < 180 - limit) p.blade = p.blade < 90 ? limit : 180 - limit;
+  if (pole && !castSpell) {
+    const guide = Math.min(45, Math.max(11, 75 - p.handX));
+    p.palmX = p.handX + Math.cos(p.blade * rad) * guide;
+    p.palmY = p.handY + Math.sin(p.blade * rad) * guide;
+  }
+  return p;
+}

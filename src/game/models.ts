@@ -519,7 +519,7 @@ function createSculptedCapeGeo(length = 1.02): THREE.BufferGeometry {
   return geo;
 }
 
-function createStatusAuraGroup(scale = 1.0): StatusAuraGroup {
+export function createStatusAuraGroup(scale = 1.0): StatusAuraGroup {
   const burnRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.7 * scale, 0.016 * scale, 8, 28),
     new THREE.MeshBasicMaterial({ color: 0xd9793b, transparent: true, opacity: 0.68 })

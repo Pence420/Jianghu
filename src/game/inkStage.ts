@@ -289,7 +289,7 @@ function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId) {
   c.restore();
 }
 
-// Painted depth planes surround the existing skinned actors. Moving the camera
+// Painted depth planes surround the animated sprites. Moving the camera
 // only a little at impact keeps both the wind-up and the reaction readable.
 export class InkStage extends THREE.Group {
   readonly camera = new THREE.OrthographicCamera(-span / 2, span / 2, 3, -3, 0.1, 60);
@@ -392,6 +392,7 @@ export class InkStage extends THREE.Group {
     shake: number,
     focus: number,
     enraged: boolean,
+    inspectZ?: number,
   ) {
     if (this.biome !== biome) {
       this.biome = biome;
@@ -414,16 +415,18 @@ export class InkStage extends THREE.Group {
 
     this.pulse = THREE.MathUtils.damp(this.pulse, Math.min(1, shake * 7), 13, dt);
     this.drift = THREE.MathUtils.damp(this.drift, focus, 5, dt);
-    cam.zoom = 1 + this.pulse * 0.052;
+    cam.zoom = inspectZ === undefined ? 1 + this.pulse * 0.052 : Math.min(2.55, h / 3.2);
     cam.top = h / 2;
     cam.bottom = -h / 2;
     cam.updateProjectionMatrix();
-    const z = center + this.drift + Math.sin(t * 107) * shake * 0.27;
-    cam.position.set(14, h * 0.18 + 1.16 + Math.cos(t * 91) * shake * 0.18, z);
-    cam.lookAt(0, h * 0.18, z);
+    const z = inspectZ ?? center + this.drift + Math.sin(t * 107) * shake * 0.27;
+    const height = inspectZ === undefined ? h * 0.18 : 1;
+    cam.position.set(14, height + 1.16 + Math.cos(t * 91) * shake * 0.18, z);
+    cam.lookAt(0, height, z);
     cam.updateMatrixWorld();
     this.sheets.forEach((mesh, i) => {
       mesh.scale.set(span * 1.09, h, 1);
+      if (inspectZ !== undefined) mesh.scale.divideScalar(cam.zoom);
       mesh.position.set(
         (0.024 * i + 0.018) * Math.sin(t * 0.26) + this.drift * i * 0.29,
         -this.pulse * 0.038,
