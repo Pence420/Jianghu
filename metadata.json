@@ -1,0 +1,6 @@
+{
+  "name": "Jianghu Obscura: Pendekar XXXIII",
+  "description": "Single-character Wuxia turn-based roguelite prototype featuring timed attacks, real-time parry and dodge, branching ink-wash run maps, martial arts, and relics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
