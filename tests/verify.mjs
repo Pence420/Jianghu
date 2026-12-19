@@ -23,6 +23,10 @@ for (const { expectedPath } of Object.values(roster)) {
   const glb = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
   assert(glb.skins.length && glb.nodes.some((n) => n.name === 'WeaponMount_R'), expectedPath);
   assert(glb.images.every((i) => i.bufferView != null));
+  assert(!glb.nodes.some(n => n.name === 'Portrait'));
+  for (const joint of ['ThighL','ThighR','ShinL','ShinR','Mask']) {
+    assert(glb.nodes.some(n => n.name === joint), expectedPath + ' missing ' + joint);
+  }
   const required = new Set(clips);
   if (expectedPath.endsWith('lin_feng_swordsman.glb')) {
     const atlas = glb.images.find(image => image.name === 'moon-silk');

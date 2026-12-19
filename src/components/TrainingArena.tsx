@@ -172,7 +172,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
         </button>
         {view ? (
           <div className="flex bg-black/80 border-b border-[#cbb06a]">
-            {['Back to training', 'Portrait', 'Robes', 'Hair'].map((label, i) => (
+            {['Back to training', 'Lin Feng', 'Opponent', 'Duel'].map((label, i) => (
               <button
                 key={label}
                 onClick={() => setView(i)}
@@ -376,6 +376,15 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
           </div>
         )}
 
+        {view >= 2 && (
+          <label className="pointer-events-auto bg-black/85 border-b border-[#dfc289] px-4 py-2">
+            <span className="text-xs tracking-widest uppercase text-[#dfc289] mr-3">Opponent</span>
+            <select className="bg-[#10151d] p-2" value={selectedEnemyId}
+              onChange={e => onChangeEnemy(e.target.value as EnemyArchetypeId)}>
+              {ALL_ENEMY_IDS.map(id => <option key={id} value={id}>{ENEMY_TEMPLATES[id].name}</option>)}
+            </select>
+          </label>
+        )}
         {!busy && !view && (
           <div className="flex max-w-full items-center gap-3 border-l-2 border-[#e5ca87] bg-[#090c10]/90 px-3 py-2 text-xs">
             <div className="min-w-0">

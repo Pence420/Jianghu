@@ -25,10 +25,16 @@ for sign,k in [(-1,'R'),(1,'L')]:
  bone('Arm'+k,'Chest',(sign*80,182),(sign*141,303))
  bone('Forearm'+k,'Arm'+k,(sign*141,303),(sign*194,414))
  bone('Hand'+k,'Forearm'+k,(sign*194,414),(sign*201,438,15))
+ bone('Thigh'+k,'Hips',(sign*41,390),(sign*67,598,18))
+ bone('Shin'+k,'Thigh'+k,(sign*67,598,18),(sign*80,810))
+ rig.data.edit_bones['Shin'+k].use_connect=True
  bone('Foot'+k,'Root',(sign*80,810),(sign*80,840,70))
 bone('WeaponMount_R','HandR',(gx,gy,gz),(gx,gy-105,gz))
 if idx==3:bone('WeaponMount_L','HandL',(201,438,15),(201,333,15))
 bpy.ops.object.mode_set(mode='OBJECT')
+for k in ('L','R'):
+ ik=rig.pose.bones['Shin'+k].constraints.new('IK')
+ ik.target=rig;ik.subtarget='Foot'+k;ik.chain_count=2;ik.use_stretch=False
 def mix(a,b,value):
  f=max(0,min(1,value))
  return {a:1-f,b:f}
@@ -36,7 +42,10 @@ def weights(n,y):
  k=n[-1]
  if n=='DaggerL':return {'WeaponMount_L':1}
  if n in ('Mask','Crown','Beard'):return {'Head':1}
- if n.startswith('Leg'):return mix('Hips','Foot'+k,(y-423)/209)
+ if n.startswith(('Leg','Boot')):
+  if y<455:return mix('Hips','Thigh'+k,(y-369)/86)
+  if y<696:return mix('Thigh'+k,'Shin'+k,(y-556)/85)
+  return mix('Shin'+k,'Foot'+k,(y-754)/64)
  if n.startswith('Mantle'):return mix('Chest','Arm'+k,(y-166)/101)
  if n.startswith('Sash'):return mix('Hips','Hem',(y-345)/230)
  if n=='Hanfu':
@@ -48,8 +57,9 @@ def weights(n,y):
  if n in ['Hair','Hat','Portrait']:return {'Head':1}
  if n=='Ponytail' and y>196:return mix('Locks','Tips',(y-196)/89)
  if n=='Ponytail':return mix('Head','Locks',(y-104)/89)
- if n.startswith('Boot'):return mix('Hips','Foot'+k,(y-610)/104)
- if n.startswith('Sleeve'):return mix('Chest','Arm'+k,(y-161)/54)
+ if n.startswith('Sleeve'):
+  if y<251:return mix('Chest','Arm'+k,(y-149)/65)
+  return mix('Arm'+k,'Forearm'+k,(y-272)/87)
  if n.startswith('Bracer'):return mix('Arm'+k,'Forearm'+k,(y-283)/40)
  if n.startswith('Hand'):return {'Hand'+k:1}
  if n=='Sword':return {'WeaponMount_R':1}
@@ -91,6 +101,10 @@ def sample(t):
   return y+(z-y)*(3-2*u)*u*u+u*(1-u)*((1-u)*v0-u*v1)
  return interp(a[1],b[1],c[1],d[1])
 last={}
+# The same foot targets anchor idle, attacks and transitions. Deltas use model units.
+stance=variant or idx
+lead=-1 if stance in (2,6,10) else 1
+stride=[58,66,76,85,48,69,37,68,75,80,50,60][stance]
 for frame in range(1,duration+2):
  t=1+42*(frame-1)/duration
  twist,lean,shift,upper,lower,blade,lag,flare,step=sample(t)
@@ -127,6 +141,10 @@ for frame in range(1,duration+2):
   blade=(-.95,-.25,.1+power);lean*=.5
  world={}
  def pose(name,q,delta=None):
+  if name in ('FootR','FootL'):
+   side=1 if name=='FootL' else -1
+   delta=Vector(delta or (0,0,0))+Vector((side*19,side*lead*stride,0))
+   q=turn(side*(16 if side*lead>0 else 2))@q
   pb=rig.pose.bones[name];rest=pb.bone.matrix_local.to_quaternion()
   parent=world[pb.parent.name] if pb.parent else Quaternion()
   local=rest.inverted()@parent.inverted()@q@rest

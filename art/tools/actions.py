@@ -36,11 +36,21 @@ for name,seconds in [('combat_idle', [3.5,2.8,3.2,2.45,4,3.7,4.5][idx]),('forwar
    bend('Hips',0,2*v,yaw*.34+2*v)
    bend('Chest',depth*75+3*breath,-2.5*v,yaw*.66+3*sway)
    bend('Head',-depth*54-2*breath,1.6*sway,-yaw*.88-4*v)
-   bend('ArmR',-guardLift+4*sway,5+3*breath,12+4*v)
-   bend('ForearmR',-guardLift*.86+5*breath,0,12+3*sway)
+   bend('ArmR',(-guardLift*.55 if idx else 15)+3*sway,-7+2*breath,7+4*v)
+   bend('ForearmR',(-guardLift*.86 if idx else -3)+4*breath,0,12+3*sway)
    bend('HandR',-4*v,4*sway,3*breath)
-   bend('ArmL',-9-guardLift*.28-5*breath,-6, -14-4*v)
-   bend('ForearmL',-27-guardLift*.6+4*sway,0,-24+3*v)
+   bend('ArmL',-6-guardLift*.22-3*breath,9, -11-4*v)
+   if not idx: bend('ForearmL',-18,10,-20)
+   bend('ForearmL',-15-guardLift*.48+4*sway,0,-17+3*v)
+   if not idx:
+    # Keep the blade clear of the leading knee as the wrist follows the breath.
+    bpy.context.view_layer.update()
+    mount=bones['WeaponMount_R']
+    hand=bones['HandR']
+    aim=Vector((-.27+.04*sway,-1,-.5+.06*breath)).normalized()
+    correction=(mount.tail-mount.head).normalized().rotation_difference(aim)
+    basis=hand.matrix.to_quaternion()
+    hand.rotation_quaternion=hand.rotation_quaternion@basis.inverted()@correction@basis
    bend('Locks',-6+4*sway,4*breath,-3*v)
    bend('Cloth',-3+2*sway,2*v,-yaw*.26-3*breath)
    bend('Hem',-3+3*breath,2*sway,4*v)

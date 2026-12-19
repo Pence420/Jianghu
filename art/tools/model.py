@@ -264,6 +264,7 @@ elif not idx:
  fitting([(60,11,3.6),(75,11,3.8),(340,7.5,2.6),(390,6,2),(433,.25,.3)],steel,4)
  fitting([(59,13,6),(68,12,5),(72,11.5,4)],leather)
 else:exec(open('tools/weapons.py').read())
+exec(open('tools/stance.py').read())
 for name,(v,f,u,mats) in parts.items():
  mesh=bpy.data.meshes.new(name)
  mesh.from_pydata([(x*.0022,-z*.0022,(860-y)*.0022) for x,y,z in v],[],f)

@@ -268,8 +268,6 @@ export class SceneEngine {
   private inspection = 0;
   inspectPlayer(view: number) {
     this.inspection = view;
-    const hat = this.playerRig.root.getObjectByName('Hat');
-    if (hat) hat.visible = view === 0;
   }
 
   private playerRig: CharacterActorRig;
@@ -453,7 +451,7 @@ export class SceneEngine {
     this.playerRig.root.position.set(0, 0, 3.65);
     this.playerRig.root.lookAt(0, 0, -3.4);
     this.scene.add(this.playerRig.root, this.skills);
-    void this.actors.mount(this.playerRig).then(() => this.inspectPlayer(this.inspection));
+    void this.actors.mount(this.playerRig);
 
     this.playerMotion = {
       homePos: new THREE.Vector3(0, 0, 3.65),
@@ -1632,18 +1630,24 @@ export class SceneEngine {
       _camGoal.set(fx * 0.4 + 3.4, 2.15, 2.6);
       _lookGoal.set(fx * 0.7, 1.35, fz + 0.6);
     } else if (this.cameraMode === 'combat_enemy') {
-      _camGoal.set(-2.3, 2.2, 6.2);
-      _lookGoal.set(fx * 0.55, 1.35, fz * 0.4);
+      _camGoal.set(-4.65, 2.12, 6.75);
+      _lookGoal.set(fx * 0.55, 1.04, .55);
     } else if (this.cameraMode === 'combat_counter') {
       _camGoal.set(-3.1, 1.85, 2.1);
       _lookGoal.set(fx * 0.65, 1.35, fz * 0.35);
     } else if (this.cameraMode === 'combat_boss_phase2') {
       _camGoal.set(2.3, 1.7, 0.9);
       _lookGoal.set(fx, 1.85, fz);
+    } else if (this.enemyRigs.size === 1 && this.camera.aspect >= 1.3) {
+      // Frame the fighters on opposite sides of the command wheel.
+      const spread = Math.atan(.263 * Math.min(this.camera.aspect, 2.2));
+      const heading = spread + Math.asin(3.9 * Math.sin(2 * spread) / 7.1);
+      _camGoal.set(3.9*Math.sin(heading+spread), 1.58, 3.65+3.9*Math.cos(heading+spread));
+      _lookGoal.set(_camGoal.x-7*Math.sin(heading), .82, _camGoal.z-7*Math.cos(heading));
     } else {
       // Over-the-shoulder Clair Obscur combat framing (hero left-of-center, room for angled radial fan)
-      _camGoal.set(2.35, 2.24, 6.88);
-      _lookGoal.set(fx * 0.45 + 0.42, 1.28, -1.65);
+      _camGoal.set(2.67, 1.68, 6.46);
+      _lookGoal.set(fx * 0.45 - .56, 1.16, -1.65);
     }
 
     const shot = this.performanceShot;
@@ -1676,16 +1680,18 @@ export class SceneEngine {
       _lookGoal.y -= 0.35;
     }
     if (this.inspection) {
-      const orbit = Math.sin(this.elapsed * .5);
-      if (this.inspection === 1) {
-        _camGoal.set(.16 * orbit, 1.66, 3.04);
-        _lookGoal.set(0, 1.65, 3.65);
-      } else if (this.inspection === 2) {
-        _camGoal.set(1.25 * orbit, 1.25, .89);
-        _lookGoal.set(0, .96, 3.65);
+      if (this.inspection === 3) {
+        _camGoal.set(8.2, 1.5, .65);
+        _lookGoal.set(0, 1, .1);
       } else {
-        _camGoal.set(.74 * orbit, 1.72, 4.74);
-        _lookGoal.set(0, 1.51, 3.65);
+        const player = this.inspection === 1;
+        const angle = this.elapsed * .39;
+        const center = player ? this.playerRig.root.position : focusMotion?.homePos;
+        const z = center?.z ?? -3.45;
+        const x = center?.x ?? 0;
+        const radius = player ? 3.13 : 3.86;
+        _camGoal.set(x + radius*Math.sin(angle), 1.18, z + radius*Math.cos(angle));
+        _lookGoal.set(x, player ? .96 : 1.12, z);
       }
     }
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 4.8, dt);
