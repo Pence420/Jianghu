@@ -80,11 +80,17 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
   onUpdateSettings,
 }) => {
   const reachableIds = new Set(getReachableNodeIds(map));
+  const graph = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const first = map.nodes.find(n => reachableIds.has(n.id));
+    const el = graph.current;
+    if (el && first) el.scrollLeft = el.scrollWidth * first.xPct / 100 - el.clientWidth * .35;
+  }, [map]);
   const nodeById = new Map(map.nodes.map((n) => [n.id, n]));
   const weapon = player.equippedGear?.weapon ? EQUIPMENT[player.equippedGear.weapon] : null;
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-[#07090d]/82">
+    <div className="pointer-events-auto absolute inset-0 z-20 overflow-y-auto flex flex-col justify-between p-4 sm:p-6 bg-[#07090d]/82">
       {/* Top Character Status & Utility Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border border-[#cbb06a]/30 bg-[#0b0e13]/95 px-4 py-3">
         <div className="flex items-center gap-3">
@@ -178,7 +184,7 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
       </div>
 
       {/* Center: Ancient Chinese Ink-Wash Branching Scroll Map */}
-      <div className="relative my-3 flex-1 overflow-hidden border border-[#cbb06a]/35 bg-[#121417]/95">
+      <div ref={graph} className="relative my-3 min-h-[400px] flex-1 overflow-auto border border-[#cbb06a]/35 bg-[#121417]/95">
         <CornerOrnaments tone="brass" size={14} />
 
         {/* Ink-Wash Parchment Texture Backdrop */}
@@ -210,12 +216,12 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
         </svg>
 
         {/* Scroll Header Label */}
-        <div className="relative z-10 flex items-center justify-between border-b border-[#cbb06a]/20 px-5 py-2.5">
+        <div className="sticky left-0 z-10 flex items-center justify-between border-b border-[#cbb06a]/20 px-5 py-2.5">
           <div>
             <h2 className="font-display text-xl font-bold text-[#f2ece1]">
               Abandoned Mountain Sect Trail
             </h2>
-            <p className="text-xs text-[#9c9487]">
+            <p className="hidden md:block text-xs text-[#9c9487]">
               Select a highlighted connected node to advance. All paths converge upon The Nameless Sword Saint.
             </p>
           </div>
@@ -235,7 +241,7 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
         </div>
 
         {/* Interactive Graph Canvas */}
-        <div className="relative w-full h-[calc(100%-58px)] min-h-[300px]">
+        <div className="relative w-full min-w-[760px] h-[calc(100%-58px)] min-h-[300px]">
           <svg
             viewBox="0 0 1000 500"
             preserveAspectRatio="none"

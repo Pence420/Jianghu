@@ -1,3 +1,4 @@
+import { DefenseControls, DuelWheel } from './DuelControls';
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Pause, Shield, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import {
@@ -269,16 +270,16 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             p.tone === 'crit' || p.tone === 'parry' || p.tone === 'stagger' || p.tone === 'cultivation'
               ? '#e5ca87'
               : p.tone === 'resonance'
-              ? '#f5a962'
-              : p.tone === 'heal' || p.tone === 'poison'
-              ? '#76ab9d'
-              : p.tone === 'dodge' || p.tone === 'relic' || p.tone === 'freeze'
-              ? '#82bec9'
-              : p.tone === 'burn'
-              ? '#d9793b'
-              : p.tone === 'enemy' || p.tone === 'bleed'
-              ? '#c94954'
-              : '#f2ece1';
+                ? '#f5a962'
+                : p.tone === 'heal' || p.tone === 'poison'
+                  ? '#76ab9d'
+                  : p.tone === 'dodge' || p.tone === 'relic' || p.tone === 'freeze'
+                    ? '#82bec9'
+                    : p.tone === 'burn'
+                      ? '#d9793b'
+                      : p.tone === 'enemy' || p.tone === 'bleed'
+                        ? '#c94954'
+                        : '#f2ece1';
           return (
             <div
               key={p.id}
@@ -301,7 +302,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       {/* TOP BAR: Turn Order | Enemy Target Cards w/ Intent & Weakness | Utility Controls */}
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         {/* Turn Order Strip */}
-        <div className="pointer-events-auto border border-[#cbb06a]/30 bg-[#090c11]/92 px-3 py-2 min-w-[158px]">
+        <div className="pointer-events-auto hidden lg:block border border-[#cbb06a]/30 bg-[#090c11]/92 px-3 py-2 min-w-[158px]">
           <div className="text-[11px] text-[#cbb06a] font-medium mb-1">Turn Order</div>
           <div className="space-y-1">
             {turnQueue.slice(0, 5).map((t, idx) => (
@@ -319,16 +320,14 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                   {idx === 0 ? '▸ ' : ''}
                   {t.name}
                 </span>
-                <span className="font-mono-tabular text-[10px]">
-                  {idx === 0 ? 'Now' : `+${idx}`}
-                </span>
+                <span className="font-mono-tabular text-[10px]">{idx === 0 ? 'Now' : `+${idx}`}</span>
               </div>
             ))}
           </div>
         </div>
 
         {/* Enemy Target Cards (1 to 3 simultaneous enemies) */}
-        <div className="pointer-events-auto flex flex-wrap items-start justify-center gap-2.5 flex-1 max-w-3xl">
+        <div className="pointer-events-auto flex items-start gap-2.5 w-full overflow-x-auto md:flex-wrap md:justify-center md:flex-1 md:max-w-3xl">
           {enemies.map((enemy) => {
             const isSelected = enemy.uid === selectedTargetUid && enemy.alive;
             const hpPct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
@@ -342,12 +341,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 type="button"
                 disabled={!enemy.alive}
                 onClick={() => enemy.alive && onSelectTarget(enemy.uid)}
-                className={`relative text-left border px-3 py-2 transition-colors min-w-[208px] max-w-[258px] ${
+                className={`relative shrink-0 text-left border px-3 py-2 transition-colors min-w-[208px] max-w-[258px] ${
                   !enemy.alive
                     ? 'border-white/10 bg-[#090b0e]/70 opacity-45 cursor-default'
                     : isSelected
-                    ? 'border-[#e5ca87] bg-[#12161e]/95 cursor-pointer'
-                    : 'border-[#c94954]/40 bg-[#090c11]/92 hover:border-[#cbb06a]/70 cursor-pointer'
+                      ? 'border-[#e5ca87] bg-[#12161e]/95 cursor-pointer'
+                      : 'border-[#c94954]/40 bg-[#090c11]/92 hover:border-[#cbb06a]/70 cursor-pointer'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
@@ -369,16 +368,19 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] truncate" style={{ color: enemy.alive ? intentMeta.color : '#8a8275' }}>
+                    <div
+                      className="text-[10px] truncate"
+                      style={{ color: enemy.alive ? intentMeta.color : '#8a8275' }}
+                    >
                       {!enemy.alive
                         ? 'Defeated'
                         : enemy.staggeredTurns > 0
-                        ? 'Broken (+40% DMG)'
-                        : enemy.counterStance
-                        ? 'Counter Stance Active'
-                        : enemy.chargeTurns > 0
-                        ? 'Charged: Unparryable Next'
-                        : `Next: ${intentMeta.label}${nextPat.hits > 1 ? ` ×${nextPat.hits}` : ''}`}
+                          ? 'Broken (+40% DMG)'
+                          : enemy.counterStance
+                            ? 'Counter Stance Active'
+                            : enemy.chargeTurns > 0
+                              ? 'Charged: Unparryable Next'
+                              : `Next: ${intentMeta.label}${nextPat.hits > 1 ? ` ×${nextPat.hits}` : ''}`}
                     </div>
                   </div>
                 </div>
@@ -417,14 +419,17 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     <span className="truncate">
                       Weak:{' '}
                       {enemy.weaknesses.map((w) => (
-                        <span key={w} className="mr-1 font-medium" style={{ color: DAMAGE_TYPE_META[w].colorHex }}>
+                        <span
+                          key={w}
+                          className="mr-1 font-medium"
+                          style={{ color: DAMAGE_TYPE_META[w].colorHex }}
+                        >
                           {DAMAGE_TYPE_META[w].label}
                         </span>
                       ))}
                     </span>
                     <span className="truncate text-[#80796f]">
-                      Res:{' '}
-                      {enemy.resistances.map((r) => DAMAGE_TYPE_META[r].label).join('/')}
+                      Res: {enemy.resistances.map((r) => DAMAGE_TYPE_META[r].label).join('/')}
                     </span>
                   </div>
                 )}
@@ -444,7 +449,10 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                           accentHex={meta.colorHex}
                           position="bottom"
                         >
-                          <span style={{ color: meta.colorHex }} className="underline decoration-dotted underline-offset-2">
+                          <span
+                            style={{ color: meta.colorHex }}
+                            className="underline decoration-dotted underline-offset-2"
+                          >
                             {meta.name} ×{st.stacks} ({st.turnsRemaining}t)
                           </span>
                         </InfoTooltip>
@@ -522,7 +530,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       {/* CLAIR OBSCUR: EXPEDITION 33 STYLE RADIAL INK-BRUSH COMMAND HUB */}
       {isPlayerTurn && (
         <div
-          className="pointer-events-none fixed z-30 hidden md:block"
+          className="pointer-events-none fixed z-30 hidden md:block desktop-commands"
           style={{
             left: `${Number.isFinite(playerHubPos.x) ? playerHubPos.x : 40}%`,
             top: `${Number.isFinite(playerHubPos.y) ? playerHubPos.y : 54}%`,
@@ -595,7 +603,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                       type="button"
                       onClick={onExecuteEnemy}
                       onMouseEnter={() =>
-                        setPreview(computeDamagePreview(player, basicAttack, selectedEnemy, { isExecute: true }))
+                        setPreview(
+                          computeDamagePreview(player, basicAttack, selectedEnemy, { isExecute: true }),
+                        )
                       }
                       onMouseLeave={() => setPreview(null)}
                       className="group relative flex items-center justify-end gap-3 h-[50px] w-[208px] pr-3 pl-5 text-right cursor-pointer transition-transform duration-150 hover:-translate-x-2 hover:scale-[1.04]"
@@ -605,9 +615,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                         <div className="font-display text-[23px] font-bold leading-none tracking-[0.03em] text-[#ffb2aa] group-hover:text-[#fff1ef] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
                           Execute
                         </div>
-                        <div className="text-[10px] text-[#f2b8b3] mt-0.5">
-                          Finish {selectedEnemy.name}
-                        </div>
+                        <div className="text-[10px] text-[#f2b8b3] mt-0.5">Finish {selectedEnemy.name}</div>
                       </div>
                       <KeycapBadge label="X" accentHex="#c94954" solid />
                     </button>
@@ -680,7 +688,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                       setPreview(
                         computeDamagePreview(player, basicAttack, selectedEnemy, {
                           isFirstAttack: isFirstAttackInBattle,
-                        })
+                        }),
                       )
                     }
                     onMouseLeave={() => setPreview(null)}
@@ -759,7 +767,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                             setPreview(
                               computeDamagePreview(player, art, selectedEnemy, {
                                 isFirstAttack: isFirstAttackInBattle,
-                              })
+                              }),
                             )
                           }
                           onMouseLeave={() => setPreview(null)}
@@ -838,12 +846,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     <div className="relative px-6 py-4 w-[265px]">
                       <InkBrushBackdrop direction="right" accentHex="#82bec9" />
                       <div className="relative z-10">
-                        <div className="font-display text-lg font-bold text-[#d9f3f8]">
-                          Satchel Empty
-                        </div>
-                        <p className="text-[11px] text-[#b4c6cb] mt-0.5">
-                          No vials or elixirs remaining.
-                        </p>
+                        <div className="font-display text-lg font-bold text-[#d9f3f8]">Satchel Empty</div>
+                        <p className="text-[11px] text-[#b4c6cb] mt-0.5">No vials or elixirs remaining.</p>
                       </div>
                     </div>
                   </div>
@@ -889,8 +893,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       )}
 
       {/* CENTER OVERLAYS: Combat Banner / QTE / Reaction / Boss Phase 2 */}
-      <div className="my-auto flex flex-col items-center justify-center gap-3">
-        {combatBanner && combatPhase !== 'boss_phase2' && (
+      <div className="combat-overlay my-auto flex flex-col items-center justify-center gap-3">
+        {combatBanner && combatPhase !== 'enemy_reaction' && combatPhase !== 'boss_phase2' && (
           <div className="persona-banner-snap relative px-10 py-2">
             <InkBrushBackdrop direction="right" active accentHex="#e5ca87" />
             <div className="relative z-10 font-display text-lg font-bold tracking-[0.06em] text-[#f5efe2] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
@@ -935,133 +939,20 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           </div>
         )}
 
-        {/* Enemy Telegraph */}
-        {combatPhase === 'enemy_telegraph' && reactionState.active && (
-          <div className="persona-banner-snap relative px-10 py-3.5 max-w-lg text-center">
-            <InkBrushBackdrop
-              direction="right"
-              active
-              accentHex={
-                reactionState.isUnparryable
-                  ? '#d9793b'
-                  : reactionState.intent === 'ultimate'
-                  ? '#f5e1a8'
-                  : '#c94954'
-              }
-            />
-            <div className="relative z-10">
-              <div
-                className="text-[11px] font-semibold tracking-[0.08em]"
-                style={{ color: INTENT_META[reactionState.intent].color }}
-              >
-                {reactionState.attackerName} · {INTENT_META[reactionState.intent].label}
-                {reactionState.isUnparryable ? ' · UNPARRYABLE' : ''}
-                {reactionState.isDelayed ? ' · DELAYED' : ''}
-              </div>
-              <div className="font-display text-2xl font-bold text-[#f5efe2] leading-tight">
-                {reactionState.attackName}
-              </div>
-              <p className="mt-0.5 text-xs text-[#d6cec0]">{reactionState.telegraph}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Real-Time Parry / Dodge Timing Bar */}
         {combatPhase === 'enemy_reaction' && reactionState.active && (
-          <div className="pointer-events-auto relative border border-[#c94954]/70 bg-[#080a0f]/95 px-6 py-4 w-full max-w-lg shadow-[0_14px_40px_rgba(0,0,0,0.7)]">
-            <CornerOrnaments tone="crimson" size={12} />
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <span className="font-display text-xl font-bold text-[#f5efe2] leading-none">
-                {reactionState.attackName}
-                {reactionState.isUnparryable && (
-                  <span className="ml-2 font-sans text-[11px] font-semibold text-[#d9793b]">
-                    (Dodge Only)
-                  </span>
-                )}
-              </span>
-              <span className="font-mono-tabular text-[#e5ca87]">
-                Hit {reactionState.hitIndex}/{reactionState.totalHits}
-              </span>
-            </div>
-            <HairlineDivider tone="crimson" className="mb-2.5" />
-
-            <div className="relative h-5 w-full bg-[#151921] border border-white/15 overflow-hidden">
-              {/* Dodge Window */}
-              <div
-                className="absolute top-0 bottom-0 bg-[#82bec9]/30"
-                style={{
-                  left: `${reactionState.windowStart * 100}%`,
-                  width: `${(reactionState.windowEnd - reactionState.windowStart) * 100}%`,
-                }}
-              />
-              {/* Parry Sweet Window (hidden if unparryable) */}
-              {!reactionState.isUnparryable && (
-                <div
-                  className="absolute top-0 bottom-0 bg-[#e5ca87]/55 border-x border-[#f5e1a8]"
-                  style={{
-                    left: `${reactionState.parryWindowStart * 100}%`,
-                    width: `${(reactionState.parryWindowEnd - reactionState.parryWindowStart) * 100}%`,
-                  }}
-                />
-              )}
-              {/* Moving Cursor */}
-              <div
-                className="absolute top-0 bottom-0 w-1.5 bg-[#f7f2e6]"
-                style={{ left: `${Math.min(98, reactionState.progress * 100)}%` }}
-              />
-            </div>
-
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                disabled={reactionState.isUnparryable}
-                onClick={() => onReactionInput('parry')}
-                className={`flex-1 border py-2 font-display text-base font-bold tracking-[0.03em] transition-colors ${
-                  reactionState.isUnparryable
-                    ? 'border-white/15 bg-[#12141a] text-[#6d6860] cursor-not-allowed'
-                    : 'border-[#cbb06a] bg-[#211b10] text-[#f5e1a8] hover:bg-[#cbb06a] hover:text-[#0a0d12] cursor-pointer'
-                }`}
-              >
-                {reactionState.isUnparryable ? 'Unparryable' : 'Parry (E)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => onReactionInput('dodge')}
-                className="flex-1 border border-[#82bec9]/85 bg-[#102026] py-2 font-display text-base font-bold tracking-[0.03em] text-[#d9f3f8] hover:bg-[#82bec9] hover:text-[#0a0d12] transition-colors cursor-pointer"
-              >
-                Dodge (Space)
-              </button>
-            </div>
-
-            {reactionState.feedback && (
-              <div
-                className={`mt-2 text-center font-display text-lg font-bold leading-none ${
-                  reactionState.feedbackTone === 'parry'
-                    ? 'text-[#e5ca87]'
-                    : reactionState.feedbackTone === 'dodge'
-                    ? 'text-[#82bec9]'
-                    : 'text-[#e06d76]'
-                }`}
-              >
-                {reactionState.feedback}
-              </div>
-            )}
-          </div>
+          <DefenseControls state={reactionState} respond={onReactionInput} />
         )}
 
         {/* Boss Phase 2 Banner */}
         {combatPhase === 'boss_phase2' && (
           <div className="pointer-events-auto relative border border-[#cbb06a] bg-[#090b10]/96 px-8 py-6 max-w-lg text-center shadow-[0_18px_50px_rgba(0,0,0,0.8)]">
             <CornerOrnaments tone="brass" size={14} />
-            <div className="text-xs tracking-[0.2em] text-[#c94954] mb-1">
-              Phase II Awakening
-            </div>
-            <h3 className="font-display text-3xl font-bold text-[#f2ece1]">
-              Ten Thousand Swords Return
-            </h3>
+            <div className="text-xs tracking-[0.2em] text-[#c94954] mb-1">Phase II Awakening</div>
+            <h3 className="font-display text-3xl font-bold text-[#f2ece1]">Ten Thousand Swords Return</h3>
             <HairlineDivider tone="brass" className="my-3" />
             <p className="text-sm text-[#c4bcb0]">
-              The Nameless Sword Saint shatters the courtyard mist. Four spirit blades ignite—prepare for fourfold combos and his celestial ultimate!
+              The Nameless Sword Saint shatters the courtyard mist. Four spirit blades ignite—prepare for
+              fourfold combos and his celestial ultimate!
             </p>
             <button
               type="button"
@@ -1074,8 +965,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         )}
       </div>
 
-      {/* BOTTOM HUD: Compact Lin Feng Panel + Mobile Action Fallback */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-2.5">
+      {(reactionState.active || isPlayerTurn) && (
+        <div className="compact-vitals pointer-events-none fixed bottom-1 left-2 px-2 py-1 bg-black/80 text-xs text-[#e5ca87]">
+          HP {player.hp}/{player.maxHp} · Qi {player.qi}/{player.maxQi} · AP {player.ap}
+        </div>
+      )}
+      <div className="battle-footer flex flex-col md:flex-row md:items-end justify-between gap-2.5">
         {/* Compact Lin Feng Info Block (Slightly Smaller) */}
         <div className="pointer-events-auto relative border border-[#cbb06a]/40 bg-[#090c11]/94 px-2.5 py-2 min-w-[232px] max-w-[266px]">
           <CornerOrnaments tone="brass" size={8} />
@@ -1154,9 +1049,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 <span
                   key={idx}
                   className={`w-2 h-2 rotate-45 border transition-colors ${
-                    idx < player.ap
-                      ? 'bg-[#e5ca87] border-[#f5e1a8]'
-                      : 'bg-transparent border-[#cbb06a]/35'
+                    idx < player.ap ? 'bg-[#e5ca87] border-[#f5e1a8]' : 'bg-transparent border-[#cbb06a]/35'
                   }`}
                 />
               ))}
@@ -1168,9 +1061,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               {player.swordIntent > 0 && (
                 <span className="text-[#e5ca87]">Intent {player.swordIntent}</span>
               )}
-              {player.parryChain > 0 && (
-                <span className="text-[#82bec9]">Chain {player.parryChain}</span>
-              )}
+              {player.parryChain > 0 && <span className="text-[#82bec9]">Chain {player.parryChain}</span>}
             </div>
           </div>
 
@@ -1232,9 +1123,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         <div className="hidden md:flex flex-col items-end gap-2">
           {isPlayerTurn && preview && (
             <div className="border border-[#cbb06a]/55 bg-[#0c0a09]/92 px-3.5 py-2 text-right shadow-[0_12px_28px_rgba(0,0,0,0.72)] max-w-[260px]">
-              <div className="text-[10px] uppercase tracking-[0.18em] text-[#cbb06a]">
-                {preview.label}
-              </div>
+              <div className="text-[10px] uppercase tracking-[0.18em] text-[#cbb06a]">{preview.label}</div>
               {preview.maxDamage > 0 ? (
                 <div className="font-mono-tabular text-sm font-bold text-[#f5ecd7]">
                   {preview.minDamage === preview.maxDamage
@@ -1253,8 +1142,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     preview.tag === 'weak'
                       ? 'text-[#f2d68d]'
                       : preview.tag === 'resist'
-                      ? 'text-[#e08b93]'
-                      : 'text-[#bfb49d]'
+                        ? 'text-[#e08b93]'
+                        : 'text-[#bfb49d]'
                   }`}
                 >
                   {preview.note}
@@ -1263,55 +1152,84 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             </div>
           )}
 
-          <CombatLogPanel
-            entries={combatLog}
-            open={logOpen}
-            onToggle={() => setLogOpen((v) => !v)}
-          />
+          <CombatLogPanel entries={combatLog} open={logOpen} onToggle={() => setLogOpen((v) => !v)} />
         </div>
 
-        {/* Mobile/Narrow Screen Action Strip Fallback */}
-        <div className="pointer-events-auto flex md:hidden flex-wrap items-center justify-end gap-1.5">
-          <button
-            type="button"
-            disabled={!isPlayerTurn}
-            onClick={() => onSelectSkill('basic_slash')}
-            className="border border-[#cbb06a]/65 bg-[#0e1218]/95 px-3 py-2 text-xs font-bold text-[#e5ca87] disabled:opacity-40"
-          >
-            {basicAttack.name}
-          </button>
-          {targetExecutable && isPlayerTurn && (
-            <button
-              type="button"
-              onClick={onExecuteEnemy}
-              className="border border-[#c94954] bg-[#2a1214]/95 px-2.5 py-2 text-xs font-bold text-[#ffb2aa]"
-            >
-              Execute
-            </button>
-          )}
-          {equippedArts.map((art) => {
-            const ok = isPlayerTurn && player.ap >= art.apCost && player.qi >= (art.qiCost ?? 0);
-            return (
+        {isPlayerTurn && (
+          <div className="md:hidden touch-commands">
+            {submenu === 'root' ? (
+              <DuelWheel
+                ap={player.ap}
+                commands={[
+                  { label: 'Guard', key: 'G', hint: '+' + guardShieldAmt + ' Shield', run: onGuardTurn },
+                  {
+                    label: 'Items',
+                    key: 'I',
+                    hint: totalConsumables + ' vials',
+                    run: () => setSubmenu('items'),
+                  },
+                  {
+                    label: 'Skills',
+                    key: 'W',
+                    hint: equippedArts.length + ' arts',
+                    run: () => setSubmenu('arts'),
+                  },
+                  {
+                    label: 'Basic Slash',
+                    key: 'A',
+                    hint: '+1 AP · +1 Qi',
+                    run: () => onSelectSkill('basic_slash'),
+                  },
+                ]}
+              />
+            ) : (
+              <div className="duel-panel">
+                <button className="text-[#e5ca87]" onClick={() => setSubmenu('root')}>
+                  ← Back
+                </button>
+                {submenu === 'arts' ? (
+                  equippedArts.length ? (
+                    equippedArts.map((art) => (
+                      <button
+                        key={art.id}
+                        className="block w-full text-left border-t border-white/15 disabled:opacity-50"
+                        disabled={player.ap < art.apCost || player.qi < (art.qiCost ?? 0)}
+                        onClick={() => onSelectSkill(art.id)}
+                      >
+                        {art.name} · {art.apCost} AP · {art.qiCost ?? 0} Qi
+                      </button>
+                    ))
+                  ) : (
+                    <p>No arts equipped</p>
+                  )
+                ) : ownedConsumables.length ? (
+                  ownedConsumables.map((id) => (
+                    <button
+                      className="block w-full text-left border-t border-white/15"
+                      key={id}
+                      onClick={() => {
+                        setSubmenu('root');
+                        onUseConsumable(id);
+                      }}
+                    >
+                      {CONSUMABLES[id].name} ×{player.consumables[id]}
+                    </button>
+                  ))
+                ) : (
+                  <p>Satchel empty</p>
+                )}
+              </div>
+            )}
+            {targetExecutable && (
               <button
-                key={art.id}
-                type="button"
-                disabled={!ok}
-                onClick={() => onSelectSkill(art.id)}
-                className="border border-[#cbb06a]/45 bg-[#0e1218]/95 px-2.5 py-2 text-xs text-[#f2ece1] disabled:opacity-40"
+                className="pointer-events-auto fixed bottom-24 right-4 bg-red-950 p-3"
+                onClick={onExecuteEnemy}
               >
-                {art.name} ({art.apCost})
+                Execute
               </button>
-            );
-          })}
-          <button
-            type="button"
-            disabled={!isPlayerTurn}
-            onClick={onGuardTurn}
-            className="border border-[#82bec9]/50 bg-[#0d1a20]/95 px-2.5 py-2 text-xs text-[#82bec9] disabled:opacity-40"
-          >
-            Guard (+{guardShieldAmt})
-          </button>
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

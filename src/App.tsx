@@ -170,13 +170,22 @@ function getAnimSpeedScale(speed: AnimationSpeed): number {
   return 1.0;
 }
 
-function getTimingBarScale(speed: AnimationSpeed): number {
-  if (speed === 2) return 0.8;
-  if (speed === 1.5) return 0.9;
-  return 1.0;
+// All defense windows end at weapon contact. Only the first press counts.
+function defenseTiming(
+  pattern: { windupDuration: number; hitInterval: number },
+  speed: AnimationSpeed,
+  bonus: number,
+) {
+  const scale = getAnimSpeedScale(speed);
+  const duration = Math.max(0.82, pattern.windupDuration) * scale;
+  const followUp = Math.max(0.66, pattern.hitInterval) * scale;
+  const parrySeconds = Math.min(0.235, 0.135 + bonus) * scale;
+  const dodgeSeconds = Math.min(0.35, 0.26 + bonus * 0.6) * scale;
+  return { duration, followUp, parrySeconds, dodgeSeconds };
 }
 
 export default function App() {
+  const [sceneError,setSceneError]=useState(false);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<SceneEngine | null>(null);
 
@@ -262,7 +271,6 @@ export default function App() {
   const radialSubmenuOpenRef = useRef(false);
   const combatEpochRef = useRef(0);
   const activeTimeoutsRef = useRef<Set<number>>(new Set());
-  const telegraphPendingRef = useRef<{ remaining: number; startReaction: () => void } | null>(null);
   const lastHubPosRef = useRef<{ x: number; y: number }>({ x: 50, y: 58 });
 
   const trainingEnemyIdRef = useRef<EnemyArchetypeId>(trainingEnemyId);
@@ -282,14 +290,20 @@ export default function App() {
   } | null>(null);
   const trainingReactionRef = useRef<{
     active: boolean;
-    mode: 'parry' | 'dodge';
+
+    isUltimate:boolean;
     attackName: string;
     isUnparryable: boolean;
     hitIndex: number;
     totalHits: number;
     defendedHits: number;
+    success:boolean;
+    parries:number;
     progress: number;
     duration: number;
+    followUp: number;
+    parrySeconds:number;
+    dodgeSeconds:number;
     parryStart: number;
     parryEnd: number;
     dodgeStart: number;
@@ -299,7 +313,6 @@ export default function App() {
     isRanged: boolean;
     animationClip?: MartialArtDef['animationClip'];
   } | null>(null);
-  const trainingTelegraphRef = useRef<{ remaining: number; start: () => void } | null>(null);
 
   playerRef.current = player;
   enemiesRef.current = enemies;
@@ -351,6 +364,9 @@ export default function App() {
     inflictStatus?: { id: StatusEffectId; stacks: number; turns: number };
     progress: number;
     duration: number;
+    followUp: number;
+    parrySeconds:number;
+    dodgeSeconds:number;
     parryWindowStart: number;
     parryWindowEnd: number;
     dodgeWindowStart: number;
@@ -398,10 +414,8 @@ export default function App() {
     combatEpochRef.current += 1;
     activeTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
     activeTimeoutsRef.current.clear();
-    telegraphPendingRef.current = null;
     qteSessionRef.current = null;
     reactionSessionRef.current = null;
-    trainingTelegraphRef.current = null;
     trainingQteRef.current = null;
     trainingReactionRef.current = null;
   }, []);
@@ -428,7 +442,16 @@ export default function App() {
   useEffect(() => {
     const el = canvasMountRef.current;
     if (!el) return;
-    const engine = new SceneEngine(el, settings.graphicsQuality);
+    let engine: SceneEngine;
+    try {
+      engine = new SceneEngine(el, settings.graphicsQuality);
+    } catch (error) {
+      console.error('Arena initialization failed',error);
+      setSceneError(true);
+      return;
+    }
+    const reportFailure=()=>setSceneError(true);
+    el.addEventListener('arenaerror',reportFailure);
     engine.setAnimationSpeed(settings.animationSpeed);
     engine.setPerfCallback(setPerfMetrics);
     engine.setEnemyClickCallback((uid) => {
@@ -443,6 +466,7 @@ export default function App() {
     engineRef.current = engine;
 
     return () => {
+      el.removeEventListener('arenaerror',reportFailure);
       engine.dispose();
       engineRef.current = null;
     };
@@ -477,7 +501,7 @@ export default function App() {
       soundEngine.setBattleMood('calm');
     } else if (screen === 'training') {
       setBiome(trainingBiome, false);
-      eng.setCameraMode('combat_player', 'training_dummy');
+      eng.setCameraMode(trainingReaction ? 'combat_enemy' : 'combat_player', 'training_dummy');
       soundEngine.setBattleMood('calm');
     } else if (screen === 'combat') {
       const node = activeNode;
@@ -512,7 +536,7 @@ export default function App() {
       eng.setCameraMode('map');
       soundEngine.setBattleMood('calm');
     }
-  }, [screen, combatPhase, selectedTargetUid, paused, enemies, activeNode, mapState.completedNodeIds.length, trainingBiome]);
+  }, [screen, combatPhase, selectedTargetUid, paused, enemies, activeNode, mapState.completedNodeIds.length, trainingBiome, Boolean(trainingReaction)]);
 
   const spawnPopup = useCallback(
     (
@@ -842,28 +866,23 @@ export default function App() {
       syncVisuals(p, updatedFoes);
       nextEnemy = activeEnemy;
 
-      const speedMult = getAnimSpeedScale(animSpeedRef.current);
-      const barScale = getTimingBarScale(animSpeedRef.current);
-      const fwExpand =
-        (p.flowingWaterActive ? 0.08 : 0) +
-        getPlayerParryWindowBonus(p, runAscensionRef.current);
-      const parryStart = Math.max(0.45, Math.min(0.68, pattern.parryWindowStart - fwExpand));
-      const parryEnd = Math.min(0.95, pattern.parryWindowEnd + fwExpand * 0.5);
-      const dodgeStart = Math.max(0.38, Math.min(0.62, pattern.dodgeWindowStart - fwExpand));
-      const dodgeEnd = Math.min(0.96, pattern.dodgeWindowEnd + fwExpand * 0.5);
-
-      setCombatPhase('enemy_telegraph');
+      const timing = defenseTiming(
+        pattern,
+        animSpeedRef.current,
+        (p.flowingWaterActive ? 0.08 : 0) + getPlayerParryWindowBonus(p, runAscensionRef.current),
+      );
+      const parryStart = 1 - timing.parrySeconds / timing.duration;
+      const dodgeStart = 1 - timing.dodgeSeconds / timing.duration;
+      const parryEnd = 1,
+        dodgeEnd = 1;
       setCombatBanner(
-        `${nextEnemy.name} readies ${pattern.name}${pattern.isUnparryable ? ' (UNPARRYABLE!)' : '!'}`
+        `${nextEnemy.name} readies ${pattern.name}${pattern.isUnparryable ? ' (UNPARRYABLE!)' : '!'}`,
       );
       appendLog(
         'enemy',
-        `${nextEnemy.name} prepares ${pattern.name}${pattern.hits > 1 ? ` (${pattern.hits} hits)` : ''}.`
+        `${nextEnemy.name} prepares ${pattern.name}${pattern.hits > 1 ? ` (${pattern.hits} hits)` : ''}.`,
       );
-      engineRef.current?.triggerEnemyAction(nextEnemy.uid, pattern.isUltimate ? 'ultimate' : 'windup', {
-        accentHex: pattern.chromaColor,
-        clip: pattern.animationClip,
-      });
+
       soundEngine.playTelegraphPing();
 
       setReactionState({
@@ -886,54 +905,42 @@ export default function App() {
         feedbackTone: null,
       });
 
-      const dotDelay = stEvents.length > 0 ? 350 : 0;
-      const windupSec = (pattern.windupDuration * 1180 * speedMult + dotDelay) / 1000;
-      const capturedEnemy = activeEnemy;
-      telegraphPendingRef.current = {
-        remaining: windupSec,
-        startReaction: () => {
-          if (phaseRef.current !== 'enemy_telegraph') return;
-          const enragedMult =
-            capturedEnemy.enragedAtLowHp && capturedEnemy.hp <= capturedEnemy.maxHp * 0.45 ? 1.28 : 1.0;
-          const dmgPerHit = Math.max(
-            8,
-            Math.round(
-              capturedEnemy.atk *
-                pattern.damageMultiplier *
-                (capturedEnemy.phase === 2 ? 1.15 : 1.0) *
-                enragedMult
-            )
-          );
-          reactionSessionRef.current = {
-            active: true,
-            attackerUid: capturedEnemy.uid,
-            attackerName: capturedEnemy.name,
-            attackName: pattern.name,
-            telegraph: pattern.telegraphText,
-            intent: pattern.intent,
-            isUnparryable: Boolean(pattern.isUnparryable),
-            isDelayed: Boolean(pattern.isDelayed),
-            isUltimate: Boolean(pattern.isUltimate),
-            animationClip: pattern.animationClip,
-            hitIndex: 1,
-            totalHits: pattern.hits,
-            damagePerHit: dmgPerHit,
-            isRanged: Boolean(pattern.isRanged),
-            chromaColor: pattern.chromaColor,
-            inflictStatus: pattern.inflictStatus,
-            progress: 0,
-            duration: Math.max(1.12, pattern.hitInterval * 1.68) * barScale,
-            parryWindowStart: parryStart,
-            parryWindowEnd: parryEnd,
-            dodgeWindowStart: dodgeStart,
-            dodgeWindowEnd: dodgeEnd,
-            responded: null,
-            parriedCount: 0,
-            perfectParriesInPattern: 0,
-          };
-          setCombatPhase('enemy_reaction');
-        },
+      const enragedMult =
+        activeEnemy.enragedAtLowHp && activeEnemy.hp <= activeEnemy.maxHp * 0.45 ? 1.28 : 1.0;
+      const dmgPerHit = Math.max(
+        8,
+        Math.round(
+          activeEnemy.atk * pattern.damageMultiplier * (activeEnemy.phase === 2 ? 1.15 : 1.0) * enragedMult,
+        ),
+      );
+      reactionSessionRef.current = {
+        active: true,
+        attackerUid: activeEnemy.uid,
+        attackerName: activeEnemy.name,
+        attackName: pattern.name,
+        telegraph: pattern.telegraphText,
+        intent: pattern.intent,
+        isUnparryable: Boolean(pattern.isUnparryable),
+        isDelayed: Boolean(pattern.isDelayed),
+        isUltimate: Boolean(pattern.isUltimate),
+        animationClip: pattern.animationClip,
+        hitIndex: 1,
+        totalHits: pattern.hits,
+        damagePerHit: dmgPerHit,
+        isRanged: Boolean(pattern.isRanged),
+        chromaColor: pattern.chromaColor,
+        inflictStatus: pattern.inflictStatus,
+        progress: 0,
+        ...timing,
+        parryWindowStart: parryStart,
+        parryWindowEnd: parryEnd,
+        dodgeWindowStart: dodgeStart,
+        dodgeWindowEnd: dodgeEnd,
+        responded: null,
+        parriedCount: 0,
+        perfectParriesInPattern: 0,
       };
+      setCombatPhase('enemy_reaction');
     },
     [appendLog, scheduleCombatTimeout, spawnPopup, syncVisuals]
   );
@@ -1756,7 +1763,6 @@ export default function App() {
       const target = enemiesRef.current.find(e => e.alive && e.uid === selectedTargetRef.current)
         ?? enemiesRef.current.find(e => e.alive);
       if (def.isOffensive && !target) return;
-      soundEngine.playConsumableUse(cid);
       let nextPlayer: PlayerState = {
         ...curP,
         hp: def.healHp ? Math.min(curP.maxHp, curP.hp + def.healHp) : curP.hp,
@@ -1769,6 +1775,12 @@ export default function App() {
           [cid]: curP.consumables[cid] - 1,
         },
       };
+      if (!def.isOffensive && !def.momentumGain && nextPlayer.hp===curP.hp && nextPlayer.ap===curP.ap &&
+        nextPlayer.qi===curP.qi && nextPlayer.shield===curP.shield && nextPlayer.statuses.length===curP.statuses.length) {
+        spawnPopup('player','No effect','heal','Item kept');
+        return;
+      }
+      soundEngine.playConsumableUse(cid);
       if (def.momentumGain) nextPlayer = grantMomentum(nextPlayer, def.momentumGain);
       if (def.isOffensive && target) {
         if (cid === 'thunder_bead') engineRef.current?.triggerEnemyAction(target.uid, 'thunder');
@@ -1860,7 +1872,7 @@ export default function App() {
         parriedSinceLastTurnRef.current = true;
 
         const center = (sess.parryWindowStart + sess.parryWindowEnd) * 0.5;
-        const isPerfect = Math.abs(p - center) <= 0.068;
+        const isPerfect = Math.abs(p - center)*sess.duration <= .033;
         if (isPerfect) {
           sess.perfectParriesInPattern += 1;
           statsRef.current = { ...statsRef.current, perfectParries: statsRef.current.perfectParries + 1 };
@@ -2077,16 +2089,6 @@ export default function App() {
           }
         }
 
-        // Pause-safe telegraph countdown
-        const tele = telegraphPendingRef.current;
-        if (tele) {
-          tele.remaining -= dt;
-          if (tele.remaining <= 0) {
-            telegraphPendingRef.current = null;
-            tele.startReaction();
-          }
-        }
-
         const qte = qteSessionRef.current;
         if (qte && qte.active) {
           const barRate = animSpeedRef.current === 2 ? 0.88 : animSpeedRef.current === 1.5 ? 0.78 : 0.66;
@@ -2116,15 +2118,8 @@ export default function App() {
           const prevProg = react.progress;
           react.progress += dt / react.duration;
 
-          if (react.progress >= 0.6 && prevProg < 0.6) {
-            engineRef.current?.triggerEnemyAction(
-              react.attackerUid,
-              react.isUltimate ? 'ultimate' : react.isRanged ? 'ranged' : 'attack',
-              { accentHex: react.chromaColor, clip: react.animationClip }
-            );
-          }
-
-          if (react.progress >= 0.94) {
+          engineRef.current?.trackStrike(react.attackerUid, react, prevProg);
+          if (react.progress >= 1) {
             const defended = react.responded === 'parry' || react.responded === 'dodge';
 
             if (!defended) {
@@ -2193,6 +2188,9 @@ export default function App() {
               !pendingPhase2Ref.current
             ) {
               react.hitIndex += 1;
+              react.duration=react.followUp;
+              react.parryWindowStart=1-react.parrySeconds/react.duration;
+              react.dodgeWindowStart=1-react.dodgeSeconds/react.duration;
               react.progress = 0;
               react.responded = null;
               soundEngine.playTelegraphPing();
@@ -2278,23 +2276,13 @@ export default function App() {
                 );
               }
             }
-          } else {
-            setReactionState((prev) => (prev.active ? { ...prev, progress: react.progress } : prev));
+
           }
         }
       }
 
       // Isolated Training Arena RAF Loop (never mutates run or meta state)
       if (screenRef.current === 'training') {
-        const tTele = trainingTelegraphRef.current;
-        if (tTele) {
-          tTele.remaining -= dt;
-          if (tTele.remaining <= 0) {
-            trainingTelegraphRef.current = null;
-            tTele.start();
-          }
-        }
-
         const tQte = trainingQteRef.current;
         if (tQte && tQte.active) {
           const rate = animSpeedRef.current === 2 ? 0.88 : animSpeedRef.current === 1.5 ? 0.78 : 0.66;
@@ -2331,16 +2319,11 @@ export default function App() {
         if (tReact && tReact.active) {
           const prevProg = tReact.progress;
           tReact.progress += dt / tReact.duration;
-          if (tReact.progress >= 0.6 && prevProg < 0.6) {
-            engineRef.current?.triggerEnemyAction(
-              'training_dummy',
-              tReact.isRanged ? 'ranged' : 'attack',
-              { accentHex: tReact.chromaColor, clip: tReact.animationClip }
-            );
-          }
-          if (tReact.progress >= 0.96) {
-            const wasResponded = tReact.responded;
-            if (!wasResponded) {
+          engineRef.current?.trackStrike('training_dummy', tReact, prevProg);
+          if (tReact.progress >= 1) {
+
+            if (!tReact.success) engineRef.current?.triggerPlayerAction('hit');
+            if (!tReact.responded) {
               soundEngine.playEnemyHit();
               setTrainingStats((prev) => ({
                 ...prev,
@@ -2356,8 +2339,12 @@ export default function App() {
             if (tReact.hitIndex < tReact.totalHits) {
               // Advance to the next hit in the enemy's real combo!
               tReact.hitIndex += 1;
+              tReact.duration=tReact.followUp;
+              tReact.parryStart=1-tReact.parrySeconds/tReact.duration;
+              tReact.dodgeStart=1-tReact.dodgeSeconds/tReact.duration;
               tReact.progress = 0;
               tReact.responded = false;
+              tReact.success=false;
               soundEngine.playTelegraphPing();
               setTrainingReaction((prev) =>
                 prev
@@ -2376,7 +2363,7 @@ export default function App() {
               trainingReactionRef.current = null;
               setTrainingReaction(null);
               setTrainingBusy(false);
-              if (clearedAll && tReact.totalHits > 1) {
+              if (clearedAll && tReact.parries === tReact.totalHits) {
                 soundEngine.playCounterattack();
                 engineRef.current?.triggerPlayerAction('counter', {
                   targetUid: 'training_dummy',
@@ -2386,18 +2373,17 @@ export default function App() {
                 setTrainingStats((prev) => ({
                   ...prev,
                   combosCleared: prev.combosCleared + 1,
-                  lastFeedback: `FULL ${tReact.totalHits}-HIT COMBO ${tReact.mode === 'parry' ? 'PARRIED!' : 'DODGED!'}`,
+                  lastFeedback: tReact.totalHits===1 ? prev.lastFeedback : `All ${tReact.totalHits} parried · Counter!`,
                   lastTone: 'perfect',
                 }));
-              } else if (clearedAll && tReact.totalHits === 1) {
+              } else if (clearedAll) {
                 setTrainingStats((prev) => ({
                   ...prev,
                   combosCleared: prev.combosCleared + 1,
                 }));
               }
             }
-          } else {
-            setTrainingReaction((prev) => (prev ? { ...prev, progress: tReact.progress } : null));
+
           }
         }
       }
@@ -2436,7 +2422,6 @@ export default function App() {
 
   const handleTrainingEnemyChange = useCallback((id: EnemyArchetypeId) => {
     clearCombatTimers();
-    trainingTelegraphRef.current = null;
     trainingQteRef.current = null;
     trainingReactionRef.current = null;
     setTrainingQte(null);
@@ -2464,15 +2449,25 @@ export default function App() {
     const art = ALL_MARTIAL_ARTS[trainingArtIdRef.current];
     const weapon = EQUIPMENT[trainingWeaponRef.current].weaponClass ?? 'jian';
     engineRef.current?.triggerPlayerAction(art.isDefensive ? 'parry' : art.isRanged ? 'ranged' : 'attack', {
-      targetUid: 'training_dummy', clip:art.animationClip,
-      accentHex: art.id==='basic_slash' ? WEAPON_CLASSES[weapon].accentHex : art.accentHex,
+      targetUid: 'training_dummy',
+      clip: art.animationClip,
+      accentHex: art.id === 'basic_slash' ? WEAPON_CLASSES[weapon].accentHex : art.accentHex,
       isCrit: isPerfect,
     });
-    scheduleCombatTimeout(() => {
-      engineRef.current?.skillImpact(art,'training_dummy');
-      if (!art.isDefensive) soundEngine.playWeaponAttack(weapon,isPerfect);
-      soundEngine.playElement(art.damageType);
-    }, (art.isDefensive ? 0 : art.isRanged ? 340 : 590)*getAnimSpeedScale(animSpeedRef.current));
+    scheduleCombatTimeout(
+      () => {
+        engineRef.current?.skillImpact(art, 'training_dummy');
+        if (!art.isDefensive && !trainingReactionRef.current) {
+          engineRef.current?.triggerEnemyAction('training_dummy', 'hit', {
+            accentHex: art.accentHex,
+            isCrit: isPerfect,
+          });
+        }
+        if (!art.isDefensive) soundEngine.playWeaponAttack(weapon, isPerfect);
+        soundEngine.playElement(art.damageType);
+      },
+      (art.isDefensive ? 0 : art.isRanged ? 340 : 590) * getAnimSpeedScale(animSpeedRef.current),
+    );
     if (isPerfect) soundEngine.playParrySuccess(true);
     else if (isGood) soundEngine.playUiClick();
     else soundEngine.playEnemyHit();
@@ -2483,9 +2478,7 @@ export default function App() {
     setTrainingStats((prev) => {
       const nextStreak = isPerfect || isGood ? prev.streak + 1 : 0;
       const doneSummary =
-        isFinished && tQte.totalHits > 1
-          ? ` — ${tQte.perfectHits}/${tQte.totalHits} Perfect!`
-          : '';
+        isFinished && tQte.totalHits > 1 ? ` — ${tQte.perfectHits}/${tQte.totalHits} Perfect!` : '';
       return {
         ...prev,
         attempts: prev.attempts + 1,
@@ -2494,8 +2487,7 @@ export default function App() {
         misses: prev.misses + (!isPerfect && !isGood ? 1 : 0),
         streak: nextStreak,
         bestStreak: Math.max(prev.bestStreak, nextStreak),
-        combosCleared:
-          prev.combosCleared + (isFinished && tQte.perfectHits === tQte.totalHits ? 1 : 0),
+        combosCleared: prev.combosCleared + (isFinished && tQte.perfectHits === tQte.totalHits ? 1 : 0),
         lastFeedback:
           (isPerfect
             ? 'PERFECT ATTACK TIMING'
@@ -2515,7 +2507,10 @@ export default function App() {
       tQte.active = false;
       trainingQteRef.current = null;
       setTrainingQte(null);
-      setTrainingBusy(false);
+      scheduleCombatTimeout(
+        () => setTrainingBusy(false),
+        (art.isDefensive ? 420 : art.isRanged ? 720 : 1100) * getAnimSpeedScale(animSpeedRef.current),
+      );
     } else {
       tQte.progress = 0;
       tQte.respondedThisBeat = false;
@@ -2527,43 +2522,34 @@ export default function App() {
               hitsDone: tQte.hitsDone,
               lastResult: isPerfect ? 'perfect' : isGood ? 'good' : 'miss',
             }
-          : null
+          : null,
       );
     }
-  }, []);
+  }, [scheduleCombatTimeout]);
 
   const handleTrainingReactionInput = useCallback((kind: 'parry' | 'dodge') => {
     const tReact = trainingReactionRef.current;
     if (!tReact || !tReact.active || tReact.responded) return;
-    tReact.responded = true;
 
     const p = tReact.progress;
     const isParryAttempt = kind === 'parry';
     if (isParryAttempt && tReact.isUnparryable) {
-      soundEngine.playEnemyHit();
-      setTrainingReaction((prev) =>
-        prev ? { ...prev, feedback: 'UNPARRYABLE — DODGE [Space]!', feedbackTone: 'hit' } : null
-      );
-      setTrainingStats((prev) => ({
-        ...prev,
-        attempts: prev.attempts + 1,
-        misses: prev.misses + 1,
-        streak: 0,
-        lastFeedback: 'Unparryable! Use Dodge (Space).',
-        lastOffsetMs: null,
-        lastTone: 'miss',
-      }));
+      soundEngine.playUiClick();
       return;
     }
+
+    tReact.responded = true;
 
     const start = isParryAttempt ? tReact.parryStart : tReact.dodgeStart;
     const end = isParryAttempt ? tReact.parryEnd : tReact.dodgeEnd;
     const center = (start + end) * 0.5;
     const offsetMs = Math.round((p - center) * tReact.duration * 1000);
     const inWindow = p >= start && p <= end;
-    const isPerfect = inWindow && Math.abs(p - center) <= 0.068;
+    const isPerfect = inWindow && Math.abs(offsetMs) <= 33;
 
     if (inWindow) {
+      tReact.success = true;
+      if (isParryAttempt) tReact.parries++;
       tReact.defendedHits += 1;
       engineRef.current?.triggerPlayerAction(isParryAttempt ? 'parry' : 'dodge');
       if (isParryAttempt) soundEngine.playParrySuccess(isPerfect);
@@ -2572,17 +2558,15 @@ export default function App() {
         prev
           ? {
               ...prev,
-              feedback: isPerfect
-                ? `PERFECT ${kind.toUpperCase()}!`
-                : `${kind.toUpperCase()}!`,
+              feedback: isPerfect ? `PERFECT ${kind.toUpperCase()}!` : `${kind.toUpperCase()}!`,
               feedbackTone: isParryAttempt ? 'parry' : 'dodge',
             }
-          : null
+          : null,
       );
     } else {
       soundEngine.playEnemyHit();
       setTrainingReaction((prev) =>
-        prev ? { ...prev, feedback: offsetMs < 0 ? 'TOO EARLY!' : 'TOO LATE!', feedbackTone: 'hit' } : null
+        prev ? { ...prev, feedback: offsetMs < 0 ? 'TOO EARLY!' : 'TOO LATE!', feedbackTone: 'hit' } : null,
       );
     }
 
@@ -2611,8 +2595,9 @@ export default function App() {
     });
   }, []);
 
-  const handleTrainingPracticeAttack = useCallback(() => {
+  const handleTrainingPracticeAttack = useCallback((id:MartialArtId) => {
     if (trainingQteRef.current?.active || trainingReactionRef.current?.active) return;
+    trainingArtIdRef.current=id;
     soundEngine.unlockAndStartAmbient();
     soundEngine.playUiClick();
     const art = ALL_MARTIAL_ARTS[trainingArtIdRef.current] ?? ALL_MARTIAL_ARTS.basic_slash;
@@ -2631,30 +2616,27 @@ export default function App() {
     setTrainingBusy(true);
   }, []);
 
-  const handleTrainingPracticeDefense = useCallback((mode: 'parry' | 'dodge') => {
-    if (trainingQteRef.current?.active || trainingReactionRef.current?.active || trainingTelegraphRef.current) return;
+  const handleTrainingPracticeDefense = useCallback(() => {
+    if (trainingQteRef.current?.active || trainingReactionRef.current?.active) return;
     soundEngine.unlockAndStartAmbient();
     soundEngine.playTelegraphPing();
     const tpl = ENEMY_TEMPLATES[trainingEnemyIdRef.current];
     const patterns = [...tpl.patterns, ...(tpl.phase2Patterns ?? [])].filter(
-      (p) => !p.chargeTurn && !p.grantsCounterStance
+      (p) => !p.chargeTurn && !p.grantsCounterStance,
     );
     const pat = patterns[trainingPatternIdxRef.current % Math.max(1, patterns.length)] ?? tpl.patterns[0];
-    const barScale = getTimingBarScale(animSpeedRef.current);
-    const windupSec = (pat.windupDuration * 900 * getAnimSpeedScale(animSpeedRef.current)) / 1000;
     const weapon = EQUIPMENT[trainingWeaponRef.current];
-    const expand = (trainingParryBonusRef.current ? .06 : 0) + (weapon.parryWindowBonus ?? 0)
-      + WEAPON_CLASSES[weapon.weaponClass ?? 'jian'].parryWindowBonus;
-    const parryStart = Math.max(0.42, pat.parryWindowStart - expand);
-    const parryEnd = Math.min(0.95, pat.parryWindowEnd + expand * 0.5);
-    const dodgeStart = Math.max(0.35, pat.dodgeWindowStart - expand);
-    const dodgeEnd = Math.min(0.96, pat.dodgeWindowEnd + expand * 0.5);
-
+    const expand =
+      (trainingParryBonusRef.current ? 0.06 : 0) +
+      (weapon.parryWindowBonus ?? 0) +
+      WEAPON_CLASSES[weapon.weaponClass ?? 'jian'].parryWindowBonus;
+    const timing = defenseTiming(pat, animSpeedRef.current, expand);
+    const parryStart = 1 - timing.parrySeconds / timing.duration;
+    const dodgeStart = 1 - timing.dodgeSeconds / timing.duration;
+    const parryEnd = 1,
+      dodgeEnd = 1;
     setTrainingBusy(true);
-    engineRef.current?.triggerEnemyAction('training_dummy', 'windup', {
-      accentHex: pat.chromaColor,
-      clip: pat.animationClip,
-    });
+
     setTrainingReaction({
       ...INITIAL_REACTION,
       active: true,
@@ -2671,42 +2653,38 @@ export default function App() {
       windowEnd: dodgeEnd,
       parryWindowStart: parryStart,
       parryWindowEnd: parryEnd,
-      feedback: 'Anticipate...',
+      feedback: null,
       feedbackTone: null,
     });
 
-    trainingTelegraphRef.current = {
-      remaining: windupSec,
-      start: () => {
-        if (screenRef.current !== 'training') return;
-        trainingReactionRef.current = {
-          active: true,
-          mode,
-          attackName: pat.name,
-          isUnparryable: Boolean(pat.isUnparryable),
-          hitIndex: 1,
-          totalHits: pat.hits,
-          defendedHits: 0,
-          progress: 0,
-          duration: Math.max(1.12, pat.hitInterval * 1.68) * barScale,
-          parryStart,
-          parryEnd,
-          dodgeStart,
-          dodgeEnd,
-          responded: false,
-          chromaColor: pat.chromaColor,
-          isRanged: Boolean(pat.isRanged),
-          animationClip: pat.animationClip,
-        };
-        setTrainingReaction((prev) => (prev ? { ...prev, feedback: null, progress: 0 } : null));
-      },
+    trainingReactionRef.current = {
+      active: true,
+
+      isUltimate: Boolean(pat.isUltimate),
+      attackName: pat.name,
+      isUnparryable: Boolean(pat.isUnparryable),
+      hitIndex: 1,
+      totalHits: pat.hits,
+      defendedHits: 0,
+      success: false,
+      parries: 0,
+      progress: 0,
+      ...timing,
+      parryStart,
+      parryEnd,
+      dodgeStart,
+      dodgeEnd,
+      responded: false,
+      chromaColor: pat.chromaColor,
+      isRanged: Boolean(pat.isRanged),
+      animationClip: pat.animationClip,
     };
   }, []);
 
   // Keyboard Controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || e.defaultPrevented) return;
 
       if (screen === 'training') {
         if (e.code === 'Escape') {
@@ -2898,10 +2876,14 @@ export default function App() {
   const merchantRerollCost = 20 + merchantRerolls * 10;
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#06080b] text-[#ede7da] select-none">
+    <div className="relative w-screen h-dvh overflow-hidden bg-[#06080b] text-[#ede7da] select-none">
       {/* Persistent 3D Three.js Canvas */}
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
 
+      {sceneError && <div className="absolute inset-0 z-[100] grid place-content-center bg-[#10161b] text-center">
+        <p>WebGL unavailable. Check hardware acceleration.</p>
+        <button className="border p-3 mt-3" onClick={()=>window.location.reload()}>Retry</button>
+      </div>}
       {settings.showDebug && (
         <PerfDebugOverlay
           metrics={perfMetrics}

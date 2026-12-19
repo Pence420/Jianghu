@@ -41,6 +41,13 @@ class SoundEngine {
     if (!ctx || !this.masterGain || this.ambientStarted) return;
     this.ambientStarted = true;
 
+    this.musicBus = ctx.createGain();
+    this.musicBus.connect(this.masterGain);
+    const echo = ctx.createDelay();
+    echo.delayTime.value = 0.19;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.19;
+    this.musicBus.connect(echo).connect(wet).connect(this.masterGain);
     this.ambientGain = ctx.createGain();
     this.ambientGain.gain.value = 0;
     this.ambientGain.connect(this.masterGain);
@@ -74,7 +81,7 @@ class SoundEngine {
       osc.start();
       lfo.start();
     });
-    this.setBiomeAmbient(this.currentBiome,this.phaseTwo);
+    this.setBiomeAmbient(this.currentBiome, this.phaseTwo);
   }
 
   public setMuted(mute: boolean) {
@@ -84,37 +91,62 @@ class SoundEngine {
     }
   }
 
-  private pluckGuzhengNote(freq: number, volume: number, duration: number) {
+  private strings = new Map<number, AudioBuffer>();
+  private musicBus: GainNode | null = null;
+
+  // A short pick excites a damped string. Interpolate the fractional delay
+  // to preserve tuning between adjacent notes and across device sample rates.
+  private stringSample(ctx: AudioContext, freq: number) {
+    const cached = this.strings.get(freq);
+    if (cached) return cached;
+    const period = ctx.sampleRate / freq - 0.5;
+    const lag = Math.floor(period);
+    const fraction = period - lag;
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 3), ctx.sampleRate);
+    const wave = buffer.getChannelData(0);
+    for (let i = 0; i < lag + 2; i++) {
+      const phase = (2 * Math.PI * i) / (lag + 2);
+      wave[i] =
+        0.55 * Math.sin(phase) +
+        0.24 * Math.sin(2 * phase) +
+        0.16 * Math.sin(3 * phase) +
+        0.1 * Math.sin(5 * phase) +
+        0.27 * (Math.random() - 0.5);
+    }
+    for (let i = lag + 2; i < wave.length; i++) {
+      const k = i - lag;
+      wave[i] = 0.4985 * ((1 - fraction) * wave[k] + wave[k - 1] + fraction * wave[k - 2]);
+    }
+    this.strings.set(freq, buffer);
+    return buffer;
+  }
+
+  private pluckGuzhengNote(
+    freq: number,
+    volume: number,
+    duration: number,
+    delay = 0,
+    bend = false,
+    music = false,
+  ) {
     const ctx = this.ctx;
     if (!ctx || !this.masterGain || this.muted || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now);
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(freq * 2, now);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2200, now);
-    filter.frequency.exponentialRampToValueAtTime(420, now + duration);
-
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(volume, now + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-    osc.connect(filter);
-    osc2.connect(filter);
-    filter.connect(g);
-    g.connect(this.masterGain);
-
-    osc.start(now);
-    osc2.start(now);
-    osc.stop(now + duration + 0.03);
-    osc2.stop(now + duration + 0.03);
+    const start = ctx.currentTime + delay;
+    const voice = ctx.createBufferSource();
+    voice.buffer = this.stringSample(ctx, freq);
+    if (bend) {
+      voice.detune.setValueAtTime(0, start + 0.08);
+      voice.detune.linearRampToValueAtTime(92, start + 0.21);
+      voice.detune.linearRampToValueAtTime(12, start + 0.45);
+    }
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(volume, start + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    voice.connect(gain);
+    gain.connect(music && this.musicBus ? this.musicBus : this.masterGain);
+    voice.start(start);
+    voice.stop(start + duration + 0.01);
   }
 
   private strikeTaiko(volume: number) {
@@ -135,6 +167,7 @@ class SoundEngine {
   }
 
   public setBiomeAmbient(biome: ArenaBiomeId, phase2Enrage = false) {
+    if (this.currentBiome !== biome) this.stepIdx = 0;
     this.currentBiome = biome;
     this.phaseTwo = phase2Enrage;
     if (!this.ctx || !this.ambientFilter || !this.ambientGain) return;
@@ -147,13 +180,14 @@ class SoundEngine {
     };
     const c = cfg[biome];
     const chords = {
-      bamboo_mist: [73.42,110,164.81,196],
-      amber_shrine: [65.41,98,130.81,164.81],
-      crimson_pavilion: [55,82.41,110,116.54],
-      silver_moon: [82.41,123.47,164.81,246.94],
+      bamboo_mist: [73.42, 110, 164.81, 196],
+      amber_shrine: [65.41, 98, 130.81, 164.81],
+      crimson_pavilion: [55, 82.41, 110, 116.54],
+      silver_moon: [82.41, 123.47, 164.81, 246.94],
     };
-    this.drones.forEach((osc,i)=>osc.frequency.setTargetAtTime(
-      chords[biome][i]*(phase2Enrage && i===0 ? .5 : 1),now,.28));
+    this.drones.forEach((osc, i) =>
+      osc.frequency.setTargetAtTime(chords[biome][i] * (phase2Enrage && i === 0 ? 0.5 : 1), now, 0.28),
+    );
     this.ambientFilter.frequency.setTargetAtTime(c.freq, now, 0.35);
     this.ambientLevel = this.currentMood === 'silent' ? 0 : c.gain;
     this.ambientGain.gain.cancelScheduledValues(now);
@@ -163,7 +197,10 @@ class SoundEngine {
   public setBattleMood(mood: BattleMood) {
     if (this.currentMood === mood) return;
     this.currentMood = mood;
-    this.setBiomeAmbient(this.currentBiome,this.phaseTwo);
+    if (this.ctx && this.musicBus)
+      this.musicBus.gain.setTargetAtTime(mood === 'silent' ? 0 : 1, this.ctx.currentTime, 0.03);
+    this.stepIdx = 0;
+    this.setBiomeAmbient(this.currentBiome, this.phaseTwo);
 
     if (this.moodTimer !== null) {
       window.clearInterval(this.moodTimer);
@@ -177,27 +214,42 @@ class SoundEngine {
       crimson_pavilion: [293.66, 349.23, 392.0, 415.3, 440.0, 523.25],
       silver_moon: [329.63, 392.0, 440.0, 493.88, 587.33, 659.25],
     };
-    const intervalMs = mood === 'enraged' ? 235 : mood === 'combat' ? 375 : 660;
-
+    const phrases: Record<ArenaBiomeId, number[]> = {
+      bamboo_mist: [
+        0, -1, 2, 3, 4, -1, 3, -1, 2, 1, 0, -1, 1, -1, 2, -1, 3, -1, 4, 5, 4, 2, -1, 1, 0, -1, -1, 2, 1, -1,
+        0, -1,
+      ],
+      amber_shrine: [
+        2, 3, 4, -1, 5, -1, 4, 3, 2, -1, 0, 1, 2, -1, -1, -1, 4, -1, 3, 2, 1, 2, 3, -1, 2, 1, 0, -1, 0, -1,
+        -1, -1,
+      ],
+      crimson_pavilion: [
+        0, 2, 0, 3, -1, 2, 1, 0, 4, -1, 3, 2, 1, -1, 0, -1, 0, 1, 2, 4, 5, -1, 3, 2, 4, 3, 2, 1, 0, -1, -1,
+        -1,
+      ],
+      silver_moon: [
+        5, -1, 4, -1, 2, 3, 4, -1, 3, 2, 1, -1, 2, -1, -1, -1, 0, -1, 1, 3, 4, -1, 5, 4, 3, -1, 2, 1, 0, -1,
+        -1, -1,
+      ],
+    };
+    const intervalMs = mood === 'enraged' ? 175 : mood === 'combat' ? 235 : 330;
     this.moodTimer = window.setInterval(() => {
       if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-      const step = this.stepIdx++;
+      const step = this.stepIdx++ % 32;
       const scale = biomeScales[this.currentBiome];
-      if (mood === 'calm') {
-        if (step % 2 === 0) {
-          this.pluckGuzhengNote(scale[(step * 3) % scale.length], 0.038, 0.78);
-        }
-      } else if (mood === 'combat') {
-        this.pluckGuzhengNote(scale[step % scale.length], 0.048, 0.44);
-        if (step % 4 === 0) this.strikeTaiko(this.currentBiome === 'crimson_pavilion' ? 0.11 : 0.082);
-        if (this.currentBiome === 'silver_moon' && step % 8 === 4) {
-          this.pluckGuzhengNote(scale[scale.length - 1] * 2, 0.02, 0.9);
-        }
-      } else {
-        const note = scale[(step + (step % 3)) % scale.length] * (step % 4 === 0 ? 1 : 1.5);
-        this.pluckGuzhengNote(Math.min(980, note), 0.06, 0.34);
-        if (step % 2 === 0) this.strikeTaiko(step % 4 === 0 ? 0.15 : 0.095);
+      const degree = phrases[this.currentBiome][step];
+      if (step % 4 === 0) {
+        const bass = [0, 3, 2, 1, 0, 3, 1, 0][step / 4];
+        this.pluckGuzhengNote(scale[bass] / 2, 0.092, 2.4, 0, false, true);
       }
+      if (degree >= 0) {
+        if (degree >= 4 && step % 4 === 0) {
+          for (let i = 0; i < degree; i++)
+            this.pluckGuzhengNote(scale[i], 0.044, 0.72, 0.018 * i, false, true);
+        }
+        this.pluckGuzhengNote(scale[degree], 0.136, 1.85, 0.085, step % 8 === 4, true);
+      }
+      if (mood !== 'calm' && step % 4 === 0) this.strikeTaiko(mood === 'combat' ? 0.081 : 0.114);
     }, intervalMs);
   }
 
@@ -338,8 +390,8 @@ class SoundEngine {
     if (type === 'bleed') return this.playStatusProc('bleed');
     if (type === 'frost') return this.playStatusProc('freeze');
     if (type === 'qi') {
-      this.pluckGuzhengNote(587.33,.08,.48);
-      this.pluckGuzhengNote(880,.045,.62);
+      this.pluckGuzhengNote(587.33, 0.08, 0.48);
+      this.pluckGuzhengNote(880, 0.045, 0.62);
     }
   }
 
@@ -350,8 +402,8 @@ class SoundEngine {
     if (mix && this.currentMood !== 'silent') {
       const t = ctx.currentTime;
       mix.cancelScheduledValues(t);
-      mix.setTargetAtTime(.024,t,.015);
-      mix.setTargetAtTime(this.ambientLevel,t+.13,.18);
+      mix.setTargetAtTime(0.024, t, 0.015);
+      mix.setTargetAtTime(this.ambientLevel, t + 0.13, 0.18);
     }
     if (weaponClass === 'dao') {
       // Heavy broad-saber cleave + low punch

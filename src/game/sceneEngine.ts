@@ -167,7 +167,8 @@ interface QiLightningBolt {
 interface ActorMotionState {
   homePos: THREE.Vector3;
   targetPos: THREE.Vector3;
-  phase: 'idle' | 'dash' | 'strike' | 'return';
+  phase: 'idle' | 'dash' | 'strike' | 'return' | 'windup';
+  approachFrom?: THREE.Vector3;
   timer: number;
   dashDur: number;
   strikeDur: number;
@@ -310,6 +311,7 @@ export class SceneEngine {
     this.contextLost = false;
     const gl = this.renderer.getContext();
     if (!gl || gl.isContextLost()) return;
+    this.applyGraphicsQuality(this.graphicsQuality);
     this.handleResize();
   };
 
@@ -327,8 +329,9 @@ export class SceneEngine {
     });
 
     for (const c of candidates) {
-      const hits = _raycaster.intersectObject(c.root, true).filter(({object}) => {
-        for (let node: THREE.Object3D | null = object; node; node = node.parent) if (!node.visible) return false;
+      const hits = _raycaster.intersectObject(c.root, true).filter(({ object }) => {
+        for (let node: THREE.Object3D | null = object; node; node = node.parent)
+          if (!node.visible) return false;
         return true;
       });
       if (hits.length > 0) {
@@ -677,7 +680,9 @@ export class SceneEngine {
     const height = Math.max(this.container.clientHeight, 1);
 
     const dprCap = quality === 'low' ? 1.0 : quality === 'medium' ? 1.25 : 1.5;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, dprCap));
+    this.renderer.setPixelRatio(
+      this.isSoftwareGl || width < 768 ? 1 : Math.min(window.devicePixelRatio, dprCap),
+    );
 
     const shadowsOn = !this.isSoftwareGl && quality !== 'low';
     this.renderer.shadowMap.enabled = shadowsOn;
@@ -692,7 +697,14 @@ export class SceneEngine {
       this.inkPass = null;
     }
 
-    if (!this.isSoftwareGl && quality !== 'low' && gl && !gl.isContextLost()) {
+    if (
+      !this.isSoftwareGl &&
+      quality !== 'low' &&
+      gl &&
+      !gl.isContextLost() &&
+      gl.getExtension('EXT_color_buffer_float') &&
+      width >= 768
+    ) {
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
 
@@ -700,7 +712,7 @@ export class SceneEngine {
         new THREE.Vector2(Math.floor(width / 2), Math.floor(height / 2)),
         quality === 'high' ? 0.2 : 0.14,
         0.3,
-        0.85
+        0.85,
       );
       this.composer.addPass(this.bloomPass);
 
@@ -778,10 +790,11 @@ export class SceneEngine {
   }
 
   public setEncounterEnemies(specs: { uid: string; archetypeId: EnemyArchetypeId }[]) {
-    if (specs.length && ['death','victory'].includes(this.playerRig.anim.currentClip)) {
-      this.playerMotion.phase = 'idle';
-      this.playerRig.anim.play('combat_idle');
-    }
+    this.playerMotion.phase = 'idle';
+    this.playerMotion.timer = 0;
+    this.playerMotion.dodgeOffset = 0;
+    this.playerRig.root.position.copy(this.playerMotion.homePos);
+    this.playerRig.anim.play('combat_idle', 0.12);
     this.enemyRigs.forEach((rig) => {
       this.scene.remove(rig.root);
       rig.dispose();
@@ -799,12 +812,12 @@ export class SceneEngine {
       specs.length === 1
         ? [new THREE.Vector3(0, 0, -3.45)]
         : specs.length === 2
-        ? [new THREE.Vector3(-2.05, 0, -3.25), new THREE.Vector3(2.05, 0, -3.25)]
-        : [
-            new THREE.Vector3(-2.45, 0, -3.1),
-            new THREE.Vector3(0, 0, -3.75),
-            new THREE.Vector3(2.45, 0, -3.1),
-          ];
+          ? [new THREE.Vector3(-2.05, 0, -3.25), new THREE.Vector3(2.05, 0, -3.25)]
+          : [
+              new THREE.Vector3(-2.45, 0, -3.1),
+              new THREE.Vector3(0, 0, -3.75),
+              new THREE.Vector3(2.45, 0, -3.1),
+            ];
 
     specs.forEach((spec, idx) => {
       const pos = positions[idx] ?? positions[0];
@@ -851,7 +864,7 @@ export class SceneEngine {
     alive: boolean,
     shield: number,
     statuses: StatusEffectId[],
-    flowingWater: boolean
+    flowingWater: boolean,
   ) {
     this.playerMotion.alive = alive;
     this.playerMotion.shield = shield;
@@ -868,7 +881,7 @@ export class SceneEngine {
       chargeTurns?: number;
       counterStance?: boolean;
       statuses: StatusEffectId[];
-    }
+    },
   ) {
     const m = this.enemyMotions.get(uid);
     const rig = this.enemyRigs.get(uid);
@@ -911,7 +924,7 @@ export class SceneEngine {
       clip?: AnimationClipName;
       accentHex?: string;
       isCrit?: boolean;
-    } = {}
+    } = {},
   ) {
     const accent = opts.accentHex ?? '#cbb06a';
     const speed = this.getSpeedMultiplier();
@@ -946,7 +959,7 @@ export class SceneEngine {
         new THREE.Vector3(this.playerMotion.homePos.x, 1.35, this.playerMotion.homePos.z - 0.6),
         new THREE.Vector3(targetHome.x, 1.45, targetHome.z + 0.3),
         accent,
-        0.34 / speed
+        0.34 / speed,
       );
     } else if (kind === 'dodge') {
       this.playerRig.anim.play('dodge', 0.08, speed, true);
@@ -988,21 +1001,87 @@ export class SceneEngine {
     void targetRig;
   }
 
+  // Sample the anticipation and swing on the same clock as the input window.
+  // The contact pose is the middle of the authored cut (later for a heavy swing).
+  public trackStrike(
+    uid: string,
+    beat: {
+      progress: number;
+      duration: number;
+      isRanged: boolean;
+      isUltimate: boolean;
+      animationClip?: AnimationClipName;
+      chromaColor: string;
+    },
+    previous: number,
+  ) {
+    const rig = this.enemyRigs.get(uid);
+    const motion = this.enemyMotions.get(uid);
+    if (!rig || !motion || motion.staggered || !motion.alive) return;
+    const clip = beat.isRanged ? 'martial_arts_casting' : (beat.animationClip ?? 'basic_sword_attack');
+    const action = rig.anim.actions.get(clip);
+    if (!action) return;
+    const t = Math.min(1, beat.progress);
+    if (previous === 0 || motion.phase !== 'windup') {
+      motion.phase = 'windup';
+      motion.approachFrom = rig.root.position.clone();
+      motion.targetPos.set(0, 0, beat.isUltimate ? 1.85 : 2.08);
+      if (beat.isRanged) motion.targetPos.copy(motion.homePos);
+      rig.anim.play(clip, 0.12, 0);
+      this.spawnInkDroplets(rig.root.position.x, 1.1, rig.root.position.z, beat.chromaColor, 7, 0.55);
+    }
+    action.setEffectiveTimeScale(0);
+    const contact = clip === 'heavy_sword_attack' ? 0.56 : clip === 'counterattack' ? 0.38 : 0.5;
+    const duration = action.getClip().duration;
+    const pose = beat.isRanged ? Math.min(0.8, t * 0.8) : contact * (0.68 * t + 0.32 * t ** 4);
+    action.time = duration * pose;
+    rig.root.position.lerpVectors(
+      motion.approachFrom!,
+      motion.targetPos,
+      THREE.MathUtils.smoothstep(t, 0.38, 0.92),
+    );
+    const release = beat.isRanged ? 0.61 : 0.74;
+    if (previous < release && t >= release) {
+      if (beat.isRanged) {
+        this.spawnProjectile(
+          new THREE.Vector3(motion.homePos.x, 1.4, motion.homePos.z + 0.6),
+          new THREE.Vector3(0, 1.3, 3.4),
+          beat.chromaColor,
+          (1 - t) * beat.duration + 0.01,
+        );
+      } else {
+        const trail = this.enemyTrails.get(uid);
+        if (trail) {
+          trail.mat.color.set(beat.chromaColor);
+          trail.activeTimer = (1 - t) * beat.duration + 0.16;
+        }
+      }
+    }
+    if (t >= 1) {
+      if (beat.isUltimate) {
+        this.spawnLightningBolt(0, 2.2);
+        this.spawnInkSlash(0, 1.65, 2.3, beat.chromaColor, 1.65);
+        this.shakeIntensity = 0.3;
+      }
+      motion.phase = 'strike';
+      motion.timer = 0;
+      motion.strikeDur = 0.23 / this.getSpeedMultiplier();
+      motion.returnDur = 0.32 / this.getSpeedMultiplier();
+      action.setEffectiveTimeScale((duration * (1 - pose)) / motion.strikeDur);
+    }
+  }
+
   public triggerEnemyAction(
     uid: string,
-    kind: 'windup' | 'attack' | 'ranged' | 'hit' | 'break' | 'thunder' | 'charge' | 'counter' | 'ultimate',
-    opts: { accentHex?: string; isCrit?: boolean; clip?: AnimationClipName } = {}
+    kind: 'hit' | 'break' | 'thunder' | 'charge' | 'counter',
+    opts: { accentHex?: string; isCrit?: boolean; clip?: AnimationClipName } = {},
   ) {
     const rig = this.enemyRigs.get(uid);
     const m = this.enemyMotions.get(uid);
     if (!rig || !m) return;
     const accent = opts.accentHex ?? '#c94954';
     const speed = this.getSpeedMultiplier();
-
-    if (kind === 'windup') {
-      rig.anim.play('forward_dash', 0.16, 0.52, false);
-      this.spawnInkDroplets(m.homePos.x, 1.1, m.homePos.z, accent, 8, 0.65);
-    } else if (kind === 'charge') {
+    if (kind === 'charge') {
       rig.anim.play('martial_arts_casting', 0.12, 0.65, true);
       this.spawnInkDroplets(m.homePos.x, 1.45, m.homePos.z, '#9d4edd', 22, 1.1);
       this.spawnInkSlash(m.homePos.x, 1.5, m.homePos.z, '#9d4edd', 1.15);
@@ -1011,54 +1090,6 @@ export class SceneEngine {
       rig.anim.play('parry', 0.1, 0.8, true);
       this.spawnInkSlash(m.homePos.x, 1.35, m.homePos.z + 0.35, '#cbb06a', 1.05);
       this.spawnInkDroplets(m.homePos.x, 1.35, m.homePos.z, '#cbb06a', 14, 0.8);
-    } else if (kind === 'ultimate') {
-      m.phase = 'dash';
-      m.timer = 0;
-      m.dashDur = 0.3 / speed;
-      m.strikeDur = 0.78 / speed;
-      m.returnDur = 0.34 / speed;
-      m.pendingClip = opts.clip ?? 'heavy_sword_attack';
-      m.targetPos.set(0, 0, 1.85);
-      rig.root.lookAt(0, 0, 3.65);
-      rig.anim.play('forward_dash', 0.08, speed, false);
-      const trail = this.enemyTrails.get(uid);
-      if (trail) {
-        trail.mat.color.set('#e5ca87');
-        trail.activeTimer = 0.9 / speed;
-      }
-      this.spawnLightningBolt(0, 2.2);
-      this.spawnInkSlash(0, 1.65, 2.3, '#e5ca87', 1.65);
-      this.spawnInkDroplets(m.homePos.x, 1.6, m.homePos.z, '#e5ca87', 28, 1.45);
-      this.slowMoTimer = 0.22;
-      this.shakeIntensity = Math.max(this.shakeIntensity, 0.3);
-    } else if (kind === 'attack') {
-      m.phase = 'dash';
-      m.timer = 0;
-      m.dashDur = 0.28 / speed;
-      m.strikeDur = 0.58 / speed;
-      m.returnDur = 0.3 / speed;
-      m.pendingClip =
-        opts.clip ??
-        (rig.archetype === 'nameless_sword_saint' || rig.archetype === 'crimson_empress'
-          ? 'heavy_sword_attack'
-          : 'basic_sword_attack');
-      m.targetPos.set(0, 0, 2.0);
-      rig.root.lookAt(0, 0, 3.65);
-      rig.anim.play('forward_dash', 0.08, speed, false);
-      const trail = this.enemyTrails.get(uid);
-      if (trail) {
-        trail.mat.color.set(accent);
-        trail.activeTimer = (m.dashDur + m.strikeDur) * 0.9;
-      }
-    } else if (kind === 'ranged') {
-      rig.root.lookAt(0, 0, 3.65);
-      rig.anim.play('martial_arts_casting', 0.1, speed, true);
-      this.spawnProjectile(
-        new THREE.Vector3(m.homePos.x, 1.4, m.homePos.z + 0.6),
-        new THREE.Vector3(0, 1.3, 3.4),
-        accent,
-        0.38 / speed
-      );
     } else if (kind === 'hit') {
       m.hitFlash = 1.0;
       if (!m.staggered && m.alive) {
@@ -1071,7 +1102,7 @@ export class SceneEngine {
         m.homePos.z + 0.4,
         accent,
         opts.isCrit ? 28 : 16,
-        opts.isCrit ? 1.35 : 0.95
+        opts.isCrit ? 1.35 : 0.95,
       );
       this.hitstopTimer = Math.max(this.hitstopTimer, opts.isCrit ? 0.068 : 0.036);
       this.shakeIntensity = Math.max(this.shakeIntensity, opts.isCrit ? 0.28 : 0.14);
@@ -1096,7 +1127,7 @@ export class SceneEngine {
     if (!point) return;
     this.skills.burst(art, point, this.getSpeedMultiplier());
     if (art.damageType === 'thunder') this.spawnLightningBolt(point.x, point.z);
-    if (art.category === 'ultimate') this.shakeIntensity = .26;
+    if (art.category === 'ultimate') this.shakeIntensity = 0.26;
   }
 
   public spawnStatusBurst(target: 'player' | string, hexColor: string) {
@@ -1151,7 +1182,7 @@ export class SceneEngine {
     slot.group.rotation.set(
       (Math.random() - 0.5) * 0.8,
       Math.random() * Math.PI * 2,
-      (Math.random() - 0.5) * 0.9
+      (Math.random() - 0.5) * 0.9,
     );
     slot.group.scale.setScalar(scale * 0.72);
     slot.inkMat.opacity = 0.92;
@@ -1159,14 +1190,7 @@ export class SceneEngine {
     slot.accentMat.opacity = 0.74;
   }
 
-  private spawnInkDroplets(
-    x: number,
-    y: number,
-    z: number,
-    hex: string,
-    count = 14,
-    speedMult = 1.0
-  ) {
+  private spawnInkDroplets(x: number, y: number, z: number, hex: string, count = 14, speedMult = 1.0) {
     let spawned = 0;
     for (let i = 0; i < this.dropletPool.length && spawned < count; i++) {
       const d = this.dropletPool[i];
@@ -1216,9 +1240,13 @@ export class SceneEngine {
     const segs = 7;
     for (let s = 0; s <= segs; s++) {
       const t = s / segs;
-      const px = THREE.MathUtils.lerp(slot.start.x, slot.end.x, t) + (s === 0 || s === segs ? 0 : (Math.random() - 0.5) * 0.65);
+      const px =
+        THREE.MathUtils.lerp(slot.start.x, slot.end.x, t) +
+        (s === 0 || s === segs ? 0 : (Math.random() - 0.5) * 0.65);
       const py = THREE.MathUtils.lerp(slot.start.y, slot.end.y, t);
-      const pz = THREE.MathUtils.lerp(slot.start.z, slot.end.z, t) + (s === 0 || s === segs ? 0 : (Math.random() - 0.5) * 0.45);
+      const pz =
+        THREE.MathUtils.lerp(slot.start.z, slot.end.z, t) +
+        (s === 0 || s === segs ? 0 : (Math.random() - 0.5) * 0.45);
       const w = 0.08 * (1 - t * 0.35);
       const v0 = s * 6;
       arr[v0] = px - w;
@@ -1274,7 +1302,7 @@ export class SceneEngine {
       if (m.timer >= m.strikeDur) {
         m.phase = 'return';
         m.timer = 0;
-        rig.anim.play('forward_dash', 0.12, speed, false);
+        rig.anim.play(m.targetPos.equals(m.homePos) ? 'combat_idle' : 'forward_dash', 0.12, speed, false);
       }
     } else if (m.phase === 'return') {
       m.timer += dt;
@@ -1289,11 +1317,11 @@ export class SceneEngine {
           rig.anim.play('combat_idle', 0.18, 1.0, false);
         }
       }
-    } else {
+    } else if (m.phase === 'idle') {
       rig.root.position.set(
         m.homePos.x + (isPlayer ? Math.sin(m.dodgeOffset * Math.PI) * -0.95 : 0),
         m.homePos.y,
-        m.homePos.z
+        m.homePos.z,
       );
     }
 
@@ -1356,7 +1384,7 @@ export class SceneEngine {
     this.skyUniforms.uEnrage.value = THREE.MathUtils.lerp(
       this.skyUniforms.uEnrage.value,
       targetEnrage,
-      blend
+      blend,
     );
 
     this.tmpColor.setHex(pal.hemiSky);
@@ -1378,7 +1406,7 @@ export class SceneEngine {
     this.lanternLight.intensity = THREE.MathUtils.lerp(
       this.lanternLight.intensity,
       this.biomePhase2Override ? 3.5 : pal.lanternInt,
-      blend
+      blend,
     );
 
     if (this.inkPass) {
@@ -1501,6 +1529,12 @@ export class SceneEngine {
       _lookGoal.set(fx * 0.45 + 0.42, 1.28, -1.65);
     }
 
+    if (this.camera.aspect < 1 && this.cameraMode.startsWith('combat')) {
+      _camGoal.x *= 0.44;
+      _camGoal.z += 0.65;
+      _lookGoal.x *= 0.52;
+      _lookGoal.y -= 0.35;
+    }
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 4.8, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camGoal.y, 4.8, dt);
     this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camGoal.z, 4.8, dt);
@@ -1522,7 +1556,7 @@ export class SceneEngine {
       if (this.disposed) return;
       this.clock.update();
       const rawDt = this.clock.getDelta();
-      const dt = Math.min(rawDt, 0.05);
+      const dt = Math.min(rawDt, this.isSoftwareGl ? 0.1 : 0.05);
 
       if (this.hitstopTimer > 0) {
         this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
@@ -1545,9 +1579,17 @@ export class SceneEngine {
           } else {
             this.renderer.render(this.scene, this.camera);
           }
-        } catch {
+        } catch (error) {
           if (gl.isContextLost()) {
             this.contextLost = true;
+          } else if (this.composer) {
+            console.warn('Postprocessing failed, switching to direct rendering', error);
+            this.renderer.setRenderTarget(null);
+            this.applyGraphicsQuality('low');
+          } else {
+            console.error(error);
+            this.container.dispatchEvent(new Event('arenaerror'));
+            return;
           }
         }
       }
@@ -1572,21 +1614,15 @@ export class SceneEngine {
         this.fpsAccum = 0;
       }
 
-      this.frameId = this.isSoftwareGl
-        ? window.setTimeout(tick, 75)
-        : requestAnimationFrame(tick);
+      this.frameId = requestAnimationFrame(tick);
     };
 
-    this.frameId = this.isSoftwareGl ? window.setTimeout(tick, 75) : requestAnimationFrame(tick);
+    this.frameId = requestAnimationFrame(tick);
   }
 
   public dispose() {
     this.disposed = true;
-    if (this.isSoftwareGl) {
-      window.clearTimeout(this.frameId);
-    } else {
-      cancelAnimationFrame(this.frameId);
-    }
+    cancelAnimationFrame(this.frameId);
     window.removeEventListener('resize', this.handleResize);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);

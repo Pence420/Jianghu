@@ -52,7 +52,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   };
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col justify-between p-5 sm:p-9 bg-gradient-to-r from-[#07090d]/88 via-[#07090d]/48 to-transparent">
+    <div className="pointer-events-auto absolute inset-0 z-20 overflow-y-auto overflow-x-hidden flex flex-col justify-between p-5 sm:p-9 bg-gradient-to-r from-[#07090d]/88 via-[#07090d]/48 to-transparent">
       {/* Top Settings Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs tracking-wider text-[#9d9589]">
