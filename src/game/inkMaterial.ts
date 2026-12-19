@@ -7,7 +7,9 @@ export function finishCharacterMaterial(material: THREE.MeshStandardMaterial, cl
     material.map.anisotropy = 8;
     material.map.needsUpdate = true;
   }
-  material.customProgramCacheKey = () => (cloth ? 'woven-ink' : 'painted-ink');
+  const atlas = material.name === 'moon-silk';
+  material.customProgramCacheKey = () =>
+    (atlas ? 'silk4k-' : '') + (cloth ? 'woven-ink' : 'painted-ink');
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 vTailor;\n' +
@@ -52,6 +54,17 @@ export function finishCharacterMaterial(material: THREE.MeshStandardMaterial, cl
       vec3 coolShadow = vec3(.56,.63,.79);
       outgoingLight *= mix(coolShadow,vec3(1.08,1.035,.99),litInk);
       outgoingLight += vec3(.19,.24,.32)*smoothstep(.55,.84,edgeInk)*litInk;
+      ${
+        atlas
+          ? `
+      // Only the upper left island contains skin. Keep inked eyes legible in shadow.
+      if (vMapUv.x < .5 && vMapUv.y > .5) {
+        vec3 faceTone = diffuseColor.rgb * mix(vec3(.77,.66,.73), vec3(1.12,1.03,.98), litInk);
+        outgoingLight = mix(outgoingLight, faceTone + totalEmissiveRadiance, .65);
+      }
+      `
+          : ''
+      }
       outgoingLight *= 1.-.72*smoothstep(.83,.96,edgeInk);
       #include <opaque_fragment>
     `,

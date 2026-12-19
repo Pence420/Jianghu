@@ -1,3 +1,4 @@
+import { dressPavilion } from './pavilion';
 import * as THREE from 'three';
 import {
   CharacterAnimationController,
@@ -749,12 +750,12 @@ export function buildAbandonedSectSkyDome(): {
         return v;
       }
       void main() {
-        float h = clamp(vWorldDir.y, -0.35, 1.0);
+        float h = normalize(vWorldDir).y;
         float angle = atan(vWorldDir.z, vWorldDir.x);
 
         // Muted dark Wuxia charcoal-jade mist sky (no oversaturated neon!)
-        vec3 horizon = mix(vec3(0.065, 0.115, 0.125), vec3(0.16, 0.055, 0.065), uEnrage * 0.55);
-        vec3 midSky = mix(vec3(0.032, 0.062, 0.082), vec3(0.08, 0.028, 0.042), uEnrage * 0.5);
+        vec3 horizon = mix(vec3(.49,.69,.72), vec3(0.16, 0.055, 0.065), uEnrage * 0.55);
+        vec3 midSky = mix(vec3(.045,.125,.21), vec3(0.08, 0.028, 0.042), uEnrage * 0.5);
         vec3 zenith = vec3(0.014, 0.022, 0.032);
 
         vec3 col = mix(horizon * 0.85, horizon, smoothstep(-0.2, 0.06, h));
@@ -769,12 +770,29 @@ export function buildAbandonedSectSkyDome(): {
         col = mix(col, cloudLit, cloudBody * 0.36 * cloudMask);
 
         // Pale ivory moon behind mountain mist
-        float moonDot = max(0.0, dot(normalize(vWorldDir), normalize(vec3(0.12, 0.34, -0.93))));
-        float moonDisc = smoothstep(0.9964, 0.9978, moonDot);
+        float moonDot = max(0.0, dot(normalize(vWorldDir), normalize(vec3(-.19, .139, -1.))));
+        float moonDisc = smoothstep(0.9967, 0.99695, moonDot);
         float moonHalo = pow(moonDot, 20.0) * 0.24;
         vec3 moonTint = mix(vec3(0.92, 0.88, 0.78), vec3(0.95, 0.48, 0.42), uEnrage * 0.6);
-        col += moonTint * (moonDisc * 0.95 + moonHalo);
+        col += moonTint * (moonDisc * 0.68 + moonHalo);
 
+        // Three irregular ridgelines, washed out towards the valley floor.
+        vec2 az = normalize(vWorldDir.xz);
+        float haze = fbm(vec2(angle*4. + time*.038,h*54.));
+        col = mix(col, vec3(.94,.69,.56), .34*smoothstep(.42,.66,haze));
+        for (int i=0;i<3;i++) {
+          float layer = float(i);
+          vec2 p = az*(7.+layer*3.)+layer*45.;
+          float ridge = .39*fbm(p)+.065*fbm(p*6.)-.083*layer;
+          ridge -= .19*smoothstep(.89,.999,dot(az,normalize(vec2(-.19,-1.))));
+          float depth = ridge-h;
+          vec3 dye = mix(vec3(.26,.435,.515),vec3(.04,.105,.145),layer*.5);
+          dye += .055*fbm(p*11.+h*1.7);
+          dye = mix(dye,vec3(.56,.72,.75),smoothstep(.0,.21,depth+haze*.1)*.69);
+          col = mix(col,dye,smoothstep(-.001,.001,depth));
+        }
+        col = mix(col,vec3(.65,.78,.79),.42*smoothstep(.42,.64,haze)*(1.-smoothstep(.03,.2,h)));
+        col *= mix(vec3(1.),vec3(1.15,.54,.6),uEnrage);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -835,7 +853,7 @@ export function buildAbandonedMountainSectWorld(
   worldGroup.add(borderRim);
 
   // 2. Surrounding Misty Mountain Valley Floor
-  const valleyGeo = new THREE.RingGeometry(13.2, 195, 56, 4);
+  const valleyGeo = new THREE.RingGeometry(13.2, 19, 56, 4);
   const valleyMat = new THREE.MeshStandardMaterial({
     color: 0x10181c,
     roughness: 0.95,
@@ -848,7 +866,7 @@ export function buildAbandonedMountainSectWorld(
 
   // 3. Ruined Chinese Mountain Sect Main Gate & Temple Hall Silhouette behind Enemies
   const agedWoodMat = new THREE.MeshStandardMaterial({
-    color: 0x211d1b,
+    color: 0x74232a,
     roughness: 0.82,
     metalness: 0.08,
   });
@@ -880,7 +898,7 @@ export function buildAbandonedMountainSectWorld(
 
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 6.1, 14), agedWoodMat);
     pillar.position.set(gx, 3.5, 0);
-    pillar.rotation.z = idx === 0 ? 0.025 : -0.02;
+    pillar.rotation.z = 0;
     pillar.castShadow = true;
     addInkContour(pillar, 0.014);
     gateGroup.add(pillar);
@@ -976,46 +994,8 @@ export function buildAbandonedMountainSectWorld(
     worldGroup.add(lg);
   });
 
-  // Ruined Ancient Sect Main Pavilion Silhouette at Z = -48
-  const templeGroup = new THREE.Group();
-  templeGroup.position.set(0, -1.2, -48);
-  const mountainCrag = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 16, 11, 10, 3), stoneMat);
-  mountainCrag.position.y = 5.5;
-  templeGroup.add(mountainCrag);
-
-  const hallBody = new THREE.Mesh(new THREE.BoxGeometry(11.5, 4.6, 7.0), agedWoodMat);
-  hallBody.position.y = 13.3;
-  templeGroup.add(hallBody);
-
-  const hallRoof = new THREE.Mesh(new THREE.ConeGeometry(10.2, 3.6, 4), darkTileMat);
-  hallRoof.rotation.y = Math.PI / 4;
-  hallRoof.position.y = 17.3;
-  templeGroup.add(hallRoof);
-  worldGroup.add(templeGroup);
-
-  // 4. Distant Shanshui Ink-Wash Mountain Peaks
-  const peakCount = 26;
-  const peakGeo = new THREE.CylinderGeometry(0.45, 3.2, 1, 8, 3);
-  const peakMat = new THREE.MeshStandardMaterial({
-    color: 0x1a2629,
-    roughness: 0.94,
-    metalness: 0.04,
-  });
-  const peaksMesh = new THREE.InstancedMesh(peakGeo, peakMat, peakCount);
+  dressPavilion(worldGroup);
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < peakCount; i++) {
-    const ang = (i / peakCount) * Math.PI * 2 + 0.1;
-    const dist = 34 + (i % 4) * 14;
-    const h = 14 + (i % 5) * 6.5;
-    const w = 2.0 + (i % 3) * 1.1;
-    dummy.position.set(Math.cos(ang) * dist, -2.0 + h * 0.5, Math.sin(ang) * dist);
-    dummy.rotation.set(0, ang, (i % 2 === 0 ? 1 : -1) * 0.03);
-    dummy.scale.set(w, h, w);
-    dummy.updateMatrix();
-    peaksMesh.setMatrixAt(i, dummy.matrix);
-  }
-  peaksMesh.instanceMatrix.needsUpdate = true;
-  worldGroup.add(peaksMesh);
 
   // 5. Bamboo Vegetation Flanking the Courtyard
   const bambooCount = 54;
@@ -1042,10 +1022,20 @@ export function buildAbandonedMountainSectWorld(
   };
   bambooMat.customProgramCacheKey = () => 'sect_bamboo_sway_v1';
 
-  const leafGeo = new THREE.ConeGeometry(0.6, 1.35, 5);
-  leafGeo.scale(1.1, 0.55, 0.7);
+  const spray: number[] = [];
+  for (let n=0;n<27;n++) {
+    const angle = n*2.4;
+    const r = .55 + .62*Math.sin(n*5.4)**2;
+    const x = r*Math.cos(angle), z = r*Math.sin(angle), y = .44*Math.sin(n*3.8);
+    const a = [x*.62+z*.06,y+.1,z*.62-x*.06];
+    const b = [x*.58-z*.06,y+.05,z*.58+x*.06];
+    spray.push(0,0,0,...a,...b,...a,x,y-.26,z,...b);
+  }
+  const leafGeo = new THREE.BufferGeometry();
+  leafGeo.setAttribute('position',new THREE.Float32BufferAttribute(spray,3));
+  leafGeo.computeVertexNormals();
   const leafMat = new THREE.MeshStandardMaterial({
-    color: 0x2f5f52,
+    color: 0x254339, side: THREE.DoubleSide,
     roughness: 0.75,
   });
 
@@ -1068,7 +1058,7 @@ export function buildAbandonedMountainSectWorld(
     bambooMesh.setMatrixAt(i, dummy.matrix);
 
     for (let k = 0; k < 2; k++) {
-      dummy.position.set(bx + (k === 0 ? 0.22 : -0.22), -1.0 + (4.9 + k * 1.3) * sy, bz);
+      dummy.position.set(bx, -1.0 + (5.25 + k * 1.94) * sy, bz);
       dummy.rotation.set(0.22, ang + k * 1.7, (k === 0 ? 1 : -1) * 0.32);
       dummy.scale.setScalar(0.85 + (i % 3) * 0.2);
       dummy.updateMatrix();
@@ -1107,7 +1097,7 @@ export function buildAbandonedMountainSectWorld(
       phase: Math.random() * Math.PI * 2,
       scale: 0.65 + Math.random() * 0.5,
     });
-    cTmp.setHex(i % 3 === 0 ? 0xcbb06a : i % 3 === 1 ? 0x76ab9d : 0x9e8f77);
+    cTmp.setHex(i % 3 === 0 ? 0xf59557 : i % 3 === 1 ? 0xe33934 : 0xffc195);
     fallingLeaves.setColorAt(i, cTmp);
   }
   if (fallingLeaves.instanceColor) fallingLeaves.instanceColor.needsUpdate = true;

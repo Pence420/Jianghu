@@ -265,6 +265,13 @@ export class SceneEngine {
 
   private skills = new SkillEffects();
   private actors = new ActorLibrary();
+  private inspection = 0;
+  inspectPlayer(view: number) {
+    this.inspection = view;
+    const hat = this.playerRig.root.getObjectByName('Hat');
+    if (hat) hat.visible = view === 0;
+  }
+
   private playerRig: CharacterActorRig;
   private playerMotion: ActorMotionState;
   private playerTrail: WeaponRibbonTrail;
@@ -446,7 +453,7 @@ export class SceneEngine {
     this.playerRig.root.position.set(0, 0, 3.65);
     this.playerRig.root.lookAt(0, 0, -3.4);
     this.scene.add(this.playerRig.root, this.skills);
-    void this.actors.mount(this.playerRig);
+    void this.actors.mount(this.playerRig).then(() => this.inspectPlayer(this.inspection));
 
     this.playerMotion = {
       homePos: new THREE.Vector3(0, 0, 3.65),
@@ -1667,6 +1674,19 @@ export class SceneEngine {
       _camGoal.z += 0.65;
       _lookGoal.x *= 0.52;
       _lookGoal.y -= 0.35;
+    }
+    if (this.inspection) {
+      const orbit = Math.sin(this.elapsed * .5);
+      if (this.inspection === 1) {
+        _camGoal.set(.16 * orbit, 1.66, 3.04);
+        _lookGoal.set(0, 1.65, 3.65);
+      } else if (this.inspection === 2) {
+        _camGoal.set(1.25 * orbit, 1.25, .89);
+        _lookGoal.set(0, .96, 3.65);
+      } else {
+        _camGoal.set(.74 * orbit, 1.72, 4.74);
+        _lookGoal.set(0, 1.51, 3.65);
+      }
     }
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camGoal.x, 4.8, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camGoal.y, 4.8, dt);

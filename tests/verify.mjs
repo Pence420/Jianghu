@@ -25,6 +25,15 @@ for (const { expectedPath } of Object.values(roster)) {
   assert(glb.images.every((i) => i.bufferView != null));
   const required = new Set(clips);
   if (expectedPath.endsWith('lin_feng_swordsman.glb')) {
+    const atlas = glb.images.find(image => image.name === 'moon-silk');
+    assert.equal(atlas?.mimeType, 'image/jpeg');
+    const view = glb.bufferViews[atlas.bufferView];
+    const offset = 28 + file.readUInt32LE(12) + (view.byteOffset ?? 0);
+    const jpeg = file.subarray(offset, offset + view.byteLength);
+    const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+    assert(frame > 0, 'Missing baseline JPEG frame');
+    assert.equal(jpeg.readUInt16BE(frame + 5), 4096, 'Atlas height');
+    assert.equal(jpeg.readUInt16BE(frame + 7), 4096, 'Atlas width');
     const moves = Object.values(ALL_MARTIAL_ARTS).map(art => art.animationClip);
     assert.equal(new Set(moves).size, moves.length, 'Each art needs its own animation');
     for (const name of [...moves, 'dao_cleave', 'qiang_drive']) required.add(name);

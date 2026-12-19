@@ -188,6 +188,7 @@ export default function App() {
   const [sceneError,setSceneError]=useState(false);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<SceneEngine | null>(null);
+  const inspect = useCallback((view: number) => engineRef.current?.inspectPlayer(view), []);
 
   const [settings, setSettings] = useState<AppSettings>(() => loadAppSettings());
   const [metaProgress, setMetaProgress] = useState<MetaProgressState>(() => loadMetaProgress());
@@ -2895,6 +2896,7 @@ export default function App() {
 
       {screen === 'training' && (
         <TrainingArena
+          onInspect={inspect}
           selectedEnemyId={trainingEnemyId}
           selectedPatternIdx={trainingPatternIdx}
           selectedArtId={trainingArtId}

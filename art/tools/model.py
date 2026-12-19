@@ -16,19 +16,40 @@ detail=mat('face');base=mat('base');gear=mat('equipped');gold=mat('Antique brass
 hair=mat('Ink',(.018,.014,.015)); navy=mat('Silk',(.023,.03,.055)); leather=mat('Hide',(.043,.029,.023))
 skin=mat('Hands',(.61,.39,.29)); cane=mat('Bamboo',(.18,.112,.067))
 exec(open('tools/palette.py').read())
+if not idx:
+ atlas=mat('moon-silk')
+ def silk(u,v):return (1774*u/4096,887*v/4096)
 parts={}
 def loft(rows,uv,n=24,M=base,warp=None):
  # Rows: vertical position, horizontal and depth radii, horizontal and depth offsets
  if idx and M in (base,detail):
   M=ref;uv=remap
+ # Longitudinal lock UVs and row-based embroidery along scalloped hems.
+ robe=not idx and M==base and (group.startswith('Sleeve') or (group=='Hanfu' and rows[0][0]>320))
+ if not idx and M==detail and group in ('Hair','Ponytail'):
+  M=atlas
+  uv=lambda x,y,z,t,a:silk(2076+960*t/tau,30+min(1970,y*5.2))
+ if not idx and M==detail and group=='Portrait' and n>40:
+  M=atlas
+  uv=lambda x,y,z,t,a:silk(1024+26*x if cos(a)>0 else 180, max(20,1000+22*(y-90)))
+ if not idx and M==base and (group=='Neck' or (group=='Hanfu' and rows[0][0]==98)):
+  M=atlas
+  def uv(x,y,z,t,a):
+   if cos(a)<0:return silk(3420-2*x,650+min(1100,(y-100)*6)) if group=='Neck' else silk(460+3*x,2110+(y-95)*4)
+   return silk(3584+4.7*x,min(1970,50+9.6*(y-98)))
+ if robe:M=atlas
  V,F,U,I=parts.setdefault(group,([],[],[],[]))
  start=len(V)
  def face(ids,angles):
   F.append(ids);I.append(M)
   a=sum(angles)/len(angles)
   coords=[uv(*V[k],t,a) if uv else (20+20*t,200+V[k][1]*.6) for k,t in zip(ids,angles)]
+  if robe:
+   span=2000 if group.startswith('Sleeve') else 4060
+   coords=[silk(18+span*t/tau,2064+2000*((k-start)//n)/(len(rows)-1)) for k,t in zip(ids,angles)]
   if len(ids)==3 or not uv or abs(sum(u*coords[(k+1)%len(ids)][1]-v*coords[(k+1)%len(ids)][0] for k,(u,v) in enumerate(coords)))<.001 or len(set(coords))<4 or len(set(q[1] for q in coords))==1:
    cx,cy=coords[-1]
+   if robe:cx,cy=silk(225,2140)
    coords=[(cx+2*cos(tau*i/len(ids)),cy+2*sin(tau*i/len(ids))) for i in range(len(ids))]
   if group.startswith('Sleeve') and len(ids)==3 and V[ids[-1]][1]>250:
    I[-1]=navy
@@ -160,6 +181,9 @@ def face(x,y,z,a,j):
         +4.4*g(0,96,4.1,10)+6.2*g(0,104,4.4,3.6)+2*g(4,105,2,2)
         +1.15*g(0,113,8,1.4)+1.45*g(0,116,7,1.8)-.9*g(0,119,7,2)
         +1.2*g(0,124,8,4)+.9*g(11,90,5,1.9))
+  if not idx:
+   z-=f*(1.2*g(14,84,10,4)-1.6*g(12,90,8,3.4)+1.1*g(17,96,11,6)+2.5*g(0,104,5,4))
+   x*=1-.08*g(20,115,16,11)
  return x,y,z
 def portrait(x,y,z,t,a):
  if cos(a)<0:return (845+sin(t)*43,682+y*.38) if y>108 else (289+sin(t)*18,224+y)
@@ -195,6 +219,13 @@ for s in (-1,1):
  for i in range(9):
   h=rng.uniform(-1,1);u=i/8
   lock([(45+i*.86,1,1,s*(4+u*12),25),(56+4*h,1.2,1.3,s*(11+u*11),38-u*5),(70+h*3,.82,.85,s*(16+u*14+h),39-u*8),(87+h*6,.55,.6,s*(18+u*14+h*4),36-u*7),(98+24*u+h*8,.12,.16,s*(17+u*11+h*7),36-u*7)],6)
+if not idx:
+ for s in (-1,1):
+  for i in range(3):
+   k=3*i+2*s
+   lock([(43,1,1,s*4,26),(57,3,3,s*(9+k),39),(68,2.7,3,s*(13+k),42),(79,1.5,1.9,s*(9+k),41),(85+i*2,.08,.09,s*(6+k),42)],10)
+ lock([(43,1,2,4,26),(56,3,3,6,40),(67,2.3,2,1,43),(76,1,1,-2,43),(80,.1,.12,-1,43)],10)
+ lock([(44,1,2,-4,26),(55,2,3,-3,40),(64,1.6,2,-5,43),(71,.1,.1,-4,43)],9)
 state=rng.getstate()
 for s in (-1,1):
  for i in (0,3):

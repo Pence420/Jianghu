@@ -243,20 +243,21 @@ function createPaintedFaceTexture(opts: {
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTextureSet {
   // 1. Dark Carved Obsidian-Slate Wuxia Courtyard with Antique-Bronze Bagua & Rain-Slick Seam Detail
   const marbleCanvas = document.createElement('canvas');
-  marbleCanvas.width = 1024;
-  marbleCanvas.height = 1024;
+  marbleCanvas.width = 2048;
+  marbleCanvas.height = 2048;
   const mctx = marbleCanvas.getContext('2d')!;
 
   const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = 1024;
-  roughCanvas.height = 1024;
+  roughCanvas.width = 2048;
+  roughCanvas.height = 2048;
   const rctx = roughCanvas.getContext('2d')!;
 
   const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = 1024;
-  bumpCanvas.height = 1024;
+  bumpCanvas.width = 2048;
+  bumpCanvas.height = 2048;
   const bctx = bumpCanvas.getContext('2d')!;
 
+  for (const ctx of [mctx, rctx, bctx]) ctx.scale(2, 2);
   // Deep charcoal-slate stone base (no more milky white wash)
   const baseGrad = mctx.createRadialGradient(512, 512, 60, 512, 512, 512);
   baseGrad.addColorStop(0, '#232830');

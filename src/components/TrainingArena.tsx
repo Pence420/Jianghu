@@ -62,6 +62,7 @@ interface TrainingArenaProps {
   onReactionInput: (kind: 'parry' | 'dodge') => void;
   onSetAnimationSpeed: (speed: AnimationSpeed) => void;
   onResetStats: () => void;
+  onInspect: (view: number) => void;
   onExit: () => void;
 }
 
@@ -101,8 +102,14 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
   onReactionInput,
   onSetAnimationSpeed,
   onResetStats,
+  onInspect,
   onExit,
 }) => {
+  const [view, setView] = useState(0);
+  React.useEffect(() => {
+    onInspect(view);
+    return () => onInspect(0);
+  }, [view, onInspect]);
   const [panel, setPanel] = useState<'Skills' | 'Weapons' | 'Arena' | 'Defense' | null>(null);
   const tpl = ENEMY_TEMPLATES[selectedEnemyId];
   const patterns = [...tpl.patterns, ...(tpl.phase2Patterns ?? [])].filter(
@@ -138,6 +145,13 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
   React.useEffect(() => {
     function keydown(e: KeyboardEvent) {
       if (e.repeat || busy || e.target instanceof HTMLSelectElement) return;
+      if (view) {
+        if (e.code === 'Escape') {
+          e.stopPropagation();
+          setView(0);
+        }
+        return;
+      }
       if (panel) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -156,21 +170,49 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
         <button className="shrink-0 border border-[#cbb06a]/60 bg-black/75 px-3 py-3" onClick={onExit}>
           ← Exit
         </button>
-        <div className="bg-[#090e14]/85 border-b border-[#cbb06a] px-3 py-2 text-center">
-          <div className="font-display font-bold text-lg leading-none sm:text-2xl">{tpl.name}</div>
-          <div className="text-[11px] text-[#dfc289]">
-            {activePattern.name} · ×{activePattern.hits}
+        {view ? (
+          <div className="flex bg-black/80 border-b border-[#cbb06a]">
+            {['Back to training', 'Portrait', 'Robes', 'Hair'].map((label, i) => (
+              <button
+                key={label}
+                onClick={() => setView(i)}
+                aria-pressed={i === view}
+                className="px-4 py-3 aria-pressed:bg-[#dfc289] aria-pressed:text-black"
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        </div>
-        <button
-          disabled={busy}
-          className="shrink-0 border border-[#cbb06a]/60 bg-black/75 px-3 py-3"
-          onClick={() => setPanel('Arena')}
-        >
-          Arena
-        </button>
+        ) : (
+          <div className="bg-[#090e14]/85 border-b border-[#cbb06a] px-3 py-2 text-center">
+            <div className="font-display font-bold text-lg leading-none sm:text-2xl">{tpl.name}</div>
+            <div className="text-[11px] text-[#dfc289]">
+              {activePattern.name} · ×{activePattern.hits}
+            </div>
+          </div>
+        )}
+        {!view ? (
+          <div className="flex gap-2">
+            <button
+              disabled={busy}
+              className="border border-[#cbb06a]/60 bg-black/75 px-3 py-3"
+              onClick={() => setView(1)}
+            >
+              Inspect
+            </button>
+            <button
+              disabled={busy}
+              className="shrink-0 border border-[#cbb06a]/60 bg-black/75 px-3 py-3"
+              onClick={() => setPanel('Arena')}
+            >
+              Arena
+            </button>
+          </div>
+        ) : (
+          <div className="w-16" />
+        )}
       </header>
-      {!busy && !panel && <DuelWheel commands={commands} />}
+      {!busy && !view && !panel && <DuelWheel commands={commands} />}
       {panel && (
         <div className="pointer-events-auto fixed inset-0 z-40 bg-black/25" onClick={() => setPanel(null)}>
           <div className="duel-panel" role="dialog" aria-label={panel} onClick={(e) => e.stopPropagation()}>
@@ -334,15 +376,14 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
           </div>
         )}
 
-        {!busy && (
+        {!busy && !view && (
           <div className="flex max-w-full items-center gap-3 border-l-2 border-[#e5ca87] bg-[#090c10]/90 px-3 py-2 text-xs">
             <div className="min-w-0">
               <div className="text-[#e5ca87] truncate">
                 {activeWeapon.name} · {activeArt.name}
               </div>
               <div className="text-[#bdd1c9]">
-                {stats.lastFeedback ??
-                  (preview ? preview.minDamage + '–' + preview.maxDamage + ' DMG' : '')}{' '}
+                {stats.lastFeedback ?? (preview ? preview.minDamage + '–' + preview.maxDamage + ' DMG' : '')}{' '}
                 · Streak {stats.streak}
               </div>
             </div>
