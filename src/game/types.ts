@@ -473,6 +473,9 @@ export type EnemyArchetypeId =
   | 'reed_lancer'
   | 'bell_keeper'
   | 'abbot_shen'
+  | 'court_bailiff'
+  | 'silk_witness'
+  | 'magistrate_yan'
   | 'crimson_empress';
 
 export interface EnemyAttackPattern {
@@ -529,6 +532,7 @@ export interface EnemyTemplate {
 
 export interface EnemyRuntime {
   silencedBell?: boolean;
+  exposedSeal?: boolean;
   uid: string;
   archetypeId: EnemyArchetypeId;
   slotIndex: number; // 0, 1, 2
@@ -586,9 +590,14 @@ export type StoryPage =
   | 'ward'
   | 'echo'
   | 'bell'
-  | 'aftermath';
+  | 'aftermath'
+  | 'arraignment'
+  | 'testimony'
+  | 'sentence'
+  | 'verdict';
 export interface RunMapState {
-  chapter?: 1 | 2;
+  chapter?: 1 | 2 | 3;
+  register?: 'public' | 'erased';
   story?: StoryPage;
   ferry?: 'freed' | 'seized';
   bell?: 'broken' | 'entrusted';
@@ -771,6 +780,7 @@ export interface RunStats {
 export interface RunHistoryEntry {
   ferry?: RunMapState['ferry'];
   bell?: RunMapState['bell'];
+  register?: RunMapState['register'];
   id: string;
   timestamp: string;
   seed: number;

@@ -1,3 +1,4 @@
+import { drawBout } from '../game/defense';
 import { BeatMeter } from './BeatMeter';
 import { ScrollCard } from './ScrollCard';
 import { TechniqueCard } from './TechniqueCard';
@@ -62,7 +63,7 @@ interface TrainingArenaProps {
   onToggleSandboxParryBonus: () => void;
   onChangeBiome: (biome: ArenaBiomeId) => void;
   onPracticeAttack: (id: MartialArtId) => void;
-  onPracticeDefense: () => void;
+  onPracticeDefense: (index?: number) => void;
   onTriggerQte: () => void;
   onReactionInput: (kind: 'parry' | 'dodge') => void;
   onSetAnimationSpeed: (speed: AnimationSpeed) => void;
@@ -81,7 +82,8 @@ const BIOME_OPTIONS: { id: ArenaBiomeId; label: string }[] = [
   { id: 'amber_shrine', label: 'Amber Shrine' },
   { id: 'crimson_pavilion', label: 'Crimson' },
   { id: 'silver_moon', label: 'Silver Moon' },
-  { id:'hollow_bell',label:'The Hollow Bell' },
+  { id: 'hollow_bell', label: 'The Hollow Bell' },
+  { id: 'vermilion', label: 'The Vermilion Court' },
   { id: 'tidefall', label: 'Tidefall Harbor' },
 ];
 
@@ -134,7 +136,43 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
     return computeDamagePreview(sim, activeArt, foe, { isFirstAttack: true });
   }, [activeArt, selectedEnemyId, selectedWeaponId]);
 
+  const [bout, setBout] = useState<{ picks: number[]; round: number; start: TrainingStats } | null>(null);
+  const [repeat, setRepeat] = useState<'attack' | 'defense' | 'bout'>('attack');
+  const startBout = () => {
+    const picks = drawBout(patterns);
+    if (!picks.length) return;
+    setPanel(null);
+    setRepeat('bout');
+    setBout({ picks, round: 0, start: stats });
+    onPracticeDefense(picks[0]);
+  };
+  const drill = () => {
+    setPanel(null);
+    setBout(null);
+    setRepeat('defense');
+    onPracticeDefense();
+  };
+  React.useEffect(() => {
+    if (!bout || busy || bout.round >= bout.picks.length) return;
+    const next = bout.round + 1;
+    setBout({ ...bout, round: next });
+    if (next < bout.picks.length) onPracticeDefense(bout.picks[next]);
+  }, [bout, busy, onPracticeDefense]);
+  const playing = !!bout && bout.round < bout.picks.length;
+  const result =
+    bout && !playing
+      ? {
+          clean: stats.combosCleared - bout.start.combosCleared,
+          perfect: stats.perfects - bout.start.perfects,
+          missed: stats.misses - bout.start.misses,
+        }
+      : null;
+  const clearResult = () => {
+    setBout(null);
+    setRepeat('attack');
+  };
   const attack = (id: MartialArtId) => {
+    clearResult();
     setPanel(null);
     onChangeArtId(id);
     onPracticeAttack(id);
@@ -160,7 +198,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
   ];
   React.useEffect(() => {
     function keydown(e: KeyboardEvent) {
-      if (e.repeat || busy || e.target instanceof HTMLSelectElement) return;
+      if (e.repeat || busy || playing || e.target instanceof HTMLSelectElement) return;
       if (view) {
         if (e.code === 'Escape') {
           e.stopPropagation();
@@ -208,14 +246,14 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
         {!view ? (
           <div className="flex gap-2">
             <button
-              disabled={busy}
+              disabled={busy || playing}
               className="border border-[#cbb06a]/60 bg-black/75 px-3 py-3"
               onClick={() => setView(1)}
             >
               <ScanEye size={15} /> Inspect
             </button>
             <button
-              disabled={busy}
+              disabled={busy || playing}
               className="shrink-0 border border-[#cbb06a]/60 bg-black/75 px-3 py-3"
               onClick={() => setPanel('Arena')}
             >
@@ -226,7 +264,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
           <div className="w-16" />
         )}
       </header>
-      {!busy && !view && !panel && (
+      {!busy && !playing && !view && !panel && (
         <DrillMarks
           enemy={selectedEnemyId}
           weapon={activeWeapon.name}
@@ -234,7 +272,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
           attack={activePattern.name + ' · ×' + activePattern.hits}
         />
       )}
-      {!busy && !view && !panel && <DuelWheel commands={commands} />}
+      {!busy && !playing && !view && !panel && <DuelWheel commands={commands} />}
       {panel && (
         <div className="pointer-events-auto fixed inset-0 z-40 bg-black/25" onClick={() => setPanel(null)}>
           <div className="duel-panel" role="dialog" aria-label={panel} onClick={(e) => e.stopPropagation()}>
@@ -297,7 +335,10 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                   Opponent
                   <select
                     value={selectedEnemyId}
-                    onChange={(e) => onChangeEnemy(e.target.value as EnemyArchetypeId)}
+                    onChange={(e) => {
+                      clearResult();
+                      onChangeEnemy(e.target.value as EnemyArchetypeId);
+                    }}
                   >
                     {ALL_ENEMY_IDS.map((id) => (
                       <option key={id} value={id}>
@@ -313,7 +354,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                     onChange={(e) => onChangePatternIdx(Number(e.target.value))}
                   >
                     {patterns.map((pat, i) => (
-                      <option key={pat.id+i} value={i}>
+                      <option key={pat.id + i} value={i}>
                         {pat.name} ×{pat.hits}
                       </option>
                     ))}
@@ -354,20 +395,34 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                       {stats.perfects} perfect · {stats.goods} good · {stats.misses} missed ·{' '}
                       {stats.combosCleared} combos · Best streak {stats.bestStreak}
                     </div>
-                    <button onClick={onResetStats}>Reset stats</button>
+                    <button
+                      onClick={() => {
+                        clearResult();
+                        onResetStats();
+                      }}
+                    >
+                      Reset stats
+                    </button>
                   </>
                 ) : (
                   <>
                     <p className="mb-3 text-sm text-[#e5ca87]">{activePattern.telegraphText}</p>
-                    <button
-                      className="w-full border border-[#e5ca87]"
-                      onClick={() => {
-                        setPanel(null);
-                        onPracticeDefense();
-                      }}
-                    >
+                    <button className="w-full border border-[#e5ca87]" onClick={drill}>
                       Start drill · {activePattern.isUnparryable ? 'Dodge only' : 'E / Space'}
                     </button>
+                    <div className="mt-5 border-t border-[#bfa36d55] pt-4">
+                      <p className="font-display text-xl text-[#ffdfac]">Blind sparring</p>
+                      <p className="mt-1 mb-3 text-sm text-[#b9c9c6]">
+                        Survive three hidden patterns. Watch the weapon. Gold can be parried, red must be
+                        dodged.
+                      </p>
+                      <button
+                        className="w-full bg-[#e4c381] font-semibold text-[#141819]"
+                        onClick={startBout}
+                      >
+                        Start sparring
+                      </button>
+                    </div>
                   </>
                 )}
               </>
@@ -375,7 +430,12 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
           </div>
         </div>
       )}
-      {reaction?.active && <DefenseControls state={reaction} respond={onReactionInput} />}
+      {playing && (
+        <div className="fixed top-[13%] left-1/2 -translate-x-1/2 bg-black/70 px-4 py-1 tracking-widest uppercase text-xs text-[#eed398]">
+          Blind sparring　{bout.round + 1} / 3
+        </div>
+      )}
+      {reaction?.active && <DefenseControls state={reaction} blind={playing} respond={onReactionInput} />}
       <footer className="fixed inset-x-0 bottom-[3%] flex justify-center">
         {qte?.active && <BeatMeter state={qte} onStrike={onTriggerQte} />}
         {view >= 2 && (
@@ -384,7 +444,10 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
             <select
               className="bg-[#10151d] p-2"
               value={selectedEnemyId}
-              onChange={(e) => onChangeEnemy(e.target.value as EnemyArchetypeId)}
+              onChange={(e) => {
+                clearResult();
+                onChangeEnemy(e.target.value as EnemyArchetypeId);
+              }}
             >
               {ALL_ENEMY_IDS.map((id) => (
                 <option key={id} value={id}>
@@ -394,19 +457,30 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
             </select>
           </label>
         )}
-        {!busy && !view && !panel && (
+        {!busy && !playing && !view && !panel && (
           <div className="drill-repeat flex max-w-full items-center gap-3 border-l-2 border-[#e5ca87] bg-[#090c10]/90 px-3 py-2 text-xs">
             <div className="min-w-0">
-              <div className="text-[#e5ca87] truncate">{activeArt.name}</div>
+              <div className="text-[#e5ca87] truncate">
+                {result
+                  ? 'Blind sparring · ' + result.clean + '/3 clean'
+                  : repeat === 'defense'
+                    ? activePattern.name
+                    : activeArt.name}
+              </div>
               <div className="text-[#bdd1c9]">
-                {stats.lastFeedback ??
-                  (preview ? preview.minDamage + '–' + preview.maxDamage + ' DMG' : '')}{' '}
-                · Streak {stats.streak}
+                {result
+                  ? result.perfect + ' perfect · ' + result.missed + ' missed'
+                  : (stats.lastFeedback ??
+                      (preview ? preview.minDamage + '–' + preview.maxDamage + ' DMG' : '')) +
+                    ' · Streak ' +
+                    stats.streak}
               </div>
             </div>
             <button
               className="pointer-events-auto shrink-0 border border-[#cbb06a]/50 p-3"
-              onClick={() => attack(selectedArtId)}
+              onClick={() =>
+                repeat === 'bout' ? startBout() : repeat === 'defense' ? drill() : attack(selectedArtId)
+              }
             >
               Repeat
             </button>

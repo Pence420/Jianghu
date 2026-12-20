@@ -51,7 +51,7 @@ export function drawFighter(
           : assassin || empress || archer
             ? 0.86
             : 1;
-  const armored = sovereign || reef || general || demon || monk,
+  const armored = id === 'court_bailiff' || sovereign || reef || general || demon || monk,
     ragged = bandit || master;
   const flutter = Math.sin(time * 3.4),
     flick = Math.cos(time * 4.3);
@@ -225,7 +225,15 @@ export function drawFighter(
     ];
     const elbow = joint(start, to, 34, 1);
     limb(start, elbow, 34, () => {
-      const loose = hero || master || empress || saint || w === 'qiang' || demon;
+      const loose =
+        id === 'magistrate_yan' ||
+        id === 'silk_witness' ||
+        hero ||
+        master ||
+        empress ||
+        saint ||
+        w === 'qiang' ||
+        demon;
       path(
         loose
           ? 'M-15 0 C-11 -19 13 -17 16 1 Q19 12 14 27 C14 38 -4 54 -25 55 Q-17 41 -23 30 Q-16 29 -15 0Z'
@@ -324,6 +332,12 @@ export function drawFighter(
         const draw = Math.min(-18, p.palmX - p.handX);
         path(`M-16 -48 L${draw} 0 -16 48 M${draw} 0 H29`, '', light, 1.4);
         path('M35 0 L19 -5 23 0 19 5Z', light);
+      } else if (id === 'magistrate_yan') {
+        path('M12 -17 L25 -10 32 0 25 10 12 17 16 1Z', shade, gold, 2);
+        path('M26 -7 L106 -4 Q134 -2 141 -14 L121 4 27 7Z', grad(29, -4, 124, 5, trim, high, sash), ink, 2);
+        path('M32 0L119 1 133 -7', '', cloth, 2);
+        for (let n = 0; n < 6; n++) path(`M${36 + n * 8} -4l3 5 -4 3`, '', ink, 1);
+        ribbon([-24, 0], 42, 6, 6, cloth, 0.7);
       } else if (w === 'fan') {
         path('M0 0 L12 -55 Q63 -37 56 17 L0 0Z', sash, ink, 2);
         for (let i = -74; i <= 17; i += 13)
@@ -357,7 +371,11 @@ export function drawFighter(
           });
         }
       } else if (shaft) {
-        if (reef) {
+        if (id === 'court_bailiff') {
+          path('M88 -5 L109 -8 Q122 -24 102 -31 Q148 -29 135 -4 L153 1 124 7 92 6Z', steel, ink, 2.4);
+          path('M91 0 H134 M105 -7 L115 6', '', trim, 2);
+          ribbon([87, 0], 38, 9, 8, sash, 1);
+        } else if (reef) {
           path(
             'M90 -4 Q101 -8 95 -23 L128 -16 112 -12 105 -15 110 -5 119 -6 145 0 119 6 110 5 105 15 112 12 128 16 95 23 Q101 8 90 4Z',
             steel,
@@ -594,6 +612,29 @@ export function drawFighter(
         );
       disk(-4, -32, 4, boot, gold, 1);
       path('M-13 -8 Q-11 12 6 16 L15 12', '', trim, 1);
+    } else if (id === 'magistrate_yan') {
+      path(
+        'M-26 -2 L-21 -36 Q-4 -41 21 -35 L24 -4Z M-16 -25L-69 -31 -64 -20 -13 -16 M14 -25L66 -26 61 -19 14 -16',
+        ink,
+        trim,
+        1.6,
+      );
+      path('M-22 -10 Q-3 -18 21 -10 L21 -4 -19 -4Z', cloth, gold, 1);
+      path('M-18 0 L21 -1 12 21 1 24 -10 15Z', sash, trim, 2);
+      path('M-9 3 L15 2 5 7Z', light);
+      gem(2, -11, 1);
+      ribbon([-20, -12], 86, 10, 10, cloth, 1);
+    } else if (id === 'court_bailiff') {
+      path('M-23 10 Q-33 -31 -5 -32 L25 -9 17 -3 6 -8 -9 20Z', cloth, trim, 2);
+      path('M-9 -1L18 -3 11 19 -2 20Z', shade, ink, 2);
+      for (let j = -6; j <= 12; j += 5) path(`M${j} 6l-2 12`, '', trim, 2);
+      path('M-18 -12L-25 -43 0 -25Z', sash, ink, 2);
+    } else if (id === 'silk_witness') {
+      path('M-22 -24 Q-36 -54 -3 -40 L14 -20 -9 -10Z', hair, ink, 2);
+      path('M-18 -3L19 -4 18 5 -11 10Z', shade, trim, 1);
+      path('M-9 7Q2 15 18 4L10 34 -12 24Z', '#fbe4ebcf', trim, 1);
+      ribbon([-16, -3], 120, 8, 12, trim, 1);
+      for (const j of [-1, 1]) gem(j * 13, -19, 1);
     } else if (id === 'abbot_shen') {
       path('M-25 1 L-26 -28 -17 -21 -12 -38 0 -25 11 -42 17 -19 24 -23 18 -1 Q2 -12 -25 1Z', sash, trim, 2);
       gem(3, -15, 1.5);

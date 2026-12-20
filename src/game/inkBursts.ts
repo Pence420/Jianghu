@@ -1,6 +1,16 @@
 import type { MartialArtId } from './types';
 
-type Mark = MartialArtId | 'breaker' | 'lantern' | 'trident' | 'toll' | 'embers';
+type Mark =
+  | MartialArtId
+  | 'breaker'
+  | 'lantern'
+  | 'trident'
+  | 'toll'
+  | 'embers'
+  | 'deflect'
+  | 'warrant'
+  | 'silk'
+  | 'hook';
 const palette: Record<Mark, string> = {
   basic_slash: '#ffde96',
   crescent_sword_qi: '#62facc',
@@ -20,6 +30,10 @@ const palette: Record<Mark, string> = {
   trident: '#88e6ff',
   toll: '#ffbb75',
   embers: '#f35937',
+  warrant: '#ff6045',
+  silk: '#dda1ff',
+  hook: '#ffaf55',
+  deflect: '#ffd478',
 };
 const tau = Math.PI * 2;
 type Point = [number, number];
@@ -29,8 +43,8 @@ type Point = [number, number];
 export class InkBursts {
   private cuts: { from?: number; mark: Mark; z: number; start: number; duration: number; angle: number }[] =
     [];
-  travel(from: number, z: number, start: number, duration: number) {
-    this.cuts.push({ mark: 'azure_dragon_slash', from, z, start, duration, angle: 0 });
+  travel(from: number, z: number, start: number, duration: number, mark: MartialArtId) {
+    this.cuts.push({ mark, from, z, start, duration, angle: 0 });
   }
   embers(from: number, z: number, start: number, duration: number) {
     this.cuts.push({ mark: 'embers', from, z, start, duration, angle: 0 });
@@ -59,12 +73,17 @@ export class InkBursts {
         continue;
       }
       if (t < 0) continue;
-      const travel = hit.from !== undefined && hit.mark === 'azure_dragon_slash';
+      const travel = hit.from !== undefined && hit.mark !== 'embers';
       const [x, y] = origin(travel ? hit.from! + (hit.z - hit.from!) * t : hit.z);
       c.save();
       c.translate(x, y);
       c.scale(unit, unit);
       c.rotate(hit.angle * 0.26);
+      if (travel && hit.mark !== 'azure_dragon_slash') {
+        paintFlight(c, hit.mark, t);
+        c.restore();
+        continue;
+      }
       if (travel) {
         c.globalAlpha = Math.min(1, t * 5);
         c.translate(0, -36 * Math.sin(t * Math.PI));
@@ -132,6 +151,31 @@ function paint(c: CanvasRenderingContext2D, id: Mark, t: number, angle: number) 
   c.save();
   c.scale(size, size);
   switch (id) {
+    case 'warrant':
+      c.rotate(0.18 - 0.44 * t);
+      for (const s of [58, 67]) path(`M-${s} -${s} h${2 * s}v${2 * s}h-${2 * s}Z`, '', color, 3);
+      path('M-42 -32 H44 M-36 -15 H39 M-23 -49 V12 L-45 40 M21 -49 V13 L44 40 M-3 -40 V44', '', white, 5);
+      break;
+    case 'silk':
+      for (let j = -2; j <= 2; j++) {
+        c.rotate(0.19);
+        path('M-84 42 Q-31 -48 22 4T148 -37', '', color, 2);
+        ray(121, -21, 2.87, 245, 1.3);
+      }
+      break;
+    case 'hook':
+      c.rotate(t - 0.5);
+      path('M-108 44Q-121 -66 108 -39Q-47 -26 -81 35L-38 62Z', color + '94', white, 3);
+      break;
+    case 'deflect':
+      c.rotate(0.75 * t);
+      ring(0, 0, 55 + 34 * t, 1, 2);
+      for (let j = 0; j < 8; j++) {
+        c.rotate(tau / 8);
+        path('M0 -24 L-5 -55 0 -91 5 -55Z', color + '6a', white, 1.4);
+        ray(0, -23, -Math.PI * 0.5, j % 2 ? 85 : 125, 2);
+      }
+      break;
     case 'toll':
       for (let i = 0; i < 4; i++) ring(0, 4, 45 + i * 21 + 50 * t, 1 - i * 0.14, 3 - i * 0.6);
       break;
@@ -284,4 +328,51 @@ function paint(c: CanvasRenderingContext2D, id: Mark, t: number, angle: number) 
       d = (52 + ((i * 47) % 100)) * r;
     ray(Math.cos(a) * d, Math.sin(a) * d + 32 * t * t, a, (8 + (i % 6) * 5) * (1 - t), 1 + (i % 3) * 0.55);
   }
+}
+// Travel is timed to the last contact of the cast. Trails contract as the
+// needles converge, while the gale leaves expanding pressure rings behind.
+function paintFlight(c: CanvasRenderingContext2D, mark: Mark, t: number) {
+  const tint = palette[mark];
+  const white = '#f3fff8';
+  c.save();
+  c.translate(0, -34 + 12 * t);
+  c.lineJoin = 'round';
+  c.shadowColor = tint;
+  c.shadowBlur = 9;
+  const blade = (d: string, fill = tint) => {
+    c.fillStyle = fill;
+    c.fill(new Path2D(d));
+  };
+  if (mark === 'jade_frost_needle') {
+    for (const i of [-2, 2, -1, 1, 0]) {
+      c.save();
+      c.translate(-Math.abs(i) * 19, i * (22 - 19 * t));
+      c.rotate(-i * 0.066);
+      blade('M-130 0L-25 -4L24 0L-25 4Z', tint + '72');
+      blade('M-53 0L-18 -5L26 0L-19 5Z');
+      blade('M-53 0L-18 -4L26 0Z', white);
+      c.restore();
+    }
+  } else if (mark === 'crescent_sword_qi') {
+    c.rotate(0.44 - 0.8 * t);
+    c.scale(0.62 + 0.45 * t, 0.62 + 0.45 * t);
+    blade('M-99 -104 Q121 -16 -91 111 Q66 -12 -99 -104Z', tint + '65');
+    blade('M-73 -95 Q114 -6 -74 101 Q87 -9 -73 -95Z', white);
+    blade('M-108 -85 Q70 0 -91 101 Q47 5 -108 -85Z');
+    blade('M-134 -35 Q-18 -25 0 0 Q-26 -17 -134 -35Z');
+  } else {
+    for (let i = 0; i < 3; i++) {
+      const phase = (t * 1.8 + i / 3) % 1;
+      c.beginPath();
+      c.ellipse(-140 * phase, 0, 5 + phase * 12, 12 + phase * 37, -0.18, 0, tau);
+      c.strokeStyle = tint;
+      c.globalAlpha = 1 - phase;
+      c.lineWidth = 4 * (1 - phase);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    blade('M-192 0L-28 -7L-58 -23L44 0L-58 23L-28 7Z');
+    blade('M-195 0L-12 -4L37 0L-12 4Z', white);
+  }
+  c.restore();
 }

@@ -79,3 +79,7 @@
     width: 84vw;
   }
 }
+.chapter-paper[data-court='true'] {
+  --moon: #ff825d;
+  background: radial-gradient(ellipse at 76% 48%, #6a2635, #211424 54%, #0c0e1a);
+}

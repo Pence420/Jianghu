@@ -38,19 +38,27 @@ export function DuelWheel({ commands, ap }: { commands: Command[]; ap?: number }
 
 export function DefenseControls({
   state,
+  blind = false,
   respond,
 }: {
   state: ReactionPromptState;
+  blind?: boolean;
   respond: (kind: 'parry' | 'dodge') => void;
 }) {
   return (
     <div className="defense-controls pointer-events-auto text-center">
       <div className="font-display text-xl font-bold text-[#ffe4b0]">
-        {state.attackName} · {state.hitIndex}/{state.totalHits}
+        {blind ? state.attackerName : state.attackName + ' · ' + state.hitIndex + '/' + state.totalHits}
       </div>
       <div className="text-xs text-[#e4d6ba]">
         {state.feedback ||
-          (state.isUnparryable ? 'Dodge only' : state.hitIndex===1?state.telegraph:state.attackerName)}
+          (state.isUnparryable
+            ? 'Dodge only'
+            : blind
+              ? 'Watch the weapon'
+              : state.hitIndex === 1
+                ? state.telegraph
+                : state.attackerName)}
       </div>
       <div className="mt-2 flex gap-2">
         {(['parry', 'dodge'] as const).map((kind) => (

@@ -138,6 +138,42 @@ export const cast = {
     '#fffae8',
     '#fff176',
   ),
+  court_bailiff: costume(
+    'qiang',
+    1.13,
+    13,
+    4.36,
+    '#315470',
+    '#121e30',
+    '#984b21',
+    '#fabe75',
+    '#11202a',
+    '#ffaa4a',
+  ),
+  silk_witness: costume(
+    'fan',
+    1.04,
+    -5,
+    3.15,
+    '#f2e4e6',
+    '#694986',
+    '#53355b',
+    '#ceb2fc',
+    '#392346',
+    '#dcb6ff',
+  ),
+  magistrate_yan: costume(
+    'jian',
+    1.23,
+    -7,
+    4.62,
+    '#b42328',
+    '#3d101f',
+    '#1a1726',
+    '#ffbf60',
+    '#111423',
+    '#ff532d',
+  ),
   reed_lancer: costume(
     'qiang',
     1.06,
@@ -363,6 +399,36 @@ export function samplePose(
       blade: (weapon === 'fan' ? 13 : -34) + swing * 7,
       palmY: -54 + b * 5,
       palmX: 52,
+    });
+  if (id === 'court_bailiff')
+    Object.assign(p, {
+      handX: -14,
+      handY: -18 + 3 * b,
+      lean: 15,
+      blade: -35 + 3 * swing,
+      foot: 55,
+      palmY: -44,
+    });
+  if (id === 'silk_witness')
+    Object.assign(p, {
+      handX: 24,
+      handY: -65 + 5 * swing,
+      blade: -29 + 6 * b,
+      lean: -6,
+      palmX: 41,
+      palmY: -16,
+      wind: 22 + 9 * b,
+    });
+  if (id === 'magistrate_yan')
+    Object.assign(p, {
+      handX: 39,
+      handY: -20 + b * 2,
+      blade: 24 + swing * 5,
+      lean: -3,
+      palmX: 12,
+      palmY: -60,
+      foot: 37,
+      wind: 19 + 5 * swing,
     });
   if (id === 'abbot_shen')
     Object.assign(p, {
@@ -733,6 +799,61 @@ export function samplePose(
         p.x -= 8 * trailing;
         p.lean -= 14 * trailing;
         p.blade -= 6 * trailing;
+      } else if (id === 'court_bailiff') {
+        blend(load, {
+          x: -26,
+          handX: -35,
+          handY: heavy ? 2 : -41,
+          blade: heavy ? 19 : -15,
+          y: -55,
+          lean: 12,
+          foot: 54,
+        });
+        blend(lunge, {
+          x: 36,
+          handX: 46,
+          handY: heavy ? 6 : -32,
+          blade: heavy ? -40 * trailing : -2,
+          foot: 75,
+          lean: 43,
+          wind: 52,
+        });
+      } else if (id === 'silk_witness') {
+        p.lift += 21 * aim;
+        blend(load, { handX: -22, handY: -74, blade: -105, palmY: -42, lean: -18, wind: 24 });
+        blend(lunge, {
+          x: castSpell ? 0 : 24,
+          handX: 67,
+          handY: -54 + 19 * trailing,
+          blade: -8 + 54 * trailing,
+          palmX: -39,
+          lean: 26,
+          glow: 1,
+          wind: 52,
+        });
+      } else if (id === 'magistrate_yan') {
+        blend(load, {
+          x: -14,
+          y: -67,
+          handX: heavy ? -29 : 6,
+          handY: heavy ? -88 : -58,
+          blade: heavy ? -146 : -98,
+          palmX: 45,
+          palmY: -37,
+          lean: -13,
+          wind: 25,
+        });
+        blend(lunge, {
+          x: castSpell ? 4 : 35,
+          foot: 62,
+          handX: 61,
+          handY: -53 + 23 * trailing,
+          blade: castSpell ? -13 : heavy ? -44 + 76 * trailing : -12 + 29 * trailing,
+          palmX: -15,
+          lean: 32,
+          glow: 1,
+          wind: 54,
+        });
       } else if (id === 'reed_lancer') {
         blend(load, {
           x: -22,

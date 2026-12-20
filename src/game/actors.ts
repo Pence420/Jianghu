@@ -7,6 +7,8 @@ import type { ProceduralTextureSet } from './textures';
 import type { WeaponClass } from './types';
 
 interface Appearance {
+  glint?: number;
+  unblockable?: boolean;
   reverse?: boolean;
   strikeIndex?: number;
   phase: string;
@@ -136,6 +138,21 @@ export function createSpriteRig(
     const s = 1.5 * scale;
     ctx.scale(hero && !m.reverse ? s : -s, s);
     const { base, tip } = drawFighter(ctx, archetype, weapon, frame, time + offset, m.phase2);
+    if (m.phase === 'windup' && m.glint) {
+      ctx.save();
+      ctx.translate(tip[0], tip[1]);
+      ctx.globalAlpha = m.glint;
+      ctx.rotate(time * 2);
+      ctx.scale(0.45 + 0.65 * m.glint, 0.45 + 0.65 * m.glint);
+      ctx.shadowColor = ctx.fillStyle = m.unblockable ? '#ff4124' : '#ffda72';
+      ctx.shadowBlur = 14;
+      const star = new Path2D('M-29 0L-4 -3 0 -20 3 -3 29 0 4 3 0 20 -3 4Z');
+      ctx.fill(star);
+      ctx.scale(0.62, 0.62);
+      ctx.fillStyle = '#fffde4';
+      ctx.fill(star);
+      ctx.restore();
+    }
     ctx.restore();
     weaponBaseMarker.position.set(0, -base[1], base[0]).multiplyScalar(scale / 100);
     weaponTipMarker.position.set(0, -tip[1], tip[0]).multiplyScalar(scale / 100);

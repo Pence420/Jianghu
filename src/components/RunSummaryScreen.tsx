@@ -1,11 +1,12 @@
 import React from 'react';
 import { ALL_MARTIAL_ARTS, BASIC_EVOLUTIONS, EQUIPMENT, RELICS } from '../game/data';
 import { getCultivationRankDef } from '../game/rogueliteEngine';
-import type { PlayerState, RunStats } from '../game/types';
+import type { PlayerState, RunMapState, RunStats } from '../game/types';
 import { CornerOrnaments, HairlineDivider } from './ClairFrame';
 
 interface RunSummaryScreenProps {
   outcome: 'victory' | 'defeat';
+  register?: RunMapState['register'];
   player: PlayerState;
   stats: RunStats;
   seed: number;
@@ -17,6 +18,7 @@ interface RunSummaryScreenProps {
 
 export const RunSummaryScreen: React.FC<RunSummaryScreenProps> = ({
   outcome,
+  register,
   player,
   stats,
   seed,
@@ -47,11 +49,15 @@ export const RunSummaryScreen: React.FC<RunSummaryScreenProps> = ({
           {isVictory ? 'Expedition Complete' : 'Fallen Upon the Mountain'} · Seed #{seed} · A{ascensionLevel}
         </p>
         <h2 className="font-display text-4xl font-bold text-[#f2ece1] mt-1">
-          {isVictory ? 'The Expedition Triumphant' : 'Run Ended'}
+          {isVictory ? (register ? 'The Last Warrant' : 'The Expedition Triumphant') : 'Run Ended'}
         </h2>
         <p className="mt-2 text-sm text-[#b4ab9d]">
           {isVictory
-            ? 'Your blade cuts through the ruined sect mist. Every technique and relic forged your victory.'
+            ? register === 'public'
+              ? 'Thirteen names survive in the record. At dawn, a fourteenth appears in your handwriting.'
+              : register === 'erased'
+                ? 'No names remain in the record. At dawn, a clerk brings you a brush and a blank warrant.'
+                : 'Your blade cuts through the ruined sect mist. Every technique and relic forged your victory.'
             : 'Permadeath claims this expedition. Every fallen duel sharpens the next wandering swordsman.'}
         </p>
 
@@ -65,7 +71,7 @@ export const RunSummaryScreen: React.FC<RunSummaryScreenProps> = ({
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 font-mono-tabular">
           <div className="border border-white/10 bg-[#12161e] p-3">
-            <div className="text-[11px] text-[#9b9387]">Nodes Cleared</div>
+            <div className="text-[11px] text-[#9b9387]">Battles Won</div>
             <div className="text-xl font-bold text-[#f2ece1] mt-0.5">{stats.encountersCleared}</div>
           </div>
           <div className="border border-white/10 bg-[#12161e] p-3">

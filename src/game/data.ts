@@ -1,3 +1,4 @@
+import {courtEnemies} from './court';
 import { tidefallEnemies } from './tidefall';
 import type {
   AscensionModifierDef,
@@ -1070,6 +1071,7 @@ export const CONSUMABLE_IDS = Object.keys(CONSUMABLES) as ConsumableId[];
 
 export const ENEMY_TEMPLATES: Record<EnemyArchetypeId, EnemyTemplate> = {
   ...tidefallEnemies,
+  ...courtEnemies,
   bandit_swordsman: {
     id: 'bandit_swordsman',
     name: 'Bandit Swordsman',

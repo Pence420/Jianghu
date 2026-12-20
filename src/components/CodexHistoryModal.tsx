@@ -428,7 +428,7 @@ export const CodexHistoryModal: React.FC<CodexHistoryModalProps> = ({ meta, onCl
                         </span>
                       </div>
                       <p className="text-[10px] text-[#9e9480] mt-0.5">
-                        {run.ferry && <span className="block text-[#e4c885]">{run.ferry==='freed'?'Ferry freed':'Envoy seized'} · {run.bell==='broken'?'Bell shattered':run.bell==='entrusted'?'Bell entrusted':'Bell unheard'}</span>}
+                        {run.ferry && <span className="block text-[#e4c885]">{run.ferry==='freed'?'Ferry freed':'Envoy seized'} · {run.bell==='broken'?'Bell shattered':run.bell==='entrusted'?'Bell entrusted':'Bell unheard'}{run.register && (run.register==='public'?' · Names published':' · Names erased')}</span>}
                         {rankName(run.cultivationRank)} · Weapon:{' '}
                         {run.weaponId ? EQUIPMENT[run.weaponId]?.name ?? run.weaponId : 'Bare Hands'}
                         {' · '}
@@ -437,7 +437,7 @@ export const CodexHistoryModal: React.FC<CodexHistoryModalProps> = ({ meta, onCl
                     </div>
                   </div>
                   <div className="flex items-center gap-4 text-[11px] tabular-nums text-[#dfd5c0]">
-                    <span>Nodes {run.encountersCleared}</span>
+                    <span>Battles {run.encountersCleared}</span>
                     <span>Foes {run.enemiesDefeated}</span>
                     <span>Chain {run.bestParryChain}</span>
                     <span>Relics {run.relicCount}</span>

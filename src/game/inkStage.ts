@@ -12,6 +12,7 @@ const colors = {
   bamboo_mist: ['#092734', '#568a81', '#ffdda2', '#163e44', '#122f31', '#cf4332'],
   amber_shrine: ['#532e48', '#df8961', '#ffe9aa', '#773e48', '#3f2537', '#ffad39'],
   crimson_pavilion: ['#250f28', '#aa4054', '#ffab74', '#511d33', '#2e152a', '#db2848'],
+  vermilion: ['#130f25', '#c34a50', '#ffcd7c', '#56223c', '#361527', '#ab1f32'],
   hollow_bell: ['#221728', '#c67d6c', '#ffe2b1', '#643449', '#301e31', '#c52222'],
   tidefall: ['#10162f', '#5589a5', '#ffd799', '#303361', '#142840', '#e27455'],
   silver_moon: ['#101b3c', '#5975a3', '#e2fbff', '#243760', '#172645', '#dfa2bd'],
@@ -120,6 +121,79 @@ function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId, br
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.save();
   c.scale(canvas.width / 2048, canvas.height / 1080);
+  if (biome === 'vermilion' && layer <= 1) {
+    if (layer === 0) {
+      rect(0, 0, 2048, 1080, grad(0, 710, '#100f28', '#46244c', '#df5250', '#ffbc76'));
+      glow(1024, 332, 456, '#f34135bb');
+      oval(1024, 332, 184, 184, '#ffb96b');
+      oval(1024, 321, 169, 169, '#33192c');
+      for (let i = 0; i < 29; i++)
+        oval(r(300, 1800), r(230, 535), r(160, 420), r(0.7, 5), '#ffb48035', -0.028);
+      for (let i = 0; i < 10; i++)
+        ridge(220 * i, 680, r(130, 372), r(160, 354), grad(330, 700, '#441b3fab', '#aa3948'));
+      for (let i = 0; i < 15; i++) {
+        const x = i * 154;
+        pagoda(x, 542 + r(-22, 135), r(0.28, 0.65), peak);
+      }
+      rect(0, 529, 2048, 208, grad(529, 665, '#ff876800', '#e45242', '#733143'));
+    } else {
+      // The high court is open to the sky. Clerks appear as tiny silhouettes on the galleries.
+      for (const side of [1, -1]) {
+        c.save();
+        if (side < 0) {
+          c.translate(2048, 0);
+          c.scale(-1, 1);
+        }
+        for (let i = 0; i < 3; i++) {
+          const x = 424 + 121 * i,
+            y = 478 + i * 49;
+          rect(0, y, x + 50, 76, night);
+          shape(`M0 ${y}h${x}l86 -46 -17 43 -76 39 H0Z`, base);
+          shape(`M0 ${y}h${x}l86 -46`, light, 3);
+          for (let j = 0; j < 12; j++) rect(x - 16 - j * 35, y + 14, 5, 26, '#ff8755');
+        }
+        rect(0, 0, 752, 106, night);
+        shape('M0 105H685L892 0H0Z', base);
+        for (const x of [207, 689]) {
+          rect(x - 49, 8, 98, 662, grad(8, 665, night, '#7b192a', base));
+          rect(x - 33, 100, 7, 509, '#e14c39');
+          for (const y of [114, 143, 518, 546, 595]) rect(x - 52, y, 104, 6, '#d78d47');
+          shape(`M${x - 148} 85l148 127 149 -127 -31 0 -118 72 -119 -72Z`, night);
+          lamp(x + 81, 221, 0.75);
+        }
+        for (const [x, length] of [
+          [284, 201],
+          [536, 311],
+          [615, 248],
+          [799, 154],
+        ]) {
+          shape(`M${x} 0h58v${length}l-26 -19 -32 29Z`, '#ad2235');
+          rect(x + 5, 0, 3, length - 11, '#ee9259');
+          rect(x + 50, 0, 2, length - 12, '#ee9259');
+          for (let i = 0; i < 3; i++)
+            shape(`M${x + 16} ${length - 45 - 36 * i}l13 -16 13 16 -13 16Z`, '#ffc06d', 2);
+        }
+        for (let i = 0; i < 4; i++) {
+          const x = 782 + i * 48;
+          oval(x, 563, 9, 11, night);
+          shape(`M${x - 17} 557l18 -13 17 13Z M${x - 22} 627q0 -62 22 -56q22 -6 22 56Z`, night);
+        }
+        c.restore();
+      }
+      // The sect seal appears to be watching the duel.
+      c.save();
+      c.translate(1024, 333);
+      for (const size of [86, 98]) {
+        shape(`M0 ${-size} L${size} 0 0 ${size} ${-size} 0Z`, '#ff825d', 2);
+      }
+      shape('M-74 0Q0 -63 74 0Q0 63 -74 0Z', '#ffb061');
+      oval(0, 0, 19, 28, night);
+      oval(0, 0, 4, 19, light);
+      c.restore();
+    }
+    c.restore();
+    return;
+  }
   if (biome === 'tidefall' && layer !== 3) {
     if (layer === 0) {
       rect(0, 0, 2048, 1080, grad(0, 530, '#101432', '#4c5080', '#de8888', '#ffd39d'));

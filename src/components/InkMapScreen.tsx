@@ -50,6 +50,19 @@ const NODE_STYLE: Record<
   boss: { color: '#c94954', bg: '#281014', desc: 'Act Boss' },
 };
 
+function trailHint(map: RunMapState) {
+  if (map.chapter === 3) {
+    if (map.register === 'public') return 'Parry the first stroke to break Yan’s seal.';
+    if (map.register === 'erased') return 'The nameless grant 24 shield against Yan.';
+    return map.bell === 'broken' ? 'Bell fragments · Start with 8 shield.' : 'Min’s voice · Start with 1 Qi.';
+  }
+  if (map.chapter === 2) return map.ferry === 'freed'
+    ? 'The ferryman’s family offers sanctuary.'
+    : 'The envoy’s seal opens the archives.';
+  if (map.chapter === 1) return 'Defeat the Sovereign, then the master of Silver Moon.';
+  return 'Choose a connected node.';
+}
+
 function renderNodeIcon(type: MapNodeType) {
   const cls = 'w-4 h-4';
   switch (type) {
@@ -220,10 +233,12 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
         <div className="sticky left-0 z-10 flex items-center justify-between border-b border-[#cbb06a]/20 px-5 py-2.5">
           <div>
             <h2 className="font-display text-xl font-bold text-[#f2ece1]">
-              {map.chapter===2?'II · The Hollow Bell':map.chapter===1?'I · Tidefall Harbor':'Abandoned Mountain Sect Trail'}
+              {map.chapter
+                ? ['I · Tidefall Harbor', 'II · The Hollow Bell', 'III · The Vermilion Court'][map.chapter - 1]
+                : 'Abandoned Mountain Sect Trail'}
             </h2>
             <p className="hidden md:block text-xs text-[#9c9487]">
-              {map.chapter===1?'Defeat the Sovereign, then the master of Silver Moon.':map.chapter===2?(map.ferry==='freed'?'The ferryman’s family offers sanctuary.':'The envoy’s seal opens the archives.'):'Choose a connected node.'} {map.totalLayers === 9 && 'Cross Tidefall Harbor to challenge the Sovereign or climb to the Silver Moon Sanctum.'}
+              {trailHint(map)} {map.totalLayers === 9 && 'Cross Tidefall Harbor to challenge the Sovereign or climb to the Silver Moon Sanctum.'}
             </p>
           </div>
           <div className="text-right text-xs font-mono-tabular">

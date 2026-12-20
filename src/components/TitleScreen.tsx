@@ -56,7 +56,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Top Settings Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs tracking-wider text-[#9d9589]">
-          Tidefall Harbor　·　The Hollow Bell
+          I　Tidefall Harbor　·　II　The Hollow Bell　·　III　The Vermilion Court
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -245,7 +245,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <div className="mt-3.5 text-xs text-[#9e9689] font-mono-tabular">
               Saved Run: Seed #{savedRun.seed} · A{savedRun.ascensionLevel ?? 0} ·{' '}
               {savedRun.player.hp}/{savedRun.player.maxHp} HP ·{' '}
-              {savedRun.map.chapter===2?"II":"I"} · {savedRun.map.completedNodeIds.length} Cleared
+              {savedRun.map.chapter===3?"III":savedRun.map.chapter===2?"II":"I"} · {savedRun.map.completedNodeIds.length} Cleared
             </div>
           )}
         </div>

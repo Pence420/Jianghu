@@ -177,6 +177,7 @@ class SoundEngine {
       amber_shrine: { freq: 340, gain: 0.07 },
       crimson_pavilion: { freq: 290, gain: 0.08 },
       tidefall: { freq: phase2Enrage ? 475 : 355, gain: phase2Enrage ? 0.096 : 0.062 },
+      vermilion: { freq: phase2Enrage ? 515 : 307, gain: phase2Enrage ? 0.09 : 0.053 },
       hollow_bell: { freq: phase2Enrage ? 404 : 261, gain: phase2Enrage ? 0.091 : 0.048 },
       silver_moon: { freq: phase2Enrage ? 560 : 490, gain: phase2Enrage ? 0.092 : 0.068 },
     };
@@ -186,6 +187,7 @@ class SoundEngine {
       amber_shrine: [65.41, 98, 130.81, 164.81],
       crimson_pavilion: [55, 82.41, 110, 116.54],
       tidefall: [73.42, 110, 146.83, 220],
+      vermilion: [55, 82.41, 110, 116.54],
       hollow_bell: [65.41, 98, 130.81, 196],
       silver_moon: [82.41, 123.47, 164.81, 246.94],
     };
@@ -217,6 +219,7 @@ class SoundEngine {
       amber_shrine: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25],
       crimson_pavilion: [293.66, 349.23, 392.0, 415.3, 440.0, 523.25],
       tidefall: [293.66, 349.23, 392, 440, 523.25, 587.33],
+      vermilion: [220, 233.08, 277.18, 329.63, 349.23, 440],
       hollow_bell: [261.63, 277.18, 349.23, 392, 415.3, 523.25],
       silver_moon: [329.63, 392.0, 440.0, 493.88, 587.33, 659.25],
     };
@@ -237,6 +240,7 @@ class SoundEngine {
         0, -1, 3, 2, 1, -1, 0, -1, 4, -1, 3, 2, 1, 2, 3, -1, 5, 4, 3, -1, 2, -1, 1, 0, 3, -1, 2, 1, 0, -1,
         -1, -1,
       ],
+      vermilion: [0, -1, 4, -1, 3, 1, -1, -1, 2, 1, -1, 0, -1, -1, 1, -1, 0, -1, 4, -1, 3, 1, -1, 5, 4, -1, 2, 1, 0, -1, -1, -1],
       hollow_bell: [
         0, -1, -1, 3, 2, -1, 1, -1, 0, -1, -1, 3, 2, -1, 1, -1, 5, -1, 4, 3, -1, -1, 1, -1, 0, -1, -1, -1,
         1, -1, -1, -1,

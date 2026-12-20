@@ -1,5 +1,6 @@
+import { defenseTiming, getAnimSpeedScale } from './game/defense';
 import {ChapterPage} from './components/ChapterPage';
-import {campaignXp,chapterLoot,storyAfter,turnPage} from './game/chapters';
+import { campaignXp, chapterLoot, storyAfter, turnPage, openingAid } from './game/chapters';
 import { beatSeconds, judgeBeat, timing } from './game/skillTiming';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { clearPathCharges, pathBonus, resolvePaths } from './game/paths';
@@ -167,28 +168,10 @@ const INITIAL_TRAINING_STATS: TrainingStats = {
   offsetSamples: 0,
 };
 
-function getAnimSpeedScale(speed: AnimationSpeed): number {
-  if (speed === 2) return 0.68;
-  if (speed === 1.5) return 0.82;
-  return 1.0;
-}
-
-// All defense windows end at weapon contact. Only the first press counts.
-function defenseTiming(
-  pattern: { windupDuration: number; hitInterval: number },
-  speed: AnimationSpeed,
-  bonus: number,
-) {
-  const scale = getAnimSpeedScale(speed);
-  const duration = Math.max(0.82, pattern.windupDuration) * scale;
-  const followUp = Math.max(0.66, pattern.hitInterval) * scale;
-  const parrySeconds = Math.min(0.235, 0.135 + bonus) * scale;
-  const dodgeSeconds = Math.min(0.35, 0.26 + bonus * 0.6) * scale;
-  return { duration, followUp, parrySeconds, dodgeSeconds };
-}
-
-const bellPreview = new URLSearchParams(location.search).get('arena') === 'bell';
-const arenaPreview = bellPreview || new URLSearchParams(location.search).get('arena') === 'tidefall';
+const preview = new URLSearchParams(location.search).get('arena');
+const courtPreview = preview === 'court';
+const bellPreview = preview === 'bell';
+const arenaPreview = courtPreview || bellPreview || preview === 'tidefall';
 export default function App() {
   const [sceneError,setSceneError]=useState(false);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -231,14 +214,14 @@ export default function App() {
 
   // Isolated Training Arena state (never touches active run or meta progress)
   const [trainingEnemyId, setTrainingEnemyId] = useState<EnemyArchetypeId>(
-    bellPreview ? 'abbot_shen' : arenaPreview ? 'tide_sovereign' : 'bandit_swordsman',
+    courtPreview ? 'magistrate_yan' : bellPreview ? 'abbot_shen' : arenaPreview ? 'tide_sovereign' : 'bandit_swordsman',
   );
   const [trainingPatternIdx, setTrainingPatternIdx] = useState(0);
   const [trainingArtId, setTrainingArtId] = useState<MartialArtId>('basic_slash');
   const [trainingWeaponId, setTrainingWeaponId] = useState<EquipmentId>('iron_jian');
   const [trainingParryBonus, setTrainingParryBonus] = useState(false);
   const [trainingBiome, setTrainingBiome] = useState<ArenaBiomeId>(
-    bellPreview ? 'hollow_bell' : arenaPreview ? 'tidefall' : 'bamboo_mist',
+    courtPreview ? 'vermilion' : bellPreview ? 'hollow_bell' : arenaPreview ? 'tidefall' : 'bamboo_mist',
   );
   const [trainingStats, setTrainingStats] = useState<TrainingStats>(INITIAL_TRAINING_STATS);
   const [trainingQte, setTrainingQte] = useState<ActiveQTEState | null>(null);
@@ -298,6 +281,7 @@ export default function App() {
     active: boolean;
 
     interruptible?: boolean;
+    isDelayed: boolean;
     isUltimate: boolean;
     attackName: string;
     isUnparryable: boolean;
@@ -308,7 +292,7 @@ export default function App() {
     parries: number;
     progress: number;
     duration: number;
-    followUp: number;
+    intervals: number[];
     parrySeconds: number;
     dodgeSeconds: number;
     parryStart: number;
@@ -372,7 +356,7 @@ export default function App() {
     inflictStatus?: { id: StatusEffectId; stacks: number; turns: number };
     progress: number;
     duration: number;
-    followUp: number;
+    intervals: number[];
     parrySeconds: number;
     dodgeSeconds: number;
     parryWindowStart: number;
@@ -643,7 +627,7 @@ export default function App() {
       ascension: runAscensionRef.current,
       outcome: 'victory',
       ferry: mapRef.current.ferry,
-      bell: mapRef.current.bell,
+      bell: mapRef.current.bell, register: mapRef.current.register,
       encountersCleared: updatedStats.encountersCleared,
       enemiesDefeated: updatedStats.enemiesDefeated,
       bestParryChain: updatedStats.bestParryChain,
@@ -666,14 +650,14 @@ export default function App() {
     const map = mapRef.current;
     if (!map.story || map.spoils) return;
     soundEngine.playUiClick();
-    if (map.story === 'aftermath') {
+    if (map.story === 'verdict') {
       finishChronicle(playerRef.current, statsRef.current);
       return;
     }
     if (map.story === 'manifest' || map.story === 'bell') soundEngine.playBell();
     const next = turnPage(map, second);
     const p = { ...playerRef.current };
-    if (map.story === 'manifest') p.hp = p.maxHp;
+    if (map.story === 'manifest' || map.story === 'aftermath') p.hp = p.maxHp;
     if (map.story === 'orders') p.hp = Math.min(p.maxHp, p.hp + Math.ceil(0.45 * p.maxHp));
     playerRef.current = p;
     setPlayer(p);
@@ -1084,6 +1068,12 @@ export default function App() {
             finishChronicle(progressedPlayer, updatedStats);
             return;
           }
+          if (mapRef.current.chapter === 3 && node.type === 'boss') {
+            markNodeCompleted(node.id, progressedPlayer, updatedStats);
+            engineRef.current?.clearEncounterEnemies();
+            setScreen('map');
+            return;
+          }
           const loot = chapterLoot(mapRef.current, node, progressedPlayer, totalGold);
           markNodeCompleted(node.id, progressedPlayer, updatedStats, loot);
           setScreen('rewards');
@@ -1101,7 +1091,7 @@ export default function App() {
           ascension: runAscensionRef.current,
           outcome: 'defeat',
           ferry: mapRef.current.ferry,
-          bell: mapRef.current.bell,
+          bell: mapRef.current.bell, register: mapRef.current.register,
           encountersCleared: statsRef.current.encountersCleared,
           enemiesDefeated: statsRef.current.enemiesDefeated,
           bestParryChain: statsRef.current.bestParryChain,
@@ -1126,7 +1116,7 @@ export default function App() {
         pendingPhase2Ref.current = false;
         const p2Foes = nextFoes.map((e) =>
           e.alive && e.tier === 'boss' && e.phase === 2
-            ? { ...e, nextPatternId: pickNextEnemyPattern(e).id }
+            ? { ...e, nextPatternId: e.archetypeId === 'magistrate_yan' ? 'yan_seal' : pickNextEnemyPattern(e).id }
             : e
         );
         enemiesRef.current = p2Foes;
@@ -1174,11 +1164,13 @@ export default function App() {
           id,
           idx,
           `enemy_${idx}_${id}`,
-          node.layer + (mapRef.current.chapter === 2 ? 5 : 0),
+          node.layer + (mapRef.current.chapter === 3 ? 7 : mapRef.current.chapter === 2 ? 5 : 0),
           runAscensionRef.current,
         ),
       );
 
+      const aid = openingAid(mapRef.current, node);
+      if (aid.exposedSeal) foes.forEach(foe => { foe.exposedSeal = true; });
       if (mapRef.current.bell === 'broken')
         foes.forEach((foe) => {
           foe.silencedBell = true;
@@ -1194,10 +1186,10 @@ export default function App() {
       const startQi = Math.min(
         currentPlayer.maxQi,
         (hasMeridian(currentPlayer, 'dantian_qi_cycle') ? 2 : 0) +
-          (node.type === 'boss' && mapRef.current.bell === 'entrusted' ? 2 : 0),
+          aid.qi,
       );
       const startShield =
-        currentPlayer.equippedGear?.armor === 'iron_scale_brigandine' ? 10 : 0;
+        aid.shield + (currentPlayer.equippedGear?.armor === 'iron_scale_brigandine' ? 10 : 0);
 
       const combatPlayer: PlayerState = {
         ...currentPlayer,
@@ -1963,7 +1955,7 @@ export default function App() {
           setRunStats(statsRef.current);
         }
 
-        engineRef.current?.triggerPlayerAction('parry');
+        engineRef.current?.triggerPlayerAction('parry', { isCrit: isPerfect });
         soundEngine.playParrySuccess(isPerfect);
 
         // Relic Trigger Bus: on_parry
@@ -2278,15 +2270,17 @@ export default function App() {
               !pendingPhase2Ref.current
             ) {
               react.hitIndex += 1;
-              react.duration=react.followUp;
-              react.parryWindowStart=1-react.parrySeconds/react.duration;
-              react.dodgeWindowStart=1-react.dodgeSeconds/react.duration;
+              react.duration = react.intervals[react.hitIndex - 2];
+              react.parryWindowStart = 1 - react.parrySeconds / react.duration;
+              react.dodgeWindowStart = 1 - react.dodgeSeconds / react.duration;
               react.progress = 0;
               react.responded = null;
               soundEngine.playTelegraphPing();
               setReactionState((prev) => ({
                 ...prev,
                 hitIndex: react.hitIndex,
+                parryWindowStart: react.parryWindowStart,
+                windowStart: react.dodgeWindowStart,
                 progress: 0,
                 feedback: null,
                 feedbackTone: null,
@@ -2437,9 +2431,9 @@ export default function App() {
             if (tReact.hitIndex < tReact.totalHits) {
               // Advance to the next hit in the enemy's real combo!
               tReact.hitIndex += 1;
-              tReact.duration=tReact.followUp;
-              tReact.parryStart=1-tReact.parrySeconds/tReact.duration;
-              tReact.dodgeStart=1-tReact.dodgeSeconds/tReact.duration;
+              tReact.duration = tReact.intervals[tReact.hitIndex - 2];
+              tReact.parryStart = 1 - tReact.parrySeconds / tReact.duration;
+              tReact.dodgeStart = 1 - tReact.dodgeSeconds / tReact.duration;
               tReact.progress = 0;
               tReact.responded = false;
               tReact.success=false;
@@ -2449,6 +2443,8 @@ export default function App() {
                   ? {
                       ...prev,
                       hitIndex: tReact.hitIndex,
+                      parryWindowStart:tReact.parryStart,
+                      windowStart:tReact.dodgeStart,
                       progress: 0,
                       feedback: null,
                       feedbackTone: null,
@@ -2460,8 +2456,13 @@ export default function App() {
               tReact.active = false;
               trainingReactionRef.current = null;
               setTrainingReaction(null);
-              setTrainingBusy(false);
-              if (clearedAll && tReact.parries === tReact.totalHits) {
+              const counter = clearedAll && tReact.parries === tReact.totalHits;
+              // Let the counter finish before a new drill can reset the pose.
+              scheduleCombatTimeout(
+                () => setTrainingBusy(false),
+                (counter ? 1240 : 580) * getAnimSpeedScale(animSpeedRef.current),
+              );
+              if (counter) {
                 soundEngine.playCounterattack();
                 engineRef.current?.triggerPlayerAction('counter', {
                   targetUid: 'training_dummy',
@@ -2634,13 +2635,14 @@ export default function App() {
         if (tReact.interruptible) tReact.totalHits = tReact.hitIndex;
       }
       tReact.defendedHits += 1;
-      engineRef.current?.triggerPlayerAction(isParryAttempt ? 'parry' : 'dodge');
+      engineRef.current?.triggerPlayerAction(isParryAttempt ? 'parry' : 'dodge', { isCrit: isPerfect });
       if (isParryAttempt) soundEngine.playParrySuccess(isPerfect);
       else soundEngine.playDodgeSuccess();
       setTrainingReaction((prev) =>
         prev
           ? {
               ...prev,
+              totalHits: tReact.totalHits,
               feedback: isPerfect ? `PERFECT ${kind.toUpperCase()}!` : `${kind.toUpperCase()}!`,
               feedbackTone: isParryAttempt ? 'parry' : 'dodge',
             }
@@ -2704,7 +2706,7 @@ export default function App() {
     setTrainingQte({ ...INITIAL_QTE, active: true, label: art.name, totalHits: totalBeats, hitsDone: 0 });
   }, [playTrainingArt]);
 
-  const handleTrainingPracticeDefense = useCallback(() => {
+  const handleTrainingPracticeDefense = useCallback((index?:number) => {
     if (trainingQteRef.current?.active || trainingReactionRef.current?.active) return;
     soundEngine.unlockAndStartAmbient();
     soundEngine.playTelegraphPing();
@@ -2712,7 +2714,7 @@ export default function App() {
     const patterns = [...tpl.patterns, ...(tpl.phase2Patterns ?? [])].filter(
       (p) => !p.chargeTurn && !p.grantsCounterStance,
     );
-    const pat = patterns[trainingPatternIdxRef.current % Math.max(1, patterns.length)] ?? tpl.patterns[0];
+    const pat = patterns[(index ?? trainingPatternIdxRef.current) % Math.max(1, patterns.length)] ?? tpl.patterns[0];
     const weapon = EQUIPMENT[trainingWeaponRef.current];
     const expand =
       (trainingParryBonusRef.current ? 0.06 : 0) +
@@ -2749,6 +2751,7 @@ export default function App() {
       active: true,
 
       interruptible: pat.interruptible,
+      isDelayed: Boolean(pat.isDelayed),
       isUltimate: Boolean(pat.isUltimate),
       attackName: pat.name,
       isUnparryable: Boolean(pat.isUnparryable),
@@ -3293,6 +3296,7 @@ export default function App() {
       {screen === 'summary' && (
         <RunSummaryScreen
           outcome={runOutcome}
+          register={mapState.register}
           player={player}
           stats={runStats}
           seed={runSeed}
@@ -3453,7 +3457,7 @@ export default function App() {
                   const hist = recordRunHistory(metaRef.current, {
                     seed: runSeedRef.current,
                     ascension: runAscensionRef.current,
-                    outcome: 'defeat', ferry:mapRef.current.ferry,bell:mapRef.current.bell,
+                    outcome: 'defeat', ferry:mapRef.current.ferry,bell:mapRef.current.bell, register: mapRef.current.register,
                     encountersCleared: statsRef.current.encountersCleared,
                     enemiesDefeated: statsRef.current.enemiesDefeated,
                     bestParryChain: statsRef.current.bestParryChain,

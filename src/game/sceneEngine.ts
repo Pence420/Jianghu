@@ -1,3 +1,4 @@
+import { windupPose } from './defense';
 import { InkBursts } from './inkBursts';
 import { strikeBeats } from './spriteMotion';
 import { InkStage, lane, laneZ } from './inkStage';
@@ -86,6 +87,20 @@ const BIOME_PALETTES: Record<ArenaBiomeId, BiomePalette> = {
     lanternInt: 3.3,
     enrage: 0.45,
   },
+  vermilion: {
+    bg: 0x281226,
+    fogDensity: 0.018,
+    hemiSky: 0xf78068,
+    hemiGround: 0x140c2a,
+    hemiInt: 0.8,
+    keyColor: 0xffb070,
+    keyInt: 1.6,
+    rimColor: 0xe0242d,
+    rimInt: 1.5,
+    lanternColor: 0xff7236,
+    lanternInt: 3.2,
+    enrage: 0.27,
+  },
   hollow_bell: {
     bg: 0x271928,
     fogDensity: 0.021,
@@ -173,7 +188,6 @@ interface InkSlashArc {
 
 interface QiWaveProjectile {
   delay?: number;
-  technique?: AnimationClipName;
   active: boolean;
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
@@ -195,6 +209,8 @@ interface QiLightningBolt {
 }
 
 interface ActorMotionState {
+  glint?: number;
+  unblockable?: boolean;
   reverse?: boolean;
   recoil?: number;
   strikeIndex?: number;
@@ -1050,7 +1066,8 @@ export class SceneEngine {
       speed,
       cinematic: perfect && art.category === 'ultimate',
     };
-    if (art.id === 'azure_dragon_slash') this.ink.travel(m.homePos.z, target.z, this.elapsed, contact);
+    if (art.id === 'azure_dragon_slash')
+      this.ink.travel(m.homePos.z, target.z, this.elapsed, contact, art.id);
     if (art.id === 'crimson_lotus')
       this.ink.embers(
         m.homePos.z,
@@ -1065,14 +1082,7 @@ export class SceneEngine {
     if (ranged) {
       rig.anim.play(clip, 0.09, length / duration, true);
       if (art.isRanged) {
-        this.spawnProjectile(
-          new THREE.Vector3(m.homePos.x, 1.42, m.homePos.z - 0.5),
-          new THREE.Vector3(target.x, 1.26, target.z + 0.1),
-          accent,
-          flight,
-          contact - flight,
-          clip,
-        );
+        this.ink.travel(m.homePos.z - 0.5, target.z, this.elapsed + contact - flight, flight, art.id);
       }
     } else {
       m.phase = 'dash';
@@ -1118,8 +1128,10 @@ export class SceneEngine {
       this.playerTrail.activeTimer = 0.26;
       this.spawnInkSlash(0, 1.25, 2.95, '#e5ca87', 0.88);
       this.spawnInkDroplets(0, 1.25, 2.95, '#e5ca87', 18, 1.15);
-      this.slowMoTimer = 0.18;
-      this.hitstopTimer = 0.045;
+      if (opts.isCrit) {
+        this.ink.strike('deflect', 2.93, this.elapsed, speed);
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.048);
+      }
     } else if (kind === 'counter') {
       const m = this.playerMotion;
       m.phase = 'dash';
@@ -1157,6 +1169,8 @@ export class SceneEngine {
       duration: number;
       isRanged: boolean;
       isUltimate: boolean;
+      isDelayed: boolean;
+      isUnparryable: boolean;
       animationClip?: AnimationClipName;
       chromaColor: string;
     },
@@ -1181,23 +1195,11 @@ export class SceneEngine {
     action.setEffectiveTimeScale(0);
     const contact = clip === 'heavy_sword_attack' ? 0.56 : clip === 'counterattack' ? 0.38 : 0.5;
     const duration = action.getClip().duration;
-    let pose = beat.isRanged ? Math.min(0.8, t * 0.8) : contact * (0.68 * t + 0.32 * t ** 4);
-    if (
-      (rig.archetype === 'reed_lancer' ||
-        rig.archetype === 'abbot_shen' ||
-        rig.archetype === 'bell_keeper') &&
-      beat.duration > 1.24 &&
-      !beat.isRanged
-    ) {
-      // Sell a false start, settle, then commit on the normal parry clock.
-      pose =
-        contact *
-        (t < 0.36
-          ? (0.46 * t) / 0.36
-          : t < 0.61
-            ? 0.46 - (0.19 * (t - 0.36)) / 0.25
-            : 0.27 + 0.73 * ((t - 0.61) / 0.39) ** 2);
-    }
+    const feint = beat.isDelayed && beat.hitIndex === 1;
+    const pose = (beat.isRanged ? 0.8 : contact) * windupPose(t, feint);
+    const releaseTime = (1 - t) * beat.duration;
+    motion.glint = releaseTime < 0.235 ? Math.sin((Math.PI * releaseTime) / 0.235) : 0;
+    motion.unblockable = beat.isUnparryable;
     action.time = duration * pose;
     rig.root.position.lerpVectors(
       motion.approachFrom!,
@@ -1223,17 +1225,23 @@ export class SceneEngine {
     }
     if (t >= 1) {
       const motif =
-        rig.archetype === 'abbot_shen' || rig.archetype === 'bell_keeper'
-          ? 'toll'
-          : rig.archetype === 'reed_lancer'
-            ? 'heavenly_gale_thrust'
-            : rig.archetype === 'tide_sovereign'
-              ? 'breaker'
-              : rig.archetype === 'lantern_wraith'
-                ? 'lantern'
-                : rig.archetype === 'reef_sentinel'
-                  ? 'trident'
-                  : null;
+        rig.archetype === 'magistrate_yan'
+          ? 'warrant'
+          : rig.archetype === 'silk_witness'
+            ? 'silk'
+            : rig.archetype === 'court_bailiff'
+              ? 'hook'
+              : rig.archetype === 'abbot_shen' || rig.archetype === 'bell_keeper'
+                ? 'toll'
+                : rig.archetype === 'reed_lancer'
+                  ? 'heavenly_gale_thrust'
+                  : rig.archetype === 'tide_sovereign'
+                    ? 'breaker'
+                    : rig.archetype === 'lantern_wraith'
+                      ? 'lantern'
+                      : rig.archetype === 'reef_sentinel'
+                        ? 'trident'
+                        : null;
       if (motif)
         this.ink.strike(motif, this.playerMotion.homePos.z, this.elapsed, this.getSpeedMultiplier());
       if (beat.isUltimate) {
@@ -1387,14 +1395,12 @@ export class SceneEngine {
     hex: string,
     duration = 0.35,
     delay = 0,
-    technique?: AnimationClipName,
   ) {
     const slot = this.projectilePool.find((p) => !p.active) ?? this.projectilePool[0];
     slot.active = true;
     slot.start.copy(start);
     slot.end.copy(end);
     slot.delay = delay;
-    slot.technique = technique;
     slot.progress = 0;
     slot.duration = duration;
     slot.mat.color.set(hex);
@@ -1710,9 +1716,7 @@ export class SceneEngine {
         continue;
       }
       p.mesh.position.lerpVectors(p.start, p.end, p.progress);
-      if (p.technique === 'jade_frost_needle') p.mesh.scale.set(0.045, 1.35, 0.045);
-      else if (p.technique === 'heavenly_gale_thrust') p.mesh.scale.set(0.45, 0.45, 0.7);
-      else p.mesh.scale.setScalar(0.9 + p.progress * 0.45);
+      p.mesh.scale.setScalar(0.9 + p.progress * 0.45);
       p.mat.opacity = 1 - p.progress * 0.4;
     }
 

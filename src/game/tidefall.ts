@@ -1,6 +1,6 @@
 import type { EnemyAttackPattern, EnemyTemplate } from './types';
 
-function move(
+export function move(
   id: string,
   name: string,
   intent: EnemyAttackPattern['intent'],

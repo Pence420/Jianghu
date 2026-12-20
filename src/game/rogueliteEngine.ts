@@ -116,7 +116,7 @@ const NODE_LABELS: Record<MapNodeType, string> = {
   boss: 'Sword Saint',
 };
 
-export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon' | 'tidefall' | 'hollow_bell';
+export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon' | 'tidefall' | 'hollow_bell' | 'vermilion';
 
 export interface ArenaBiomeMeta {
   id: ArenaBiomeId;
@@ -132,6 +132,8 @@ export function getArenaBiomeForLayer(
   totalLayers = 9,
   chapter?: RunMapState['chapter'],
 ): ArenaBiomeMeta {
+  if (chapter === 3)
+    return { id: 'vermilion', name: 'The Vermilion Court', chineseTitle: '朱砂庭', accentHex: '#ff9877' };
   if (chapter === 2)
     return { id: 'hollow_bell', name: 'The Hollow Bell', chineseTitle: '空鐘寺', accentHex: '#dfb494' };
   if (
@@ -1380,6 +1382,14 @@ export function getEnemyPatternById(enemy: EnemyRuntime, patternId?: string): En
       pool.find((p) => p.id === patternId) ??
       tpl.patterns.find((p) => p.id === patternId) ??
       tpl.phase2Patterns?.find((p) => p.id === patternId);
+    if (found?.id === 'yan_seal' && enemy.exposedSeal) {
+      return {
+        ...found,
+        isUnparryable: false,
+        interruptible: true,
+        telegraphText: 'His seal is exposed. Parry the opening stroke to interrupt.',
+      };
+    }
     if (found?.id === 'shen_echo' && enemy.silencedBell) {
       return {
         ...found,
@@ -1419,7 +1429,8 @@ export function pickNextEnemyPattern(
     enemy.phase === 2
   ) {
     const ult = pool.find((p) => p.isUltimate);
-    if (ult && enemy.turnsActed % 3 === 1) return ult;
+    if (ult && enemy.turnsActed % 3 === 1 &&
+        !(enemy.archetypeId === 'magistrate_yan' && enemy.nextPatternId === ult.id)) return ult;
   }
 
   // Counter-stance elites/bosses activate counter periodically if not already active
@@ -1439,7 +1450,7 @@ export function pickNextEnemyPattern(
   const candidates = pool.filter(
     (p) => p.id !== 'cultist_abyss_burst' && (!p.grantsCounterStance || !enemy.counterStance)
   );
-  if (['reed_lancer', 'abbot_shen', 'bell_keeper'].includes(enemy.archetypeId)) {
+  if (['reed_lancer', 'abbot_shen', 'bell_keeper', 'court_bailiff', 'silk_witness', 'magistrate_yan'].includes(enemy.archetypeId)) {
     const alternatives = candidates.filter((p) => p.id !== enemy.nextPatternId && !p.isUltimate);
     if (alternatives.length) return pickRandom(alternatives, rng);
   }
@@ -2333,10 +2344,11 @@ export function loadSavedRun(): RunSaveState | null {
           nodes.some(n => !Object.hasOwn(NODE_LABELS,n.type) || !Array.isArray(n.nextIds) ||
             n.encounterEnemyIds?.some(id => !Object.hasOwn(ENEMY_TEMPLATES,id)))) return null;
       const { story, spoils, chapter } = parsed.map;
-      if (chapter !== undefined && chapter !== 1 && chapter !== 2) return null;
+      if (chapter !== undefined && chapter !== 1 && chapter !== 2 && chapter !== 3) return null;
       if (
         story &&
-        !['arrival', 'ferry', 'orders', 'manifest', 'ward', 'echo', 'bell', 'aftermath'].includes(story)
+        !['arrival', 'ferry', 'orders', 'manifest', 'ward', 'echo', 'bell', 'aftermath',
+          'arraignment', 'testimony', 'sentence', 'verdict'].includes(story)
       )
         return null;
       if (

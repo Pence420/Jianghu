@@ -7,9 +7,10 @@ import {
 } from './rogueliteEngine';
 import type { RunMapState, RunMapNode, PlayerState, EnemyArchetypeId, RewardOption } from './types';
 
+type Stop = [string, RunMapNode['type'], ...EnemyArchetypeId[]];
+
 export function hollowBell(old: RunMapState): RunMapState {
   const rescued = old.ferry === 'freed';
-  type Stop = [string, RunMapNode['type'], ...EnemyArchetypeId[]];
   const layers: Stop[][] = [
     [
       ['Reed Gate', 'combat', 'reed_lancer'],
@@ -31,11 +32,43 @@ export function hollowBell(old: RunMapState): RunMapState {
     ],
     [['Abbot Shen', 'boss', 'abbot_shen']],
   ];
+  return buildChapter(old, 2, layers);
+}
+
+export function vermilionCourt(old: RunMapState): RunMapState {
+  const safePassage = old.ferry === 'freed';
+  return buildChapter(old, 3, [
+    [
+      ['Red Gate', 'combat', 'court_bailiff'],
+      ['Silk Stair', 'combat', 'silk_witness'],
+    ],
+    [safePassage ? ['Safehouse', 'meditation'] : ['Evidence', 'treasure'], ['Ink Market', 'merchant']],
+    [
+      ['The Bench', 'elite', 'court_bailiff', 'silk_witness'],
+      ['The Docket', 'combat', 'silk_witness', 'shadow_archer'],
+    ],
+    [
+      ['Ink Well', 'event'],
+      ['Tea House', 'meditation'],
+    ],
+    [
+      ['Black Seal', 'elite', 'court_bailiff', 'reed_lancer'],
+      ['Blindfold', 'combat', 'silk_witness', 'bell_keeper'],
+    ],
+    [
+      ['Last Light', 'meditation'],
+      ['Night Stall', 'merchant'],
+    ],
+    [['Lord Yan', 'boss', 'magistrate_yan']],
+  ]);
+}
+
+function buildChapter(old: RunMapState, chapter: 2 | 3, layers: Stop[][]): RunMapState {
   // Swap lanes, never the contents of the route promised by the ferry decision.
   layers.forEach((row, i) => {
     if ((old.seed >> i) & 1) row.reverse();
   });
-  const id = (layer: number, index: number) => 'bell_' + layer + '_' + index;
+  const id = (layer: number, index: number) => (chapter === 2 ? 'bell_' : 'court_') + layer + '_' + index;
   const nodes = layers.flatMap((row, layer) =>
     row.map(([label, type, ...encounterEnemyIds], index) => ({
       id: id(layer, index),
@@ -52,8 +85,9 @@ export function hollowBell(old: RunMapState): RunMapState {
   );
   return {
     seed: old.seed,
-    chapter: 2,
-    story: 'ward',
+    chapter,
+    story: chapter === 2 ? 'ward' : 'arraignment',
+    ...(old.bell ? { bell: old.bell } : {}),
     ferry: old.ferry,
     dryOffers: old.dryOffers ?? 0,
     currentNodeId: null,
@@ -64,6 +98,7 @@ export function hollowBell(old: RunMapState): RunMapState {
 }
 
 export function storyAfter(map: RunMapState, layer: number) {
+  if (map.chapter === 3) return ({ 2: 'testimony', 4: 'sentence', 6: 'verdict' } as const)[layer];
   if (map.chapter === 1) return ({ 5: 'ferry', 8: 'orders', 9: 'manifest' } as const)[layer];
   if (map.chapter === 2) return ({ 2: 'echo', 4: 'bell', 6: 'aftermath' } as const)[layer];
 }
@@ -75,6 +110,10 @@ export function turnPage(map: RunMapState, alternative = false): RunMapState {
       return { ...next, ferry: alternative ? 'seized' : 'freed' };
     case 'manifest':
       return hollowBell(map);
+    case 'aftermath':
+      return vermilionCourt(map);
+    case 'testimony':
+      return { ...next, register: alternative ? 'erased' : 'public' };
     case 'bell':
       return { ...next, bell: alternative ? 'entrusted' : 'broken' };
     default:
@@ -100,7 +139,8 @@ export const waterForms = [
 
 export const offersScroll = (map: RunMapState, node: RunMapNode) =>
   node.type === 'elite' ||
-  (node.type === 'combat' && (node.layer === 0 || node.layer === (map.chapter === 2 ? 2 : 6)));
+  (node.type === 'combat' &&
+    (node.layer === 0 || node.layer === (map.chapter === 1 || !map.chapter ? 6 : 2)));
 
 export function campaignXp(map: RunMapState, node: RunMapNode | null, xp: number) {
   if (!map.chapter) return xp;
@@ -196,11 +236,13 @@ export function chapterLoot(
     );
     const pool = node.type === 'elite' || common.length < 2 ? available : common;
     const school: ScrollId[] =
-      map.chapter === 2
-        ? ['heavenly_gale_thrust', 'solstice_thunder_arc', 'thunder_palm']
-        : node.layer === 6
-          ? ['flowing_water', 'jade_frost_needle']
-          : ['crescent_sword_qi', 'crimson_lotus', 'iron_mountain_shoulder', 'shadow_blade'];
+      map.chapter === 3
+        ? ['shadow_blade', 'blood_moon_flurry', 'venom_mist_palm']
+        : map.chapter === 2
+          ? ['heavenly_gale_thrust', 'solstice_thunder_arc', 'thunder_palm']
+          : node.layer === 6
+            ? ['flowing_water', 'jade_frost_needle']
+            : ['crescent_sword_qi', 'crimson_lotus', 'iron_mountain_shoulder', 'shadow_blade'];
     const first = pool.find((id) => school.includes(id)) ?? pool[0];
     if (first) draft.push(first);
     const second =
@@ -221,4 +263,15 @@ export function chapterLoot(
     });
   }
   return { dryOffers, spoils: { draft, rewards, gold } };
+}
+
+// Only the active chapter may apply its opening bonuses.
+export function openingAid(map: RunMapState, node: RunMapNode) {
+  const court = map.chapter === 3,
+    boss = node.type === 'boss';
+  return {
+    qi: map.bell === 'entrusted' ? (court ? 1 : boss ? 2 : 0) : 0,
+    shield: court ? (map.bell === 'broken' ? 8 : 0) + (boss && map.register === 'erased' ? 24 : 0) : 0,
+    exposedSeal: court && boss && map.register === 'public',
+  };
 }

@@ -779,7 +779,11 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <h3 className="font-display text-3xl font-bold text-[#f2ece1]">{boss?.name} · Phase II</h3>
             <HairlineDivider tone="brass" className="my-3" />
             <p className="text-sm text-[#c4bcb0]">
-              {boss?.archetypeId==='abbot_shen'?'Four voices answer the roll. Dodge when Shen’s shadow rises.':boss?.archetypeId==='tide_sovereign' ? 'The drowned fleet rises. Parry the four breakers, then dodge the anchor when the tide recedes.' :
+              {boss?.archetypeId === 'magistrate_yan'
+                ? boss.exposedSeal
+                  ? 'The court has seen the seal. Parry the first stroke to break it.'
+                  : 'Yan stamps the final order. Dodge both strokes of his seal.'
+                : boss?.archetypeId === 'abbot_shen' ? 'Four voices answer the roll. Dodge when Shen’s shadow rises.':boss?.archetypeId==='tide_sovereign' ? 'The drowned fleet rises. Parry the four breakers, then dodge the anchor when the tide recedes.' :
               boss?.archetypeId==='crimson_empress' ? 'The lotus blooms in fire. Watch for four waves of burning petals.' :
               'Four spirit blades ignite. Prepare for fourfold combos and a celestial ultimate!'}
             </p>
