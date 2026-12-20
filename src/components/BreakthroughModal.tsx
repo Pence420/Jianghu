@@ -106,7 +106,7 @@ export function BreakthroughModal({ player, onChoose }: BreakthroughModalProps) 
       </div>
       <div className="ascend-body">
         <header>
-          <div className="ascend-kicker">Cultivation breakthrough</div>
+          <div className="ascend-kicker">“Teacher Lin, I can hear you.”　·　Breakthrough</div>
           <h2 id="new-rank">
             {rank.name}
             <small>{rank.chineseTitle}</small>

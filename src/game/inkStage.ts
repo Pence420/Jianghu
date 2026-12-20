@@ -12,11 +12,12 @@ const colors = {
   bamboo_mist: ['#092734', '#568a81', '#ffdda2', '#163e44', '#122f31', '#cf4332'],
   amber_shrine: ['#532e48', '#df8961', '#ffe9aa', '#773e48', '#3f2537', '#ffad39'],
   crimson_pavilion: ['#250f28', '#aa4054', '#ffab74', '#511d33', '#2e152a', '#db2848'],
+  hollow_bell: ['#221728', '#c67d6c', '#ffe2b1', '#643449', '#301e31', '#c52222'],
   tidefall: ['#10162f', '#5589a5', '#ffd799', '#303361', '#142840', '#e27455'],
   silver_moon: ['#101b3c', '#5975a3', '#e2fbff', '#243760', '#172645', '#dfa2bd'],
 };
 
-function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId) {
+function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId, brokenBell: boolean) {
   const c = canvas.getContext('2d')!;
   const [night, haze, light, peak, base, red] = colors[biome];
   let seed = 551 + layer;
@@ -290,6 +291,62 @@ function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId) {
       }
       c.restore();
     }
+    if (biome === 'hollow_bell') {
+      // Bronze bells hung from a timber gallery. Echoes in the mist have too many fingers.
+      rect(0, 0, 2048, 103, night);
+      rect(0, 100, 2048, 8, '#ad6b50');
+      for (const x of [184, 640, 1408, 1864]) {
+        rect(x - 24, 80, 48, 610, grad(80, 634, night, '#632b32', base));
+        for (const y of [133, 151, 533, 581]) rect(x - 29, y, 58, 6, '#b88159');
+        shape('M' + (x - 139) + ' 105 l139 91 139 -91 -52 0 -87 48 -87 -48Z', base);
+        lamp(x + 77, 215, 0.7);
+        lamp(x - 77, 245, 0.5);
+      }
+      for (const [x, y, k] of [
+        [1024, 357, 1.16],
+        [444, 245, 0.5],
+        [1604, 245, 0.5],
+        [820, 225, 0.39],
+        [1228, 225, 0.39],
+      ]) {
+        c.save();
+        c.translate(x, y);
+        c.scale(k, k);
+        glow(0, 32, 213, '#ffba6677');
+        rect(-6, -500, 12, 398, night);
+        oval(0, -100, 28, 32, base);
+        shape(
+          'M-119 57 Q-97 36 -90 -43 Q-82 -110 0 -106 Q82 -110 90 -43 Q97 36 119 57Z',
+          grad(-103, 60, night, '#703532', '#402731', night),
+        );
+        for (const y of [-62, -55, 24, 31, 48]) {
+          const w = 101 + y * 0.28;
+          shape(`M${-w} ${y}q${w} 23 ${2 * w} 0 q${-w} 30 ${-2 * w} 0`, '#da9662');
+        }
+        for (let i = -3; i <= 3; i++) oval(24 * i, -18 - i * i * 0.8, 4, 4, '#d88e60');
+        oval(0, 58, 119, 13, night);
+        oval(0, 67, 17, 18, base);
+        shape('M0 -45L17 -9 0 17 -17 -9Z', '#df935e');
+        shape('M0 -37L10 -10 0 10 -10 -10Z', base);
+        if (brokenBell && x === 1024) {
+          // Fractured lip, detached clapper and remnants on the gallery floor.
+          shape(
+            'M-38 -98 L4 -62 -21 -45 27 -9 -6 6 43 74 0 83 -40 59 -19 27 -53 9 -8 -11 -44 -39 -11 -60Z',
+            night,
+          );
+          shape('M-38 -98 L4 -62 -21 -45 27 -9 -6 6 43 71', light, 2.6);
+          shape(
+            'M-94 210L-55 128 -30 159 -4 143 22 203Z M29 198L53 176 111 206Z',
+            grad(146, 212, '#e6a45e', base),
+          );
+          for (let i = 0; i < 19; i++) oval(r(-89, 93), r(73, 182), 2, 5, red, 0.41);
+        } else
+          for (let i = -2; i <= 2; i++) {
+            shape(`M${i * 4} 71 q${i * 15} 120 ${i * 66} 165 q${-i * 58} -22 ${-i * 66} -165`, base + 'bb');
+          }
+        c.restore();
+      }
+    }
   }
   if (layer === 2) {
     // Broken balustrade and flagstones. Converging seams put the duelling line at 68%.
@@ -436,6 +493,7 @@ export class InkStage extends THREE.Group {
     });
   }
   private biome?: ArenaBiomeId;
+  private brokenBell = false;
   private readonly motes = new THREE.InstancedMesh(
     new THREE.OctahedronGeometry(1),
     new THREE.MeshBasicMaterial({ color: 0xffcf76, toneMapped: false, fog: false }),
@@ -515,11 +573,14 @@ export class InkStage extends THREE.Group {
     focus: number,
     enraged: boolean,
     inspectZ?: number,
+    follow = 0,
+    brokenBell = false,
   ) {
-    if (this.biome !== biome) {
+    if (this.biome !== biome || brokenBell !== this.brokenBell) {
+      this.brokenBell = brokenBell;
       this.biome = biome;
       this.sheets.forEach(({ material }, i) => {
-        paint(material.map!.image as HTMLCanvasElement, i, biome);
+        paint(material.map!.image as HTMLCanvasElement, i, biome, brokenBell);
         material.map!.needsUpdate = true;
       });
     }
@@ -537,7 +598,7 @@ export class InkStage extends THREE.Group {
 
     this.pulse = THREE.MathUtils.damp(this.pulse, Math.min(1, shake * 7), 13, dt);
     this.drift = THREE.MathUtils.damp(this.drift, focus, 5, dt);
-    cam.zoom = inspectZ === undefined ? 1 + this.pulse * 0.052 : Math.min(2.55, h / 3.2);
+    cam.zoom = inspectZ === undefined ? 1 + this.pulse * 0.052 + follow * 0.11 : Math.min(2.55, h / 3.2);
     cam.top = h / 2;
     cam.bottom = -h / 2;
     cam.updateProjectionMatrix();

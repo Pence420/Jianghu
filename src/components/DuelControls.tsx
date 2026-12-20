@@ -50,7 +50,7 @@ export function DefenseControls({
       </div>
       <div className="text-xs text-[#e4d6ba]">
         {state.feedback ||
-          (state.isUnparryable ? 'Dodge only' : state.isDelayed ? 'Delayed strike' : state.attackerName)}
+          (state.isUnparryable ? 'Dodge only' : state.hitIndex===1?state.telegraph:state.attackerName)}
       </div>
       <div className="mt-2 flex gap-2">
         {(['parry', 'dodge'] as const).map((kind) => (

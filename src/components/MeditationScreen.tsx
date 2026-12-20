@@ -1,3 +1,4 @@
+import {waterForms} from '../game/chapters';
 import React, { useState } from 'react';
 import { Flame, GitBranch, HeartPulse, ShieldOff, Sparkles, Swords } from 'lucide-react';
 import { ALL_MARTIAL_ARTS, BASIC_EVOLUTIONS, RELICS } from '../game/data';
@@ -7,7 +8,7 @@ import { CornerOrnaments, HairlineDivider } from './ClairFrame';
 interface MeditationScreenProps {
   player: PlayerState;
   onRest: () => void;
-  onUpgradeSkill: (artId: MartialArtId) => void;
+  onUpgradeSkill: (artId: MartialArtId,form?:PlayerState['waterStyle']) => void;
   onEvolveBasic: (evoId: BasicEvolutionId) => void;
   onTemperVitality: () => void;
   onUnlockMeridianPoint: () => void;
@@ -188,7 +189,7 @@ export const MeditationScreen: React.FC<MeditationScreenProps> = ({
           <div>
             <div className="flex items-center justify-between mb-3">
               <div className="text-sm text-[#e5ca87] font-medium">
-                Select a technique to refine (+25% potency):
+                Refine one technique (+25% potency) or choose a Flowing Water form.
               </div>
               <button
                 type="button"
@@ -201,6 +202,12 @@ export const MeditationScreen: React.FC<MeditationScreenProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {upgradableArts.map((id) => {
                 const art = ALL_MARTIAL_ARTS[id];
+                if(id==='flowing_water')return waterForms.map(form=>
+                  <button key={form.uid} className="border border-[#82bec9]/60 text-left p-4 hover:border-[#f7e1a6] cursor-pointer"
+                    onClick={()=>onUpgradeSkill(id,form.waterStyle)}>
+                    <div className="font-display text-lg font-bold text-[#82bec9]">{art.name} → {form.title}</div>
+                    <div className="text-xs text-[#a8a092] mt-1">{form.description}</div>
+                  </button>);
                 return (
                   <button
                     key={id}

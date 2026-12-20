@@ -400,6 +400,7 @@ export interface PlayerAttributes {
 }
 
 export interface PlayerState {
+  waterStyle?: 'pool' | 'current';
   name: string;
   title: string;
   hp: number;
@@ -469,9 +470,13 @@ export type EnemyArchetypeId =
   | 'reef_sentinel'
   | 'lantern_wraith'
   | 'tide_sovereign'
+  | 'reed_lancer'
+  | 'bell_keeper'
+  | 'abbot_shen'
   | 'crimson_empress';
 
 export interface EnemyAttackPattern {
+  interruptible?: boolean;
   id: string;
   name: string;
   intent: EnemyIntentType;
@@ -523,6 +528,7 @@ export interface EnemyTemplate {
 }
 
 export interface EnemyRuntime {
+  silencedBell?: boolean;
   uid: string;
   archetypeId: EnemyArchetypeId;
   slotIndex: number; // 0, 1, 2
@@ -572,7 +578,22 @@ export interface RunMapNode {
   encounterEnemyIds?: EnemyArchetypeId[];
 }
 
+export type StoryPage =
+  | 'arrival'
+  | 'ferry'
+  | 'orders'
+  | 'manifest'
+  | 'ward'
+  | 'echo'
+  | 'bell'
+  | 'aftermath';
 export interface RunMapState {
+  chapter?: 1 | 2;
+  story?: StoryPage;
+  ferry?: 'freed' | 'seized';
+  bell?: 'broken' | 'entrusted';
+  dryOffers?: number;
+  spoils?: { draft: Exclude<MartialArtId, 'basic_slash'>[]; rewards: RewardOption[]; gold: number };
   seed: number;
   nodes: RunMapNode[];
   currentNodeId: string | null;
@@ -589,6 +610,8 @@ export type RewardCategory =
   | 'consumable';
 
 export interface RewardOption {
+  upgrade?: MartialArtId;
+  waterStyle?: 'pool' | 'current';
   uid: string;
   category: RewardCategory;
   title: string;
@@ -654,6 +677,7 @@ export interface MysteryEventDef {
 }
 
 export interface MysteryEventResolution {
+  chooseScroll?: boolean;
   title: string;
   logText: string;
   hpDelta?: number;
@@ -745,6 +769,8 @@ export interface RunStats {
 }
 
 export interface RunHistoryEntry {
+  ferry?: RunMapState['ferry'];
+  bell?: RunMapState['bell'];
   id: string;
   timestamp: string;
   seed: number;

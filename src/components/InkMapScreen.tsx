@@ -1,3 +1,4 @@
+import {offersScroll} from '../game/chapters';
 import React from 'react';
 import {
   Swords,
@@ -219,10 +220,10 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
         <div className="sticky left-0 z-10 flex items-center justify-between border-b border-[#cbb06a]/20 px-5 py-2.5">
           <div>
             <h2 className="font-display text-xl font-bold text-[#f2ece1]">
-              Abandoned Mountain Sect Trail
+              {map.chapter===2?'II · The Hollow Bell':map.chapter===1?'I · Tidefall Harbor':'Abandoned Mountain Sect Trail'}
             </h2>
             <p className="hidden md:block text-xs text-[#9c9487]">
-              Choose a connected node. {map.totalLayers === 9 && 'Cross Tidefall Harbor to challenge the Sovereign or climb to the Silver Moon Sanctum.'}
+              {map.chapter===1?'Defeat the Sovereign, then the master of Silver Moon.':map.chapter===2?(map.ferry==='freed'?'The ferryman’s family offers sanctuary.':'The envoy’s seal opens the archives.'):'Choose a connected node.'} {map.totalLayers === 9 && 'Cross Tidefall Harbor to challenge the Sovereign or climb to the Silver Moon Sanctum.'}
             </p>
           </div>
           <div className="text-right text-xs font-mono-tabular">
@@ -230,7 +231,7 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
               Depth {map.completedNodeIds.length}/{map.totalLayers}
             </div>
             {(() => {
-              const b = getArenaBiomeForLayer(map.completedNodeIds.length, false, undefined, map.totalLayers);
+              const b = getArenaBiomeForLayer(map.completedNodeIds.length, false, undefined, map.totalLayers,map.chapter);
               return (
                 <div className="text-[11px] mt-0.5" style={{ color: b.accentHex }}>
                   {map.totalLayers === 9 && map.completedNodeIds.length === 8 ? 'Silver Moon Sanctum / Tidefall Harbor' : b.name + ' · ' + b.chineseTitle}
@@ -242,7 +243,7 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
 
         {/* Interactive Graph Canvas */}
         <div className="relative w-full min-w-[890px] h-[calc(100%-58px)] min-h-[300px]">
-          {map.totalLayers === 9 && (
+          {map.totalLayers >= 9 && (
             <div className="absolute inset-y-0 left-[65%] w-[21%] pointer-events-none border-x border-[#7fe2e4]/15 bg-gradient-to-b from-[#23546c]/30 via-[#216970]/10 to-transparent text-center">
               <div className="mt-4 text-[10px] uppercase tracking-[0.18em] text-[#9bdfde]">Tidefall Harbor</div>
             </div>
@@ -322,7 +323,8 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
                 title={`${node.label} (Layer ${node.layer + 1})`}
               >
                 {renderNodeIcon(node.type)}
-                <span className="mt-0.5 text-[10px] leading-none text-[#e5ded2] whitespace-nowrap">
+                {offersScroll(map,node)&&<BookOpen aria-label="Scroll choice" className="absolute -top-2 -right-2 w-4 h-4 bg-[#111920] text-[#ffda8a]"/>}
+                <span className="mt-0.5 text-[10px] leading-none text-[#e5ded2] text-center">
                   {node.label}
                 </span>
               </button>

@@ -28,8 +28,7 @@
 .scroll-stats,
 .learn,
 .loot-list small,
-.swap-scroll small,
-.beat-meter small {
+.swap-scroll small {
   font:
     600 10px/1.5 system-ui,
     sans-serif;
@@ -203,8 +202,7 @@
   font: 17px Georgia;
 }
 .learn kbd,
-.swap-scroll kbd,
-.beat-meter kbd {
+.swap-scroll kbd {
   border: 1px solid #ead09a80;
   color: #ffe9b4;
   display: inline-block;
@@ -340,55 +338,43 @@
   font: 11px/1.8 system-ui;
   color: color-mix(in srgb, var(--tone) 68%, #fff);
 }
+
 .beat-meter {
   position: fixed;
-  left: 50%;
-  bottom: 5%;
-  translate: -50% 0;
+  top: 39%;
+  transform: translate(-50%, -50%);
+  width: clamp(124px, 21vh, 180px);
+  aspect-ratio: 1;
   z-index: 41;
   pointer-events: auto;
   cursor: pointer;
-  width: min(94vw, 410px);
-  color: #ffedc4;
-  padding: 13px 22px;
-  background: linear-gradient(105deg, #09131ae8, #0c171efc);
-  border-block: 1px solid #e0c082;
-  box-shadow: 0 10px 50px #000b;
+  color: #ffeabd;
   text-align: center;
-  font: 16px Georgia;
+  font:
+    14px Georgia,
+    serif;
+  text-shadow:
+    0 1px 5px black,
+    0 1px 3px black;
 }
-.beat-meter > span {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  justify-content: space-between;
-  text-align: left;
+.beat-meter strong,
+.beat-meter em {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+.beat-meter strong {
+  bottom: 99%;
+  background: linear-gradient(90deg, transparent, #071322db 20% 80%, transparent);
+  padding: 4px 28px;
 }
 .beat-meter em {
-  color: #9cdccb;
-  text-transform: capitalize;
-}
-.beat-meter > div {
-  height: 9px;
-  margin: 16px 0;
-  position: relative;
-  background: #34424a;
-}
-.beat-meter i {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  background: #cca664;
-  border-inline: 2px solid #ffeda1;
-}
-.beat-meter b {
-  position: absolute;
-  top: -3px;
-  width: 14px;
-  height: 14px;
-  background: white;
-  box-shadow: 0 0 10px #b5eaff;
-  transform: translateX(-50%) rotate(45deg);
+  top: 95%;
+  font: bold 12px system-ui;
+  letter-spacing: 0.13em;
+  color: #ffebb3;
+  text-transform: uppercase;
 }
 @media (max-width: 870px) {
   .scroll-library {

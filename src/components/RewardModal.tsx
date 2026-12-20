@@ -64,10 +64,10 @@ export function RewardModal({
       <div className="reward-page" key={pending ?? (draft.length ? 'draft' : 'loot')}>
         <header>
           <div className="victory-rule">
-            Encounter cleared <i /> <Coins size={15} /> +{goldEarned} gold
+            {goldEarned ? <>Encounter cleared <i /> <Coins size={15} /> +{goldEarned} gold</> : 'Sect teachings'}
           </div>
           <h1 id="reward-title">
-            {pending ? 'Choose a slot' : draft.length ? 'Learn a technique' : 'Claim your spoils'}
+            {pending ? 'Choose a slot' : draft.length ? 'Learn a technique' : rewards.length?'Claim your spoils':'The road is clear'}
           </h1>
           <p>
             {pending
@@ -76,7 +76,7 @@ export function RewardModal({
                 ? full
                   ? 'Swap an active technique or keep the new scroll for later.'
                   : `Choose one scroll to equip this run.   ${slots.length} / 4 slots filled`
-                : 'Take one reward before continuing your journey.'}
+                : rewards.length ? 'Take one reward before continuing your journey.' : 'You collect the coin and clean your blade.'}
           </p>
         </header>
         {pending ? (
@@ -127,7 +127,7 @@ export function RewardModal({
           className="skip-scroll"
           onClick={() => (pending ? setPending(undefined) : draft.length ? onDraft() : onSkip())}
         >
-          {pending ? '← Back to scrolls' : draft.length ? 'Skip technique →' : 'Leave spoils →'}
+          {pending ? '← Back to scrolls' : draft.length ? 'Sell scrolls · +10 gold →' : rewards.length ? 'Leave spoils →' : 'Continue →'}
         </button>
       </div>
     </section>

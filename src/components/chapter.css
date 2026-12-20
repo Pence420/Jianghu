@@ -1,0 +1,81 @@
+.chapter-paper {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  align-items: safe center;
+  background: radial-gradient(ellipse at 75% 56%, #25464e, #0d1c22 54%, #070f13);
+  color: #f6edda;
+  --moon: #87c9bf;
+}
+.chapter-paper[data-ward='true'] {
+  --moon: #e59f78;
+  background: radial-gradient(ellipse at 75% 56%, #653d37, #12191f 56%, #090e12);
+}
+.chapter-paper svg {
+  position: fixed;
+  right: 0;
+  top: 0;
+  width: 52%;
+  height: 100%;
+  color: var(--moon);
+  mask-image: linear-gradient(0deg, transparent, #000 36%);
+  pointer-events: none;
+}
+.chapter-paper article {
+  position: relative;
+  margin: 3em auto 3em 8vw;
+  width: min(42vw, 590px);
+  font:
+    clamp(16px, 1.36vw, 22px) / 1.57 Georgia,
+    serif;
+}
+.chapter-paper h1 {
+  font:
+    500 clamp(38px, 4.3vw, 74px) / 1.08 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 0.44em 0 0.6em;
+  text-wrap: balance;
+}
+.chapter-paper small {
+  color: var(--moon);
+  font: 600 12px system-ui;
+  text-transform: uppercase;
+  letter-spacing: 0.23em;
+}
+.chapter-paper p {
+  margin: 1em 0;
+  color: #dacfc2;
+}
+.chapter-paper button {
+  display: block;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid #d6be8f63;
+  color: var(--moon);
+  padding: 0.6em 0.2em;
+  transition: padding 0.2s;
+}
+.chapter-paper button span {
+  display: block;
+  color: #bebdb6;
+  font: 14px/1.45 system-ui;
+}
+.chapter-paper button:hover,
+.chapter-paper button:focus-visible {
+  padding-left: 1em;
+  background: linear-gradient(90deg, #daca9522, transparent);
+  outline: 0;
+  box-shadow: inset 2px 0 var(--moon);
+}
+@media (max-width: 800px) {
+  .chapter-paper svg {
+    opacity: 0.16;
+    width: 95%;
+  }
+  .chapter-paper article {
+    width: 84vw;
+  }
+}

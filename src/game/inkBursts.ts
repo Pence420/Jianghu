@@ -1,6 +1,6 @@
 import type { MartialArtId } from './types';
 
-type Mark = MartialArtId | 'breaker' | 'lantern' | 'trident';
+type Mark = MartialArtId | 'breaker' | 'lantern' | 'trident' | 'toll' | 'embers';
 const palette: Record<Mark, string> = {
   basic_slash: '#ffde96',
   crescent_sword_qi: '#62facc',
@@ -18,6 +18,8 @@ const palette: Record<Mark, string> = {
   breaker: '#49f4e2',
   lantern: '#fa78e1',
   trident: '#88e6ff',
+  toll: '#ffbb75',
+  embers: '#f35937',
 };
 const tau = Math.PI * 2;
 type Point = [number, number];
@@ -25,7 +27,14 @@ type Point = [number, number];
 // Ink is painted at 100 units per world metre, on the same clock as hit stop.
 // Each cut has its own origin so the follow-through survives a change of target.
 export class InkBursts {
-  private cuts: { mark: Mark; z: number; start: number; duration: number; angle: number }[] = [];
+  private cuts: { from?: number; mark: Mark; z: number; start: number; duration: number; angle: number }[] =
+    [];
+  travel(from: number, z: number, start: number, duration: number) {
+    this.cuts.push({ mark: 'azure_dragon_slash', from, z, start, duration, angle: 0 });
+  }
+  embers(from: number, z: number, start: number, duration: number) {
+    this.cuts.push({ mark: 'embers', from, z, start, duration, angle: 0 });
+  }
   get active() {
     return this.cuts.length > 0;
   }
@@ -49,12 +58,19 @@ export class InkBursts {
         this.cuts.splice(i, 1);
         continue;
       }
-      const [x, y] = origin(hit.z);
+      if (t < 0) continue;
+      const travel = hit.from !== undefined && hit.mark === 'azure_dragon_slash';
+      const [x, y] = origin(travel ? hit.from! + (hit.z - hit.from!) * t : hit.z);
       c.save();
       c.translate(x, y);
       c.scale(unit, unit);
       c.rotate(hit.angle * 0.26);
-      paint(c, hit.mark, t, hit.angle);
+      if (travel) {
+        c.globalAlpha = Math.min(1, t * 5);
+        c.translate(0, -36 * Math.sin(t * Math.PI));
+        c.scale(0.32 + t * 0.68, 0.32 + t * 0.68);
+      }
+      paint(c, hit.mark, travel ? 0 : t, hit.mark === 'embers' ? (hit.from! - hit.z) * 100 : hit.angle);
       c.restore();
     }
   }
@@ -63,7 +79,7 @@ function paint(c: CanvasRenderingContext2D, id: Mark, t: number, angle: number) 
   const color = palette[id],
     white = '#fffbe7';
   const r = 1 - (1 - t) ** 3;
-  c.globalAlpha = Math.min(1, (1 - t) * 1.65);
+  c.globalAlpha *= Math.min(1, (1 - t) * 1.65);
   c.lineCap = 'round';
   c.lineJoin = 'round';
   function path(d: string, fill: string, stroke = '', w = 1) {
@@ -116,11 +132,24 @@ function paint(c: CanvasRenderingContext2D, id: Mark, t: number, angle: number) 
   c.save();
   c.scale(size, size);
   switch (id) {
+    case 'toll':
+      for (let i = 0; i < 4; i++) ring(0, 4, 45 + i * 21 + 50 * t, 1 - i * 0.14, 3 - i * 0.6);
+      break;
+    case 'embers':
+      c.translate(0, 97);
+      for (let i = 0; i < 76; i++) {
+        const u = i / 75;
+        const x = -angle * (1 - u),
+          y = 7 * Math.cos(i * 24) - Math.abs(Math.sin(i * 29)) * 65 * t;
+        ray(x, y, -1.06, 6 + 21 * Math.sin(7 * u + t * 3) ** 2, 1.9);
+      }
+      ray(-angle, 0, 0, angle, 3);
+      break;
     case 'crimson_lotus':
       c.translate(0, 42);
       for (let i = -4; i <= 4; i++) {
         c.save();
-        c.rotate(i * (0.23 + 0.15 * t));
+        c.rotate(i * (0.23 + 0.15 * t) + 0.74 * t - 0.18);
         c.scale(1, 1.2 - 0.09 * Math.abs(i));
         path('M0 0 Q-48 -43 0 -126 Q40 -55 0 0', '#cf173976', color, 2);
         path('M0 0 Q-24 -53 0 -103 Q-5 -44 0 0', '#ffda58', white);

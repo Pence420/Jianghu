@@ -138,6 +138,42 @@ export const cast = {
     '#fffae8',
     '#fff176',
   ),
+  reed_lancer: costume(
+    'qiang',
+    1.06,
+    9,
+    3.8,
+    '#57b4ac',
+    '#16374a',
+    '#173b36',
+    '#ffdb97',
+    '#172735',
+    '#97ffff',
+  ),
+  bell_keeper: costume(
+    'dao',
+    1.08,
+    6,
+    3.1,
+    '#a74935',
+    '#302239',
+    '#402433',
+    '#ffcd81',
+    '#251923',
+    '#ffb657',
+  ),
+  abbot_shen: costume(
+    'staff',
+    1.24,
+    -7,
+    2.4,
+    '#ebc9a2',
+    '#57313b',
+    '#942f33',
+    '#ffe783',
+    '#ffecdf',
+    '#ff8f54',
+  ),
   tide_sovereign: costume(
     'greatsword',
     1.22,
@@ -328,6 +364,25 @@ export function samplePose(
       palmY: -54 + b * 5,
       palmX: 52,
     });
+  if (id === 'abbot_shen')
+    Object.assign(p, {
+      handX: 36,
+      handY: -28 + b * 3,
+      blade: -82 + 3 * swing,
+      palmY: -62 + b * 4,
+      lean: -5,
+      wind: 14 + swing * 5,
+    });
+  if (id === 'bell_keeper')
+    Object.assign(p, {
+      handX: 27,
+      handY: -36 + b * 3,
+      blade: 42 + swing * 8,
+      palmX: -12,
+      lean: 10 + 3 * b,
+    });
+  if (id === 'reed_lancer')
+    Object.assign(p, { handX: -24, handY: -22 + b * 3, blade: -14 + 6 * swing, foot: 51 });
   if (id === 'reef_sentinel')
     Object.assign(p, { handX: -26, handY: -21, blade: -38 + 3 * swing, palmY: -51 });
   if (id === 'lantern_wraith')
@@ -678,6 +733,51 @@ export function samplePose(
         p.x -= 8 * trailing;
         p.lean -= 14 * trailing;
         p.blade -= 6 * trailing;
+      } else if (id === 'reed_lancer') {
+        blend(load, {
+          x: -22,
+          handX: -38,
+          blade: heavy ? -69 : 8,
+          lean: heavy ? -4 : 20,
+          y: heavy ? -60 : -81,
+          rearLift: heavy ? 0 : 19,
+          foot: 58,
+        });
+        blend(lunge, {
+          x: 48,
+          handX: 57,
+          handY: -28,
+          blade: heavy ? -40 + 75 * trailing : -5,
+          foot: 76,
+          lean: 42,
+          wind: 49,
+        });
+      } else if (id === 'bell_keeper') {
+        blend(load, { handX: -13, handY: -79, blade: heavy ? -112 : -73, lean: -13, y: -91 });
+        blend(lunge, {
+          handX: 59,
+          handY: -32,
+          blade: -49 + 98 * trailing,
+          twist: 15,
+          lean: 32,
+          x: 23,
+          wind: 44,
+          glow: 1,
+        });
+      } else if (id === 'abbot_shen') {
+        blend(load, { handX: -25, handY: -55, blade: -112, palmX: 31, palmY: -74, lean: -17, wind: 24 });
+        blend(lunge, {
+          handX: castSpell ? 3 : 52,
+          handY: -37,
+          palmX: 69,
+          palmY: -42,
+          blade: castSpell ? -90 : -51 + 69 * trailing,
+          lean: 23,
+          wind: 55,
+          glow: 1,
+          x: 25,
+        });
+        p.y -= 12 * aim;
       } else if (id === 'reef_sentinel') {
         blend(load, { x: -13, lean: 10, blade: heavy ? -102 : 14, handX: -33, handY: -24, y: -65 });
         blend(lunge, {

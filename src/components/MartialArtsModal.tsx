@@ -1,3 +1,4 @@
+import {waterForms} from '../game/chapters';
 import { paths, pathRank, linkRule } from '../game/paths';
 import React, { useState } from 'react';
 import { Check, GitBranch, Lock, Shield, Sparkles, Swords, X } from 'lucide-react';
@@ -251,7 +252,7 @@ export const MartialArtsModal: React.FC<MartialArtsModalProps> = ({
                         <span className="text-xs text-[#7d766b]">Unlearned</span>
                       )}
                     </div>
-                    <p className="mt-1.5 text-xs text-[#b5ada0] leading-relaxed">{art.description}</p>
+                    <p className="mt-1.5 text-xs text-[#b5ada0] leading-relaxed">{id==='flowing_water'&&player.waterStyle?waterForms.find(f=>f.waterStyle===player.waterStyle)?.description:art.description}</p>
                   </div>
                 );
               })}

@@ -696,7 +696,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 {submenu === 'arts' ? (
                   equippedArts.length === 0 ? (
                     <div className="empty-hand">
-                      No active techniques. Win a fight to learn a scroll, or equip one between battles.
+                      No active techniques. Find a scroll on the map, or equip one between battles.
                     </div>
                   ) : (
                     equippedArts.map((art, idx) => (
@@ -762,9 +762,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           </div>
         )}
 
-        {/* Timed Attack QTE Bar */}
+        {/* Technique timing ring */}
         {combatPhase === 'player_qte' && qteState.active && (
-          <BeatMeter state={qteState} onStrike={onTriggerQte} />
+          <BeatMeter target={selectedEnemy?lane(selectedEnemy.slotIndex,enemies.length):.81} state={qteState} onStrike={onTriggerQte} />
         )}
 
         {combatPhase === 'enemy_reaction' && reactionState.active && (
@@ -779,7 +779,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <h3 className="font-display text-3xl font-bold text-[#f2ece1]">{boss?.name} · Phase II</h3>
             <HairlineDivider tone="brass" className="my-3" />
             <p className="text-sm text-[#c4bcb0]">
-              {boss?.archetypeId==='tide_sovereign' ? 'The drowned fleet rises. Parry the four breakers, then dodge the anchor when the tide recedes.' :
+              {boss?.archetypeId==='abbot_shen'?'Four voices answer the roll. Dodge when Shen’s shadow rises.':boss?.archetypeId==='tide_sovereign' ? 'The drowned fleet rises. Parry the four breakers, then dodge the anchor when the tide recedes.' :
               boss?.archetypeId==='crimson_empress' ? 'The lotus blooms in fire. Watch for four waves of burning petals.' :
               'Four spirit blades ignite. Prepare for fourfold combos and a celestial ultimate!'}
             </p>

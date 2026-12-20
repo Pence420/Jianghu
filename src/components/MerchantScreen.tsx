@@ -104,7 +104,7 @@ export const MerchantScreen: React.FC<MerchantScreenProps> = ({
               className="flex items-center gap-2 border border-[#76ab9d]/55 bg-[#101917] hover:border-[#82bec9] disabled:opacity-40 disabled:cursor-not-allowed px-3.5 py-1.5 text-xs font-semibold text-[#b9e6db] cursor-pointer transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              Reroll Stock ({rerollCost}g)
+              {Number.isFinite(rerollCost) ? `Reroll Stock (${rerollCost}g)` : "Stock exhausted"}
             </button>
           )}
         </div>

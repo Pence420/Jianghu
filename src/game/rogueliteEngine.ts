@@ -116,7 +116,7 @@ const NODE_LABELS: Record<MapNodeType, string> = {
   boss: 'Sword Saint',
 };
 
-export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon' | 'tidefall';
+export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon' | 'tidefall' | 'hollow_bell';
 
 export interface ArenaBiomeMeta {
   id: ArenaBiomeId;
@@ -125,9 +125,20 @@ export interface ArenaBiomeMeta {
   accentHex: string;
 }
 
-export function getArenaBiomeForLayer(layer: number, isBoss = false, opponent?: EnemyArchetypeId, totalLayers = 9): ArenaBiomeMeta {
-  if (opponent === 'tide_sovereign' || (!isBoss && totalLayers === 9 && (layer === 6 || layer === 7))) {
-    return { id:'tidefall',name:'Tidefall Harbor',chineseTitle:'落潮港',accentHex:'#7fe2e4' };
+export function getArenaBiomeForLayer(
+  layer: number,
+  isBoss = false,
+  opponent?: EnemyArchetypeId,
+  totalLayers = 9,
+  chapter?: RunMapState['chapter'],
+): ArenaBiomeMeta {
+  if (chapter === 2)
+    return { id: 'hollow_bell', name: 'The Hollow Bell', chineseTitle: '空鐘寺', accentHex: '#dfb494' };
+  if (
+    opponent === 'tide_sovereign' ||
+    (!isBoss && totalLayers >= 9 && layer >= 6 && layer <= totalLayers - 2)
+  ) {
+    return { id: 'tidefall', name: 'Tidefall Harbor', chineseTitle: '落潮港', accentHex: '#7fe2e4' };
   }
   if (isBoss || layer >= totalLayers - 1) {
     return {
@@ -225,7 +236,7 @@ function buildEncounterEnemies(type: MapNodeType, layer: number, rng: () => numb
 
 export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): RunMapState {
   const rng = mulberry32(seed);
-  const totalLayers = 9;
+  const totalLayers = 10;
   const nodes: RunMapNode[] = [];
   const layerIds: string[][] = [];
 
@@ -250,26 +261,25 @@ export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): R
           encounterEnemyIds: buildEncounterEnemies('combat', layer, rng),
         });
       });
-    } else if (layer === totalLayers - 1) {
-      const bosses: EnemyArchetypeId[] = [buildEncounterEnemies('boss', layer, rng)[0], 'tide_sovereign'];
-      bosses.forEach((bossId, idx) => {
-        const id = `n_${layer}_${idx}`;
-        idsInLayer.push(id);
-        nodes.push({
-          id,
-          layer,
-          lane: idx * 2,
-          xPct: 91,
-          yPct: idx === 0 ? 30 : 70,
-          type: 'boss',
-          label: bossId === 'tide_sovereign' ? 'Sovereign' : bossId === 'crimson_empress' ? 'Empress' : 'Saint',
-          nextIds: [],
-          visited: false,
-          encounterEnemyIds: [bossId],
-        });
+    } else if (layer >= totalLayers - 2) {
+      const bossId = layer === 8 ? 'tide_sovereign' : buildEncounterEnemies('boss', layer, rng)[0];
+      const id = `n_${layer}_0`;
+      idsInLayer.push(id);
+      nodes.push({
+        id,
+        layer,
+        lane: 1,
+        xPct: 10 + layer * 9,
+        yPct: layer === 8 ? 42 : 58,
+        type: 'boss',
+        label:
+          bossId === 'tide_sovereign' ? 'Sovereign' : bossId === 'crimson_empress' ? 'Empress' : 'Saint',
+        nextIds: [],
+        visited: false,
+        encounterEnemyIds: [bossId],
       });
     } else {
-      const laneCount = layer >= totalLayers - 3 ? 2 : rng() < 0.65 ? 3 : 2;
+      const laneCount = layer >= 6 ? 2 : rng() < 0.65 ? 3 : 2;
       const lanes = laneCount === 3 ? [0, 1, 2] : [0, 2];
 
       lanes.forEach((lane, idx) => {
@@ -296,16 +306,13 @@ export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): R
         } else if (layer === 5) {
           // Crimson Pavilion escalation: Elite + Combat + Event/Treasure
           type = idx === 0 ? 'elite' : idx === 1 ? 'combat' : rng() < 0.5 ? 'treasure' : 'event';
-        } else if (layer === totalLayers - 2) {
-          // A final rest before choosing the harbor or mountain boss.
+        } else if (layer === 7) {
           type = idx === 0 ? 'meditation' : 'merchant';
         }
 
         const xPct = 10 + (layer / (totalLayers - 1)) * 81 + (rng() - 0.5) * 2.2;
         const yPct =
-          laneCount === 3
-            ? [22, 50, 78][lane] + (rng() - 0.5) * 6
-            : [30, 70][idx] + (rng() - 0.5) * 6;
+          laneCount === 3 ? [22, 50, 78][lane] + (rng() - 0.5) * 6 : [30, 70][idx] + (rng() - 0.5) * 6;
 
         nodes.push({
           id,
@@ -317,9 +324,12 @@ export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): R
           label: layer === 6 ? (idx ? 'Lanterns' : 'Reef') : NODE_LABELS[type],
           nextIds: [],
           visited: false,
-          encounterEnemyIds: layer === 6
-            ? (idx ? ['lantern_wraith','shadow_archer'] : ['reef_sentinel','lantern_wraith'])
-            : buildEncounterEnemies(type, layer, rng),
+          encounterEnemyIds:
+            layer === 6
+              ? idx
+                ? ['lantern_wraith', 'shadow_archer']
+                : ['reef_sentinel', 'lantern_wraith']
+              : buildEncounterEnemies(type, layer, rng),
         });
       });
     }
@@ -361,7 +371,7 @@ export function generateAct1Map(seed = Math.floor(Math.random() * 1_000_000)): R
   }
 
   return {
-    seed,
+    seed, chapter: 1, story: 'arrival',
     nodes,
     currentNodeId: null,
     completedNodeIds: [],
@@ -603,6 +613,18 @@ export function canExecuteEnemy(player: PlayerState, enemy: EnemyRuntime | null 
   return enemy.hp / enemy.maxHp <= getExecutionThreshold(player, enemy);
 }
 
+export function stanceShield(player: PlayerState, skill: MartialArtDef): number {
+  const upgrade =
+    player.waterStyle === 'pool'
+      ? 1.6
+      : player.waterStyle === 'current'
+        ? 1
+        : player.upgradedMartialArts.includes(skill.id)
+          ? 1.25
+          : 1;
+  return Math.round((skill.grantShield ?? 0) * upgrade);
+}
+
 export function computeDamagePreview(
   player: PlayerState,
   skill: MartialArtDef,
@@ -631,7 +653,7 @@ export function computeDamagePreview(
       maxDamage: 0,
       postureDamage: 0,
       tag: 'neutral',
-      note: [`+${Math.round((skill.grantShield ?? 0) * (player.upgradedMartialArts.includes(skill.id)?1.25:1))} Shield & Stance`,path.labels].filter(Boolean).join(' · '),
+      note: [`+${stanceShield(player,skill)} Shield & Stance`,path.labels].filter(Boolean).join(' · '),
     };
   }
   const weak = computeWeaknessMultiplier(skill.damageType, enemy);
@@ -1358,6 +1380,14 @@ export function getEnemyPatternById(enemy: EnemyRuntime, patternId?: string): En
       pool.find((p) => p.id === patternId) ??
       tpl.patterns.find((p) => p.id === patternId) ??
       tpl.phase2Patterns?.find((p) => p.id === patternId);
+    if (found?.id === 'shen_echo' && enemy.silencedBell) {
+      return {
+        ...found,
+        hits: 1,
+        intent: 'attack',
+        telegraphText: 'The broken bell cannot answer. One cut.',
+      };
+    }
     if (found) return found;
   }
   return pool[0];
@@ -1409,6 +1439,10 @@ export function pickNextEnemyPattern(
   const candidates = pool.filter(
     (p) => p.id !== 'cultist_abyss_burst' && (!p.grantsCounterStance || !enemy.counterStance)
   );
+  if (['reed_lancer', 'abbot_shen', 'bell_keeper'].includes(enemy.archetypeId)) {
+    const alternatives = candidates.filter((p) => p.id !== enemy.nextPatternId && !p.isUltimate);
+    if (alternatives.length) return pickRandom(alternatives, rng);
+  }
   const safePool = candidates.length > 0 ? candidates : pool;
   return pickRandom(safePool, rng);
 }
@@ -1453,7 +1487,10 @@ export function buildEnemyRuntime(
     enragedAtLowHp: tpl.enragedAtLowHp,
     turnsActed: 0,
   };
-  runtime.nextPatternId = tpl.patterns[0]?.id;
+  runtime.nextPatternId =
+    archetypeId === 'reed_lancer' || archetypeId === 'bell_keeper'
+      ? pickNextEnemyPattern(runtime).id
+      : tpl.patterns[0]?.id;
   return runtime;
 }
 
@@ -1514,9 +1551,9 @@ export function simulateTurnTimeline(
 
 export type ScrollId = Exclude<MartialArtId, 'basic_slash'>;
 
-export function drawScrolls(player: PlayerState, rng: () => number = Math.random): ScrollId[] {
+export function drawScrolls(player: PlayerState, rng: () => number = Math.random, count = 3): ScrollId[] {
   const pool = OBTAINABLE_MARTIAL_ART_IDS.filter((id) => !player.acquiredMartialArts.includes(id));
-  return shuffleWithRng(pool, rng).slice(0, 3);
+  return shuffleWithRng(pool, rng).slice(0, count);
 }
 
 // An art taken out of the active four stays in the run's collection.
@@ -1694,6 +1731,18 @@ export function generateCombatRewards(
 
 export function applyRewardChoice(player: PlayerState, reward: RewardOption): PlayerState {
   let next = { ...player };
+  if (reward.upgrade) {
+    if (
+      !player.acquiredMartialArts.includes(reward.upgrade) ||
+      player.upgradedMartialArts.includes(reward.upgrade)
+    )
+      return player;
+    return {
+      ...player,
+      waterStyle: reward.waterStyle ?? player.waterStyle,
+      upgradedMartialArts: [...player.upgradedMartialArts, reward.upgrade],
+    };
+  }
   if (reward.category === 'martial_art' && reward.martialArtId && reward.martialArtId !== 'basic_slash') {
     next = acquireMartialArt(next, reward.martialArtId);
   } else if (reward.category === 'relic' && reward.relicId) {
@@ -1740,7 +1789,7 @@ export function generateMerchantInventory(
     OBTAINABLE_MARTIAL_ART_IDS.filter((id) => !player.acquiredMartialArts.includes(id)),
     rng
   );
-  unownedArts.slice(0, 2).forEach((artId) => {
+  unownedArts.slice(0, 1).forEach((artId) => {
     const art = OBTAINABLE_MARTIAL_ARTS[artId];
     listings.push({
       uid: `shop_art_${artId}_${Math.floor(rng() * 9999)}`,
@@ -1748,7 +1797,7 @@ export function generateMerchantInventory(
       title: art.name,
       subtitle: `Martial Art · ${art.apCost} AP`,
       description: art.description,
-      price: scalePrice(art.apCost >= 4 ? 85 : 58),
+      price: scalePrice(art.apCost >= 4 ? 100 : 68),
       sold: false,
       accentHex: art.accentHex,
       martialArtId: artId,
@@ -1759,7 +1808,7 @@ export function generateMerchantInventory(
     RELIC_IDS.filter((id) => !player.relics.includes(id)),
     rng
   );
-  unownedRelics.slice(0, 2).forEach((rid) => {
+  unownedRelics.slice(0, 1).forEach((rid) => {
     const r = RELICS[rid];
     listings.push({
       uid: `shop_relic_${r.id}_${Math.floor(rng() * 9999)}`,
@@ -1780,7 +1829,7 @@ export function generateMerchantInventory(
     EQUIPMENT_IDS.filter((id) => !(player.ownedEquipment ?? []).includes(id)),
     rng
   );
-  unownedGear.slice(0, 2).forEach((eqId) => {
+  unownedGear.slice(0, 1).forEach((eqId) => {
     const eq = EQUIPMENT[eqId];
     const slotTag = eq.weaponClass ? `${eq.weaponClass.toUpperCase()} Weapon` : eq.slot.toUpperCase();
     const basePrice = eq.rarity === 'legendary' ? 112 : eq.rarity === 'cursed' ? 76 : eq.rarity === 'rare' ? 74 : 46;
@@ -1861,15 +1910,13 @@ export function resolveMysteryEventChoice(
       next.hp = Math.max(1, next.hp - 15);
       const unowned = OBTAINABLE_MARTIAL_ART_IDS.filter((id) => !next.acquiredMartialArts.includes(id));
       if (unowned.length > 0) {
-        const picked = pickRandom(unowned);
-        next = acquireMartialArt(next, picked);
         return {
           nextPlayer: next,
           resolution: {
             title: 'Enlightenment Beneath Stone',
-            logText: `The stele's Qi lashes your meridians (-15 HP), yet you master ${OBTAINABLE_MARTIAL_ARTS[picked].name}!`,
+            logText: 'Tracing the marks costs 15 HP. Choose a technique from the exposed inscriptions.',
             hpDelta: -15,
-            gainedMartialArtId: picked,
+            chooseScroll: true,
           },
         };
       }
@@ -2050,16 +2097,14 @@ export function resolveMysteryEventChoice(
       next.meridianPoints = (next.meridianPoints ?? 0) + 1;
       const unowned = OBTAINABLE_MARTIAL_ART_IDS.filter((id) => !next.acquiredMartialArts.includes(id));
       if (unowned.length > 0) {
-        const picked = pickRandom(unowned);
-        next = acquireMartialArt(next, picked);
         return {
           nextPlayer: next,
           resolution: {
             title: 'Ten Silent Strokes',
-            logText: `Bruised (-16 HP), you earn the duelist's nod: +1 Meridian Point & ${OBTAINABLE_MARTIAL_ARTS[picked].name}!`,
+            logText: 'The duel costs 16 HP. Gain a Meridian Point and choose a scroll from the wanderer.',
             hpDelta: -16,
             meridianPointDelta: 1,
-            gainedMartialArtId: picked,
+            chooseScroll: true,
           },
         };
       }
@@ -2287,6 +2332,26 @@ export function loadSavedRun(): RunSaveState | null {
           (currentNodeId && !nodes.some(n => n.id === currentNodeId)) ||
           nodes.some(n => !Object.hasOwn(NODE_LABELS,n.type) || !Array.isArray(n.nextIds) ||
             n.encounterEnemyIds?.some(id => !Object.hasOwn(ENEMY_TEMPLATES,id)))) return null;
+      const { story, spoils, chapter } = parsed.map;
+      if (chapter !== undefined && chapter !== 1 && chapter !== 2) return null;
+      if (
+        story &&
+        !['arrival', 'ferry', 'orders', 'manifest', 'ward', 'echo', 'bell', 'aftermath'].includes(story)
+      )
+        return null;
+      if (
+        spoils &&
+        (!Array.isArray(spoils.draft) ||
+          !Array.isArray(spoils.rewards) ||
+          spoils.draft.some((id) => !Object.hasOwn(OBTAINABLE_MARTIAL_ARTS, id)) ||
+          spoils.rewards.some(
+            (r) =>
+              !['relic', 'martial_art', 'consumable', 'equipment', 'passive', 'attribute'].includes(
+                r.category,
+              ),
+          ))
+      )
+        return null;
       const defaults = createInitialPlayerState();
       const merged: PlayerState = { ...defaults, ...parsed.player };
       if (!Object.hasOwn(BASIC_EVOLUTIONS,merged.basicEvolution)) merged.basicEvolution = 'none';

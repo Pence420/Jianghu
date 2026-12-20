@@ -81,6 +81,7 @@ const BIOME_OPTIONS: { id: ArenaBiomeId; label: string }[] = [
   { id: 'amber_shrine', label: 'Amber Shrine' },
   { id: 'crimson_pavilion', label: 'Crimson' },
   { id: 'silver_moon', label: 'Silver Moon' },
+  { id:'hollow_bell',label:'The Hollow Bell' },
   { id: 'tidefall', label: 'Tidefall Harbor' },
 ];
 
@@ -312,7 +313,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                     onChange={(e) => onChangePatternIdx(Number(e.target.value))}
                   >
                     {patterns.map((pat, i) => (
-                      <option key={pat.id} value={i}>
+                      <option key={pat.id+i} value={i}>
                         {pat.name} ×{pat.hits}
                       </option>
                     ))}

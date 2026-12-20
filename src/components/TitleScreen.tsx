@@ -56,7 +56,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Top Settings Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs tracking-wider text-[#9d9589]">
-          Act I · Abandoned Mountain Sect
+          Tidefall Harbor　·　The Hollow Bell
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -245,7 +245,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <div className="mt-3.5 text-xs text-[#9e9689] font-mono-tabular">
               Saved Run: Seed #{savedRun.seed} · A{savedRun.ascensionLevel ?? 0} ·{' '}
               {savedRun.player.hp}/{savedRun.player.maxHp} HP ·{' '}
-              {savedRun.map.completedNodeIds.length} Cleared
+              {savedRun.map.chapter===2?"II":"I"} · {savedRun.map.completedNodeIds.length} Cleared
             </div>
           )}
         </div>
@@ -254,7 +254,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Bottom Compact Controls Guide */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#cbb06a]/20 pt-3 text-xs text-[#a49c8f]">
         <div>
-          Combat: <span className="text-[#f2ece1]">Space</span> Timed Strike / Dodge ·{' '}
+          Combat: <span className="text-[#f2ece1]">Space</span> Match the gold ring / Dodge ·{' '}
           <span className="text-[#e5ca87]">E</span> Parry ·{' '}
           <span className="text-[#f09ba2]">X</span> Execute ·{' '}
           <span className="text-[#76ab9d]">G</span> Guard

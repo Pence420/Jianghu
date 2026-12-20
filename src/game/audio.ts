@@ -176,7 +176,8 @@ class SoundEngine {
       bamboo_mist: { freq: 440, gain: 0.06 },
       amber_shrine: { freq: 340, gain: 0.07 },
       crimson_pavilion: { freq: 290, gain: 0.08 },
-      tidefall: { freq: phase2Enrage ? 475 : 355, gain: phase2Enrage ? .096 : .062 },
+      tidefall: { freq: phase2Enrage ? 475 : 355, gain: phase2Enrage ? 0.096 : 0.062 },
+      hollow_bell: { freq: phase2Enrage ? 404 : 261, gain: phase2Enrage ? 0.091 : 0.048 },
       silver_moon: { freq: phase2Enrage ? 560 : 490, gain: phase2Enrage ? 0.092 : 0.068 },
     };
     const c = cfg[biome];
@@ -184,7 +185,8 @@ class SoundEngine {
       bamboo_mist: [73.42, 110, 164.81, 196],
       amber_shrine: [65.41, 98, 130.81, 164.81],
       crimson_pavilion: [55, 82.41, 110, 116.54],
-      tidefall: [73.42,110,146.83,220],
+      tidefall: [73.42, 110, 146.83, 220],
+      hollow_bell: [65.41, 98, 130.81, 196],
       silver_moon: [82.41, 123.47, 164.81, 246.94],
     };
     this.drones.forEach((osc, i) =>
@@ -214,7 +216,8 @@ class SoundEngine {
       bamboo_mist: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33],
       amber_shrine: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25],
       crimson_pavilion: [293.66, 349.23, 392.0, 415.3, 440.0, 523.25],
-      tidefall: [293.66,349.23,392,440,523.25,587.33],
+      tidefall: [293.66, 349.23, 392, 440, 523.25, 587.33],
+      hollow_bell: [261.63, 277.18, 349.23, 392, 415.3, 523.25],
       silver_moon: [329.63, 392.0, 440.0, 493.88, 587.33, 659.25],
     };
     const phrases: Record<ArenaBiomeId, number[]> = {
@@ -230,7 +233,14 @@ class SoundEngine {
         0, 2, 0, 3, -1, 2, 1, 0, 4, -1, 3, 2, 1, -1, 0, -1, 0, 1, 2, 4, 5, -1, 3, 2, 4, 3, 2, 1, 0, -1, -1,
         -1,
       ],
-      tidefall: [0,-1,3,2,1,-1,0,-1, 4,-1,3,2,1,2,3,-1, 5,4,3,-1,2,-1,1,0, 3,-1,2,1,0,-1,-1,-1],
+      tidefall: [
+        0, -1, 3, 2, 1, -1, 0, -1, 4, -1, 3, 2, 1, 2, 3, -1, 5, 4, 3, -1, 2, -1, 1, 0, 3, -1, 2, 1, 0, -1,
+        -1, -1,
+      ],
+      hollow_bell: [
+        0, -1, -1, 3, 2, -1, 1, -1, 0, -1, -1, 3, 2, -1, 1, -1, 5, -1, 4, 3, -1, -1, 1, -1, 0, -1, -1, -1,
+        1, -1, -1, -1,
+      ],
       silver_moon: [
         5, -1, 4, -1, 2, 3, 4, -1, 3, 2, 1, -1, 2, -1, -1, -1, 0, -1, 1, 3, 4, -1, 5, 4, 3, -1, 2, 1, 0, -1,
         -1, -1,
@@ -255,6 +265,21 @@ class SoundEngine {
       }
       if (mood !== 'calm' && step % 4 === 0) this.strikeTaiko(mood === 'combat' ? 0.081 : 0.114);
     }, intervalMs);
+  }
+
+  public playBell(){
+    const ctx=this.ensureContext();
+    if(!ctx||this.muted||!this.masterGain)return;
+    const now=ctx.currentTime;
+    for(const [frequency,weight,length] of [[196,.1,2.1],[392,.065,1.33],[528,.04,1.72],[790,.03,.72],[1204,.024,.31]]){
+      const part=ctx.createOscillator(),amp=ctx.createGain();
+      part.frequency.value=frequency;
+      amp.gain.setValueAtTime(.0001,now);
+      amp.gain.exponentialRampToValueAtTime(weight,now+.009);
+      amp.gain.exponentialRampToValueAtTime(.0001,now+length);
+      part.connect(amp).connect(this.masterGain);
+      part.start(now);part.stop(now+length);
+    }
   }
 
   public playUiClick() {

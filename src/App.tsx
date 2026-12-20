@@ -1,3 +1,5 @@
+import {ChapterPage} from './components/ChapterPage';
+import {campaignXp,chapterLoot,storyAfter,turnPage} from './game/chapters';
 import { beatSeconds, judgeBeat, timing } from './game/skillTiming';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { clearPathCharges, pathBonus, resolvePaths } from './game/paths';
@@ -49,12 +51,10 @@ import {
   equipGear,
   evaluateResonances,
   evolveBasicSlash,
-  generateCombatRewards,
-  drawScrolls,
   learnScroll,
-  type ScrollId,
   generateMerchantInventory,
   getArenaBiomeForLayer,
+  stanceShield,
   getAscensionDef,
   type ArenaBiomeId,
   getConsumableTotalCount,
@@ -115,7 +115,6 @@ import type {
   ReactionPromptState,
   RelicId,
   ResonanceId,
-  RewardOption,
   RunMapNode,
   RunMapState,
   RunSaveState,
@@ -188,7 +187,8 @@ function defenseTiming(
   return { duration, followUp, parrySeconds, dodgeSeconds };
 }
 
-const harborPreview = new URLSearchParams(location.search).get('arena') === 'tidefall';
+const bellPreview = new URLSearchParams(location.search).get('arena') === 'bell';
+const arenaPreview = bellPreview || new URLSearchParams(location.search).get('arena') === 'tidefall';
 export default function App() {
   const [sceneError,setSceneError]=useState(false);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -198,7 +198,7 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadAppSettings());
   const [metaProgress, setMetaProgress] = useState<MetaProgressState>(() => loadMetaProgress());
   const [savedRun, setSavedRun] = useState<RunSaveState | null>(() => loadSavedRun());
-  const [screen, setScreen] = useState<GameScreen>(harborPreview ? 'training' : 'title');
+  const [screen, setScreen] = useState<GameScreen>(arenaPreview ? 'training' : 'title');
 
   const [player, setPlayer] = useState<PlayerState>(() => createInitialPlayerState());
   const [mapState, setMapState] = useState<RunMapState>(() => createNewRunSave().map);
@@ -223,9 +223,6 @@ export default function App() {
   const [martialArtsInitialTab, setMartialArtsInitialTab] = useState<'arts' | 'meridians' | 'equipment' | 'relics'>('arts');
   const [showCodexModal, setShowCodexModal] = useState(false);
 
-  const [draft, setDraft] = useState<ScrollId[]>([]);
-  const [rewards, setRewards] = useState<RewardOption[]>([]);
-  const [rewardGold, setRewardGold] = useState(0);
   const [merchantListings, setMerchantListings] = useState<MerchantListing[]>([]);
   const [merchantRerolls, setMerchantRerolls] = useState(0);
   const [activeEvent, setActiveEvent] = useState<MysteryEventDef | null>(null);
@@ -233,12 +230,16 @@ export default function App() {
   const [treasureInfo, setTreasureInfo] = useState<{ title: string; detail: string } | null>(null);
 
   // Isolated Training Arena state (never touches active run or meta progress)
-  const [trainingEnemyId, setTrainingEnemyId] = useState<EnemyArchetypeId>(harborPreview ? 'tide_sovereign' : 'bandit_swordsman');
+  const [trainingEnemyId, setTrainingEnemyId] = useState<EnemyArchetypeId>(
+    bellPreview ? 'abbot_shen' : arenaPreview ? 'tide_sovereign' : 'bandit_swordsman',
+  );
   const [trainingPatternIdx, setTrainingPatternIdx] = useState(0);
   const [trainingArtId, setTrainingArtId] = useState<MartialArtId>('basic_slash');
   const [trainingWeaponId, setTrainingWeaponId] = useState<EquipmentId>('iron_jian');
   const [trainingParryBonus, setTrainingParryBonus] = useState(false);
-  const [trainingBiome, setTrainingBiome] = useState<ArenaBiomeId>(harborPreview ? 'tidefall' : 'bamboo_mist');
+  const [trainingBiome, setTrainingBiome] = useState<ArenaBiomeId>(
+    bellPreview ? 'hollow_bell' : arenaPreview ? 'tidefall' : 'bamboo_mist',
+  );
   const [trainingStats, setTrainingStats] = useState<TrainingStats>(INITIAL_TRAINING_STATS);
   const [trainingQte, setTrainingQte] = useState<ActiveQTEState | null>(null);
   const [trainingReaction, setTrainingReaction] = useState<ReactionPromptState | null>(null);
@@ -296,19 +297,20 @@ export default function App() {
   const trainingReactionRef = useRef<{
     active: boolean;
 
-    isUltimate:boolean;
+    interruptible?: boolean;
+    isUltimate: boolean;
     attackName: string;
     isUnparryable: boolean;
     hitIndex: number;
     totalHits: number;
     defendedHits: number;
-    success:boolean;
-    parries:number;
+    success: boolean;
+    parries: number;
     progress: number;
     duration: number;
     followUp: number;
-    parrySeconds:number;
-    dodgeSeconds:number;
+    parrySeconds: number;
+    dodgeSeconds: number;
     parryStart: number;
     parryEnd: number;
     dodgeStart: number;
@@ -359,6 +361,7 @@ export default function App() {
     intent: EnemyIntentType;
     isUnparryable: boolean;
     isDelayed: boolean;
+    interruptible?: boolean;
     isUltimate: boolean;
     animationClip?: MartialArtDef['animationClip'];
     hitIndex: number;
@@ -370,8 +373,8 @@ export default function App() {
     progress: number;
     duration: number;
     followUp: number;
-    parrySeconds:number;
-    dodgeSeconds:number;
+    parrySeconds: number;
+    dodgeSeconds: number;
     parryWindowStart: number;
     parryWindowEnd: number;
     dodgeWindowStart: number;
@@ -468,7 +471,7 @@ export default function App() {
         }
       }
     });
-    if (harborPreview) {
+    if (arenaPreview) {
       engine.setEncounterEnemies([{ uid: 'training_dummy', archetypeId: trainingEnemyIdRef.current }]);
     }
     engineRef.current = engine;
@@ -501,7 +504,7 @@ export default function App() {
 
     const setBiome = (id: ArenaBiomeId, phase2 = false) => {
       soundEngine.setBiomeAmbient(id, phase2);
-      eng.setArenaBiome(id, phase2);
+      eng.setArenaBiome(id, phase2, screen === 'combat' && mapState.bell === 'broken');
     };
     if (screen === 'title' || screen === 'summary') {
       setBiome('bamboo_mist', false);
@@ -515,7 +518,10 @@ export default function App() {
       const node = activeNode;
       const biome = getArenaBiomeForLayer(
         node?.layer ?? mapState.completedNodeIds.length,
-        node?.type === 'boss', node?.encounterEnemyIds?.[0], mapState.totalLayers
+        node?.type === 'boss',
+        node?.encounterEnemyIds?.[0],
+        mapState.totalLayers,
+        mapState.chapter,
       );
       const hasBossPhase2 = enemies.some((e) => e.alive && e.phase === 2);
       setBiome(biome.id, hasBossPhase2 || combatPhase === 'boss_phase2');
@@ -529,12 +535,18 @@ export default function App() {
       }
       soundEngine.setBattleMood(paused ? 'silent' : hasBossPhase2 ? 'enraged' : 'combat');
     } else {
-      const mapBiome = getArenaBiomeForLayer(mapState.completedNodeIds.length, false, undefined, mapState.totalLayers);
+      const mapBiome = getArenaBiomeForLayer(
+        mapState.completedNodeIds.length,
+        false,
+        undefined,
+        mapState.totalLayers,
+        mapState.chapter,
+      );
       setBiome(mapBiome.id, false);
       eng.setCameraMode('map');
       soundEngine.setBattleMood('calm');
     }
-  }, [screen, combatPhase, selectedTargetUid, paused, enemies, activeNode, mapState.completedNodeIds.length, mapState.totalLayers, trainingBiome, Boolean(trainingReaction)]);
+  }, [screen, combatPhase, selectedTargetUid, paused, enemies, activeNode, mapState.completedNodeIds.length, mapState.totalLayers, mapState.chapter, mapState.bell, trainingBiome, Boolean(trainingReaction)]);
 
   const spawnPopup = useCallback(
     (
@@ -625,11 +637,75 @@ export default function App() {
     []
   );
 
+  const finishChronicle = useCallback((progressedPlayer: PlayerState, updatedStats: RunStats) => {
+    const hist = recordRunHistory(metaRef.current, {
+      seed: runSeedRef.current,
+      ascension: runAscensionRef.current,
+      outcome: 'victory',
+      ferry: mapRef.current.ferry,
+      bell: mapRef.current.bell,
+      encountersCleared: updatedStats.encountersCleared,
+      enemiesDefeated: updatedStats.enemiesDefeated,
+      bestParryChain: updatedStats.bestParryChain,
+      cultivationRank: progressedPlayer.cultivationRank,
+      basicEvolution: progressedPlayer.basicEvolution,
+      weaponId: progressedPlayer.equippedGear?.weapon ?? null,
+      relicCount: progressedPlayer.relics.length,
+      martialArtCount: progressedPlayer.acquiredMartialArts.length,
+    });
+    metaRef.current = hist.nextMeta;
+    setMetaProgress(hist.nextMeta);
+    setUnlockedNewAscension(hist.unlockedNewAscension);
+    clearRunSave();
+    setSavedRun(null);
+    setRunOutcome('victory');
+    setScreen('summary');
+  }, []);
+
+  const advanceChapter = (second: boolean) => {
+    const map = mapRef.current;
+    if (!map.story || map.spoils) return;
+    soundEngine.playUiClick();
+    if (map.story === 'aftermath') {
+      finishChronicle(playerRef.current, statsRef.current);
+      return;
+    }
+    if (map.story === 'manifest' || map.story === 'bell') soundEngine.playBell();
+    const next = turnPage(map, second);
+    const p = { ...playerRef.current };
+    if (map.story === 'manifest') p.hp = p.maxHp;
+    if (map.story === 'orders') p.hp = Math.min(p.maxHp, p.hp + Math.ceil(0.45 * p.maxHp));
+    playerRef.current = p;
+    setPlayer(p);
+    mapRef.current = next;
+    setMapState(next);
+    setActiveNode(null);
+    persistProgress(p, next, statsRef.current);
+  };
+
+  const claimSpoils = (p: PlayerState) => {
+    const next = { ...mapRef.current, spoils: undefined };
+    playerRef.current = p;
+    setPlayer(p);
+    mapRef.current = next;
+    setMapState(next);
+    persistProgress(p, next, statsRef.current);
+    engineRef.current?.clearEncounterEnemies();
+    setScreen('map');
+  };
+
   const markNodeCompleted = useCallback(
-    (nodeId: string, nextPlayer: PlayerState, nextStats: RunStats) => {
+    (
+      nodeId: string,
+      nextPlayer: PlayerState,
+      nextStats: RunStats,
+      loot?: ReturnType<typeof chapterLoot>,
+    ) => {
       const curMap = mapRef.current;
       const nextMap: RunMapState = {
         ...curMap,
+        ...loot,
+        story: storyAfter(curMap, curMap.nodes.find((n) => n.id === nodeId)?.layer ?? -1),
         currentNodeId: nodeId,
         completedNodeIds: curMap.completedNodeIds.includes(nodeId)
           ? curMap.completedNodeIds
@@ -640,7 +716,7 @@ export default function App() {
       setMapState(nextMap);
       persistProgress(nextPlayer, nextMap, nextStats);
     },
-    [persistProgress]
+    [persistProgress],
   );
 
   const advanceTurnOrderRef = useRef<(p: PlayerState, foes: EnemyRuntime[]) => void>(() => {});
@@ -881,7 +957,9 @@ export default function App() {
         `${nextEnemy.name} prepares ${pattern.name}${pattern.hits > 1 ? ` (${pattern.hits} hits)` : ''}.`,
       );
 
-      soundEngine.playTelegraphPing();
+      if (activeEnemy.archetypeId === 'abbot_shen' || activeEnemy.archetypeId === 'bell_keeper')
+        soundEngine.playBell();
+      else soundEngine.playTelegraphPing();
 
       setReactionState({
         active: true,
@@ -920,6 +998,7 @@ export default function App() {
         intent: pattern.intent,
         isUnparryable: Boolean(pattern.isUnparryable),
         isDelayed: Boolean(pattern.isDelayed),
+        interruptible: pattern.interruptible,
         isUltimate: Boolean(pattern.isUltimate),
         animationClip: pattern.animationClip,
         hitIndex: 1,
@@ -961,7 +1040,12 @@ export default function App() {
           (sum, f) => sum + ENEMY_TEMPLATES[f.archetypeId].xpReward,
           0
         );
-        const totalGold = goldFromFoes + (node?.type === 'elite' ? 22 : 0);
+        const totalGold =
+          node?.type === 'boss'
+            ? 38
+            : node?.type === 'elite'
+              ? 30
+              : Math.max(8, Math.round(goldFromFoes * 0.42));
 
         const baseAfter: PlayerState = {
           ...nextP,
@@ -977,7 +1061,10 @@ export default function App() {
           ironWillShieldPending: false,
           guardCounterBonus: 0,
         };
-        const { nextPlayer: progressedPlayer, rankedUpTo } = applyCultivationXp(baseAfter, xpFromFoes);
+        const { nextPlayer: progressedPlayer, rankedUpTo } = applyCultivationXp(
+          baseAfter,
+          campaignXp(mapRef.current, node, xpFromFoes),
+        );
         if (rankedUpTo) {
           spawnPopup('player', 'BREAKTHROUGH!', 'cultivation', `${rankedUpTo.name} (+1 MP)`);
         }
@@ -993,41 +1080,13 @@ export default function App() {
         setRunStats(updatedStats);
 
         scheduleCombatTimeout(() => {
-          if (node?.type === 'boss') {
-            const hist = recordRunHistory(metaRef.current, {
-              seed: runSeedRef.current,
-              ascension: runAscensionRef.current,
-              outcome: 'victory',
-              encountersCleared: updatedStats.encountersCleared,
-              enemiesDefeated: updatedStats.enemiesDefeated,
-              bestParryChain: updatedStats.bestParryChain,
-              cultivationRank: progressedPlayer.cultivationRank,
-              basicEvolution: progressedPlayer.basicEvolution,
-              weaponId: progressedPlayer.equippedGear?.weapon ?? null,
-              relicCount: progressedPlayer.relics.length,
-              martialArtCount: progressedPlayer.acquiredMartialArts.length,
-            });
-            metaRef.current = hist.nextMeta;
-            setMetaProgress(hist.nextMeta);
-            setUnlockedNewAscension(hist.unlockedNewAscension);
-            clearRunSave();
-            setSavedRun(null);
-            setRunOutcome('victory');
-            setScreen('summary');
-          } else {
-            if (node) markNodeCompleted(node.id, progressedPlayer, updatedStats);
-            setDraft(drawScrolls(progressedPlayer));
-            setRewardGold(totalGold);
-            setRewards(
-              generateCombatRewards(
-                progressedPlayer,
-                node?.type === 'elite',
-                Math.random,
-                runAscensionRef.current
-              )
-            );
-            setScreen('rewards');
+          if (!node || (node.type === 'boss' && !mapRef.current.chapter)) {
+            finishChronicle(progressedPlayer, updatedStats);
+            return;
           }
+          const loot = chapterLoot(mapRef.current, node, progressedPlayer, totalGold);
+          markNodeCompleted(node.id, progressedPlayer, updatedStats, loot);
+          setScreen('rewards');
         }, 720);
         return;
       }
@@ -1041,6 +1100,8 @@ export default function App() {
           seed: runSeedRef.current,
           ascension: runAscensionRef.current,
           outcome: 'defeat',
+          ferry: mapRef.current.ferry,
+          bell: mapRef.current.bell,
           encountersCleared: statsRef.current.encountersCleared,
           enemiesDefeated: statsRef.current.enemiesDefeated,
           bestParryChain: statsRef.current.bestParryChain,
@@ -1098,7 +1159,7 @@ export default function App() {
         startEnemyTurn(nextTurn.uid, nextP, nextFoes);
       }
     },
-    [clearCombatTimers, markNodeCompleted, scheduleCombatTimeout, spawnPopup, startEnemyTurn, startPlayerTurn]
+    [clearCombatTimers, finishChronicle, markNodeCompleted, scheduleCombatTimeout, spawnPopup, startEnemyTurn, startPlayerTurn]
   );
 
   advanceTurnOrderRef.current = advanceTurnOrder;
@@ -1109,9 +1170,19 @@ export default function App() {
         ? node.encounterEnemyIds
         : (['bandit_swordsman'] as const);
       const foes = archetypes.map((id, idx) =>
-        buildEnemyRuntime(id, idx, `enemy_${idx}_${id}`, node.layer, runAscensionRef.current)
+        buildEnemyRuntime(
+          id,
+          idx,
+          `enemy_${idx}_${id}`,
+          node.layer + (mapRef.current.chapter === 2 ? 5 : 0),
+          runAscensionRef.current,
+        ),
       );
 
+      if (mapRef.current.bell === 'broken')
+        foes.forEach((foe) => {
+          foe.silencedBell = true;
+        });
       archetypes.forEach((id) => recordMetaDiscovery({ enemy: id }));
 
       const startAp = Math.min(
@@ -1120,9 +1191,11 @@ export default function App() {
           getPlayerStartApBonus(currentPlayer) +
           (hasMeridian(currentPlayer, 'leg_swallow_feint') ? 1 : 0)
       );
-      const startQi = hasMeridian(currentPlayer, 'dantian_qi_cycle')
-        ? Math.min(currentPlayer.maxQi, 2)
-        : 0;
+      const startQi = Math.min(
+        currentPlayer.maxQi,
+        (hasMeridian(currentPlayer, 'dantian_qi_cycle') ? 2 : 0) +
+          (node.type === 'boss' && mapRef.current.bell === 'entrusted' ? 2 : 0),
+      );
       const startShield =
         currentPlayer.equippedGear?.armor === 'iron_scale_brigandine' ? 10 : 0;
 
@@ -1531,7 +1604,13 @@ export default function App() {
 
       const speedMult = getAnimSpeedScale(animSpeedRef.current);
       engineRef.current?.setCameraMode('combat_attack', sess.targetUid);
-      const motion = engineRef.current?.performArt(sk, sess.targetUid);
+      const motion = engineRef.current?.performArt(sk, sess.targetUid, sk.accentHex, isPerfect);
+      if (sess.totalHits)
+        spawnPopup(
+          'player',
+          isPerfect ? 'PERFECT' : goodRatio + perfRatio > 0 ? 'GOOD' : 'MISS',
+          isPerfect ? 'parry' : 'dodge',
+        );
       const impactDelay = motion?.impactMs ?? 590 * speedMult;
       scheduleCombatTimeout(() => {
         engineRef.current?.skillImpact(sk, sess.targetUid);
@@ -1618,8 +1697,7 @@ export default function App() {
       // Defensive stance skill (Flowing Water) resolves immediately
       if (sk.isDefensive) {
         phaseRef.current = 'resolving';
-        const upgraded = curP.upgradedMartialArts.includes(sk.id);
-        const shieldGain = Math.round((sk.grantShield ?? 20) * (upgraded ? 1.25 : 1.0));
+        const shieldGain = stanceShield(curP, sk);
         const path = pathBonus(curP, sk);
         let nextPlayer: PlayerState = {
           ...resolvePaths(curP, sk, path),
@@ -1868,6 +1946,13 @@ export default function App() {
       if (inParry) {
         sess.responded = 'parry';
         sess.parriedCount += 1;
+        if (
+          sess.interruptible ||
+          (playerRef.current.flowingWaterActive && playerRef.current.waterStyle === 'current')
+        ) {
+          sess.totalHits = sess.hitIndex;
+          setReactionState((prev) => ({ ...prev, totalHits: sess.hitIndex }));
+        }
         parriedSinceLastTurnRef.current = true;
 
         const center = (sess.parryWindowStart + sess.parryWindowEnd) * 0.5;
@@ -2069,7 +2154,7 @@ export default function App() {
   const playTrainingArt = useCallback((art: MartialArtDef, isPerfect = false) => {
     const weapon = EQUIPMENT[trainingWeaponRef.current].weaponClass ?? 'jian';
     const accent = art.id === 'basic_slash' ? WEAPON_CLASSES[weapon].accentHex : art.accentHex;
-    const motion = engineRef.current?.performArt(art, 'training_dummy', accent);
+    const motion = engineRef.current?.performArt(art, 'training_dummy', accent, isPerfect);
     scheduleCombatTimeout(() => {
       engineRef.current?.skillImpact(art, art.isDefensive ? 'player' : 'training_dummy');
       if (!art.isDefensive) {
@@ -2097,6 +2182,7 @@ export default function App() {
         const qte = qteSessionRef.current;
         if (qte && qte.active) {
           qte.progress += dt / beatSeconds(animSpeedRef.current);
+          engineRef.current?.windArt(qte.skill, qte.progress, qte.hitsDone);
           if (qte.progress >= 1.0) {
             qte.hitsDone += 1;
             if (qte.hitsDone >= qte.totalHits) {
@@ -2236,7 +2322,11 @@ export default function App() {
                   damageType: 'slash',
                 });
                 const curP = counterRelic.player;
-                const fwCounterMult = curP.flowingWaterActive ? 1.45 : 1.0;
+                const fwCounterMult = curP.flowingWaterActive
+                  ? curP.waterStyle === 'current'
+                    ? 2
+                    : 1.45
+                  : 1.0;
                 const jianCounterMult =
                   curP.equippedGear?.weapon === 'heaven_splitting_jian' ? 1.1 : 1.0;
                 const counterDmg =
@@ -2290,6 +2380,11 @@ export default function App() {
         const tQte = trainingQteRef.current;
         if (tQte && tQte.active) {
           tQte.progress += dt / beatSeconds(animSpeedRef.current);
+          engineRef.current?.windArt(
+            ALL_MARTIAL_ARTS[trainingArtIdRef.current],
+            tQte.progress,
+            tQte.hitsDone,
+          );
           if (tQte.progress >= 1.0) {
             tQte.hitsDone += 1;
             if (tQte.hitsDone >= tQte.totalHits) {
@@ -2420,10 +2515,10 @@ export default function App() {
     setTrainingReaction(null);
     setTrainingBusy(false);
     engineRef.current?.clearEncounterEnemies();
-    if (harborPreview) {
+    if (arenaPreview) {
       const url = new URL(location.href);
       url.searchParams.delete('arena');
-      history.replaceState(null,'',url);
+      history.replaceState(null, '', url);
     }
     setScreen('title');
   }, [clearCombatTimers]);
@@ -2456,7 +2551,8 @@ export default function App() {
     else if (isGood) tQte.goodHits += 1;
 
     const isFinished = tQte.hitsDone + 1 >= tQte.totalHits;
-    if (isFinished) playTrainingArt(ALL_MARTIAL_ARTS[trainingArtIdRef.current], isPerfect);
+    if (isFinished)
+      playTrainingArt(ALL_MARTIAL_ARTS[trainingArtIdRef.current], tQte.perfectHits === tQte.totalHits);
     if (isPerfect) soundEngine.playParrySuccess(true);
     else if (isGood) soundEngine.playUiClick();
     else soundEngine.playEnemyHit();
@@ -2533,7 +2629,10 @@ export default function App() {
 
     if (inWindow) {
       tReact.success = true;
-      if (isParryAttempt) tReact.parries++;
+      if (isParryAttempt) {
+        tReact.parries++;
+        if (tReact.interruptible) tReact.totalHits = tReact.hitIndex;
+      }
       tReact.defendedHits += 1;
       engineRef.current?.triggerPlayerAction(isParryAttempt ? 'parry' : 'dodge');
       if (isParryAttempt) soundEngine.playParrySuccess(isPerfect);
@@ -2649,6 +2748,7 @@ export default function App() {
     trainingReactionRef.current = {
       active: true,
 
+      interruptible: pat.interruptible,
       isUltimate: Boolean(pat.isUltimate),
       attackName: pat.name,
       isUnparryable: Boolean(pat.isUnparryable),
@@ -2801,7 +2901,7 @@ export default function App() {
     setRunStats(savedRun.stats);
     setActiveNode(null);
     engineRef.current?.clearEncounterEnemies();
-    setScreen('map');
+    setScreen(savedRun.map.spoils ? 'rewards' : 'map');
   };
 
   const handleSaveAndExitToTitle = () => {
@@ -2862,7 +2962,7 @@ export default function App() {
     }
   };
 
-  const merchantRerollCost = 20 + merchantRerolls * 10;
+  const merchantRerollCost = merchantRerolls ? Infinity : 32;
 
   return (
     <div className="relative w-screen h-dvh overflow-hidden bg-[#06080b] text-[#ede7da] select-none">
@@ -2925,7 +3025,8 @@ export default function App() {
         />
       )}
 
-      {screen === 'map' && (
+      {screen==='map' && mapState.story && <ChapterPage key={mapState.story} map={mapState} onTurn={advanceChapter}/>}
+      {screen === 'map' && !mapState.story && (
         <InkMapScreen
           player={player}
           map={mapState}
@@ -2981,40 +3082,31 @@ export default function App() {
         />
       )}
 
-      {screen === 'rewards' && (
+      {screen === 'rewards' && mapState.spoils && (
         <RewardModal
-          goldEarned={rewardGold}
+          goldEarned={mapState.spoils.gold}
           player={player}
-          draft={draft}
+          draft={mapState.spoils.draft}
+          rewards={mapState.spoils.rewards}
           onDraft={(id, replace) => {
             soundEngine.playUiClick();
-            if (id && draft.includes(id)) {
-              const next = learnScroll(playerRef.current, id, replace);
+            if (id && mapState.spoils?.draft.includes(id)) {
               recordMetaDiscovery({ martialArt: id });
-              playerRef.current = next;
-              setPlayer(next);
-              persistProgress(next, mapRef.current, statsRef.current);
+              claimSpoils(learnScroll(playerRef.current, id, replace));
+            } else if (!id) {
+              statsRef.current = { ...statsRef.current, goldEarned: statsRef.current.goldEarned + 10 };
+              setRunStats(statsRef.current);
+              claimSpoils({ ...playerRef.current, gold: playerRef.current.gold + 10 });
             }
-            setDraft([]);
           }}
-          rewards={rewards}
           onPickReward={(rew) => {
             soundEngine.playUiClick();
-            const nextP = applyRewardChoice(playerRef.current, rew);
             if (rew.martialArtId) recordMetaDiscovery({ martialArt: rew.martialArtId });
             if (rew.relicId) recordMetaDiscovery({ relic: rew.relicId });
             if (rew.equipmentId) recordMetaDiscovery({ equipment: rew.equipmentId });
-            playerRef.current = nextP;
-            setPlayer(nextP);
-            persistProgress(nextP, mapRef.current, statsRef.current);
-            engineRef.current?.clearEncounterEnemies();
-            setScreen('map');
+            claimSpoils(applyRewardChoice(playerRef.current, rew));
           }}
-          onSkip={() => {
-            soundEngine.playUiClick();
-            engineRef.current?.clearEncounterEnemies();
-            setScreen('map');
-          }}
+          onSkip={() => claimSpoils(playerRef.current)}
         />
       )}
 
@@ -3120,12 +3212,12 @@ export default function App() {
             if (activeNode) markNodeCompleted(activeNode.id, nextP, statsRef.current);
             setScreen('map');
           }}
-          onUpgradeSkill={(artId) => {
+          onUpgradeSkill={(artId,form) => {
             soundEngine.playParrySuccess(true);
             const cur = playerRef.current;
             const nextP = cur.upgradedMartialArts.includes(artId)
               ? cur
-              : { ...cur, upgradedMartialArts: [...cur.upgradedMartialArts, artId] };
+              : { ...cur, waterStyle:form??cur.waterStyle,upgradedMartialArts: [...cur.upgradedMartialArts, artId] };
             playerRef.current = nextP;
             setPlayer(nextP);
             if (activeNode) markNodeCompleted(activeNode.id, nextP, statsRef.current);
@@ -3186,6 +3278,12 @@ export default function App() {
           }}
           onContinue={() => {
             soundEngine.playUiClick();
+            if(activeNode && eventResolution?.chooseScroll){
+              const loot=chapterLoot(mapRef.current,activeNode,playerRef.current,0);
+              markNodeCompleted(activeNode.id,playerRef.current,statsRef.current,loot);
+              setScreen('rewards');
+              return;
+            }
             if (activeNode) markNodeCompleted(activeNode.id, playerRef.current, statsRef.current);
             setScreen('map');
           }}
@@ -3269,7 +3367,7 @@ export default function App() {
         />
       )}
 
-      {screen === 'map' && player.pendingBreakthroughs > 0 && (
+      {screen === 'map' && !mapState.story && player.pendingBreakthroughs > 0 && (
         <BreakthroughModal
           key={player.pendingBreakthroughs}
           player={player}
@@ -3355,7 +3453,7 @@ export default function App() {
                   const hist = recordRunHistory(metaRef.current, {
                     seed: runSeedRef.current,
                     ascension: runAscensionRef.current,
-                    outcome: 'defeat',
+                    outcome: 'defeat', ferry:mapRef.current.ferry,bell:mapRef.current.bell,
                     encountersCleared: statsRef.current.encountersCleared,
                     enemiesDefeated: statsRef.current.enemiesDefeated,
                     bestParryChain: statsRef.current.bestParryChain,

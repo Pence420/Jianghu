@@ -298,6 +298,19 @@ export function drawFighter(
       path(`M${tail} -2 H${shaft ? 106 : 17}`, '', trim, 1.2);
       for (let i = tail; i < 10; i += 6) path(`M${i} -2 l3 4`, '', i < tail + 15 ? trim : shade, 1.2);
       disk(tail, 0, 4, trim, ink);
+      if (id === 'bell_keeper' || id === 'abbot_shen') {
+        local([id === 'bell_keeper' ? -23 : 85, 0], -angle + 12 * flutter, () => {
+          path('M0 0 V18 M-2 5 L2 11 -2 14', '', trim, 2);
+          disk(0, 35, 4, light, ink);
+          path(
+            'M-14 33 Q-9 29 -9 21 Q0 9 9 21 Q9 29 14 33Z',
+            grad(-14, 24, 14, 24, shade, trim, sash),
+            ink,
+            2,
+          );
+          path('M-9 24H9 M-12 30H12', '', trim, 1.5);
+        });
+      }
       if (w === 'bow') {
         path(
           'M-16 -48 Q14 -42 5 -26 L11 0 5 26 Q14 42 -16 48 L-3 35 -5 27 0 0 -5 -27 -3 -35Z',
@@ -581,6 +594,20 @@ export function drawFighter(
         );
       disk(-4, -32, 4, boot, gold, 1);
       path('M-13 -8 Q-11 12 6 16 L15 12', '', trim, 1);
+    } else if (id === 'abbot_shen') {
+      path('M-25 1 L-26 -28 -17 -21 -12 -38 0 -25 11 -42 17 -19 24 -23 18 -1 Q2 -12 -25 1Z', sash, trim, 2);
+      gem(3, -15, 1.5);
+      path('M-6 8 Q8 12 16 7 Q15 41 -11 52 L-5 34 -18 39 Q-5 24 -6 8Z', hair, ink, 1.5);
+      for (let j = -4; j < 6; j++) disk(j * 6 - 2, 22 - j * j * 0.52, 4, boot, trim, 1);
+    } else if (id === 'bell_keeper') {
+      path('M-27 13 Q-32 -38 5 -36 L23 -11 15 1 4 -10 -7 0 -14 20Z', cloth, ink, 2);
+      path('M-12 1 L18 -4 13 16 2 22 -7 15Z', shade, trim, 1.3);
+      path('M-5 3 L13 0 5 6Z', light);
+      ribbon([-19, -12], 76, 16, 8, sash, 1);
+    } else if (id === 'reed_lancer') {
+      path('M-32 -2 L-4 -34 36 -6 Q6 1 -32 -2Z', shade, trim, 2);
+      path('M-20 -6L-4 -30 20 -7Z', cloth);
+      ribbon([-16, -12], 85, 17, 10, sash, 1);
     } else if (sovereign) {
       for (const m of [-1, 1])
         local(

@@ -86,6 +86,20 @@ const BIOME_PALETTES: Record<ArenaBiomeId, BiomePalette> = {
     lanternInt: 3.3,
     enrage: 0.45,
   },
+  hollow_bell: {
+    bg: 0x271928,
+    fogDensity: 0.021,
+    hemiSky: 0xeca684,
+    hemiGround: 0x201726,
+    hemiInt: 0.75,
+    keyColor: 0xffcb88,
+    keyInt: 1.55,
+    rimColor: 0xed6362,
+    rimInt: 1.2,
+    lanternColor: 0xff5e2d,
+    lanternInt: 3,
+    enrage: 0.13,
+  },
   tidefall: {
     bg: 0x132341,
     fogDensity: 0.013,
@@ -181,6 +195,8 @@ interface QiLightningBolt {
 }
 
 interface ActorMotionState {
+  reverse?: boolean;
+  recoil?: number;
   strikeIndex?: number;
   homePos: THREE.Vector3;
   targetPos: THREE.Vector3;
@@ -308,6 +324,7 @@ export class SceneEngine {
   private graphicsQuality: GraphicsQuality;
   private fastMode = false;
   private animationSpeed: AnimationSpeed = 1;
+  private brokenBell = false;
   private activeBiome: ArenaBiomeId = 'bamboo_mist';
   private biomePhase2Override = false;
   private tmpColor = new THREE.Color();
@@ -832,7 +849,8 @@ export class SceneEngine {
     }
   }
 
-  public setArenaBiome(biome: ArenaBiomeId, phase2Enrage = false) {
+  public setArenaBiome(biome: ArenaBiomeId, phase2Enrage = false, brokenBell = false) {
+    this.brokenBell = brokenBell;
     this.activeBiome = biome;
     this.biomePhase2Override = phase2Enrage;
   }
@@ -850,6 +868,7 @@ export class SceneEngine {
     this.comboImpacts.length = 0;
     this.performanceShot = undefined;
     this.playerMotion.phase = 'idle';
+    this.playerMotion.reverse = false;
     this.playerMotion.timer = 0;
     this.playerMotion.dodgeOffset = 0;
     this.playerRig.root.position.copy(this.playerMotion.homePos);
@@ -970,10 +989,28 @@ export class SceneEngine {
   private performanceShot?: {
     until: number;
     ranged: boolean;
+    contact: number;
+    speed: number;
+    cinematic: boolean;
   };
   private weaponClass: WeaponClass = 'jian';
 
-  public performArt(art: MartialArtDef, targetUid: string, accent = art.accentHex) {
+  public windArt(art: MartialArtDef, t: number, beat: number) {
+    const rig = this.playerRig;
+    const clip = art.animationClip;
+    const action = rig.anim.actions.get(clip);
+    if (!action || this.playerMotion.phase !== 'idle') return;
+    if (rig.anim.currentClip !== clip) rig.anim.play(clip, 0.08, 0);
+    action.setEffectiveTimeScale(0);
+    const beats = strikeBeats(clip);
+    const span = beats[Math.min(beat, beats.length - 1)];
+    const start = beats[beat - 1] ?? 0;
+    action.time =
+      action.getClip().duration *
+      (start + (span - start) * (0.12 + 0.54 * THREE.MathUtils.smoothstep(t, 0, 0.75)));
+  }
+
+  public performArt(art: MartialArtDef, targetUid: string, accent = art.accentHex, perfect = false) {
     const speed = this.getSpeedMultiplier();
     const m = this.playerMotion;
     const target = this.enemyMotions.get(targetUid)?.homePos ?? new THREE.Vector3(0, 0, -3.45);
@@ -1006,7 +1043,21 @@ export class SceneEngine {
     }));
     const contact = (ranged ? 0 : approach) + duration * beats[beats.length - 1] + flight;
     const finish = ranged ? Math.max(duration, contact) : approach + duration + 0.28 / speed;
-    this.performanceShot = { until: this.elapsed + finish, ranged };
+    this.performanceShot = {
+      until: this.elapsed + finish,
+      ranged,
+      contact: this.elapsed + contact,
+      speed,
+      cinematic: perfect && art.category === 'ultimate',
+    };
+    if (art.id === 'azure_dragon_slash') this.ink.travel(m.homePos.z, target.z, this.elapsed, contact);
+    if (art.id === 'crimson_lotus')
+      this.ink.embers(
+        m.homePos.z,
+        target.z,
+        this.elapsed + approach + duration * beats[0],
+        duration * (beats[1] - beats[0]),
+      );
     rig.root.lookAt(target.x, 0, target.z);
     this.playerTrail.mat.color.set(accent);
     this.playerTrail.activeTimer =
@@ -1130,7 +1181,23 @@ export class SceneEngine {
     action.setEffectiveTimeScale(0);
     const contact = clip === 'heavy_sword_attack' ? 0.56 : clip === 'counterattack' ? 0.38 : 0.5;
     const duration = action.getClip().duration;
-    const pose = beat.isRanged ? Math.min(0.8, t * 0.8) : contact * (0.68 * t + 0.32 * t ** 4);
+    let pose = beat.isRanged ? Math.min(0.8, t * 0.8) : contact * (0.68 * t + 0.32 * t ** 4);
+    if (
+      (rig.archetype === 'reed_lancer' ||
+        rig.archetype === 'abbot_shen' ||
+        rig.archetype === 'bell_keeper') &&
+      beat.duration > 1.24 &&
+      !beat.isRanged
+    ) {
+      // Sell a false start, settle, then commit on the normal parry clock.
+      pose =
+        contact *
+        (t < 0.36
+          ? (0.46 * t) / 0.36
+          : t < 0.61
+            ? 0.46 - (0.19 * (t - 0.36)) / 0.25
+            : 0.27 + 0.73 * ((t - 0.61) / 0.39) ** 2);
+    }
     action.time = duration * pose;
     rig.root.position.lerpVectors(
       motion.approachFrom!,
@@ -1156,13 +1223,17 @@ export class SceneEngine {
     }
     if (t >= 1) {
       const motif =
-        rig.archetype === 'tide_sovereign'
-          ? 'breaker'
-          : rig.archetype === 'lantern_wraith'
-            ? 'lantern'
-            : rig.archetype === 'reef_sentinel'
-              ? 'trident'
-              : null;
+        rig.archetype === 'abbot_shen' || rig.archetype === 'bell_keeper'
+          ? 'toll'
+          : rig.archetype === 'reed_lancer'
+            ? 'heavenly_gale_thrust'
+            : rig.archetype === 'tide_sovereign'
+              ? 'breaker'
+              : rig.archetype === 'lantern_wraith'
+                ? 'lantern'
+                : rig.archetype === 'reef_sentinel'
+                  ? 'trident'
+                  : null;
       if (motif)
         this.ink.strike(motif, this.playerMotion.homePos.z, this.elapsed, this.getSpeedMultiplier());
       if (beat.isUltimate) {
@@ -1232,6 +1303,9 @@ export class SceneEngine {
   public skillImpact(art: MartialArtDef, uid: string) {
     const point = art.isDefensive ? this.playerMotion.homePos : this.enemyMotions.get(uid)?.homePos;
     if (!point) return;
+    const foe = this.enemyMotions.get(uid);
+    if (foe && !art.isDefensive && art.qteCount) foe.recoil = art.category === 'ultimate' ? 0.36 : 0.17;
+    if (this.performanceShot?.cinematic) this.hitstopTimer = 0.102;
     this.ink.strike(art.id, point.z, this.elapsed, this.getSpeedMultiplier());
     this.skills.burst(art, point, this.getSpeedMultiplier());
     if (art.id === 'crimson_lotus') this.spawnInkDroplets(point.x, 0.36, point.z, '#ff7134', 42, 1.7);
@@ -1413,6 +1487,15 @@ export class SceneEngine {
       }
     } else if (m.phase === 'strike') {
       m.timer += dt;
+      if (isPlayer && m.pendingClip === 'blood_moon_flurry') {
+        const phase = m.timer / m.strikeDur;
+        const cross = THREE.MathUtils.smoothstep(phase, 0.26, 0.47);
+        const behind = Math.max(-4.07, m.targetPos.z - (this.weaponClass === 'qiang' ? 2.29 : 1.61) - 1.17);
+        m.reverse = phase > 0.395;
+        rig.root.position.z = THREE.MathUtils.lerp(m.targetPos.z, behind, cross);
+        rig.root.position.y = 0.23 * Math.sin(cross * Math.PI);
+        if (phase >= 1) m.targetPos.copy(rig.root.position);
+      }
       if (m.timer >= m.strikeDur) {
         m.phase = 'return';
         m.timer = 0;
@@ -1423,6 +1506,7 @@ export class SceneEngine {
       const t = Math.min(1, m.timer / m.returnDur);
       const ease = t * t * (3 - 2 * t);
       rig.root.position.lerpVectors(m.targetPos, m.homePos, ease);
+      if (m.reverse && t > 0.53) m.reverse = false;
       if (t >= 1) {
         m.phase = 'idle';
         m.timer = 0;
@@ -1439,6 +1523,10 @@ export class SceneEngine {
       );
     }
 
+    if (m.recoil) {
+      m.recoil = Math.max(0, m.recoil - dt);
+      if (m.phase === 'idle') rig.root.position.z -= m.recoil * 1.25;
+    }
     rig.root.visible = this.stage.visible;
     if (rig.root.visible) rig.paint(this.elapsed, this.weaponClass, m);
 
@@ -1474,19 +1562,24 @@ export class SceneEngine {
           : this.cameraMode === 'combat_enemy'
             ? 0.31
             : 0;
+      const follow = shot?.cinematic
+        ? Math.max(0, 1 - Math.abs(this.elapsed - shot.contact) * shot.speed * 2.2)
+        : 0;
       this.stage.update(
         this.camera.aspect,
         this.activeBiome,
         this.elapsed,
         dt,
         this.shakeIntensity,
-        track,
+        track + follow * (this.playerRig.root.position.z - 0.49) * 0.33,
         this.biomePhase2Override,
         this.inspection === 1
           ? this.playerMotion.homePos.z
           : this.inspection === 2
             ? this.enemyMotions.values().next().value?.homePos.z
             : undefined,
+        follow,
+        this.brokenBell,
       );
     } else this.world.update(this.elapsed, dt);
     this.skills.tick(dt);

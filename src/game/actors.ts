@@ -7,6 +7,7 @@ import type { ProceduralTextureSet } from './textures';
 import type { WeaponClass } from './types';
 
 interface Appearance {
+  reverse?: boolean;
   strikeIndex?: number;
   phase: string;
   hitFlash: number;
@@ -133,7 +134,7 @@ export function createSpriteRig(
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height * 0.875);
     const s = 1.5 * scale;
-    ctx.scale(hero ? s : -s, s);
+    ctx.scale(hero && !m.reverse ? s : -s, s);
     const { base, tip } = drawFighter(ctx, archetype, weapon, frame, time + offset, m.phase2);
     ctx.restore();
     weaponBaseMarker.position.set(0, -base[1], base[0]).multiplyScalar(scale / 100);

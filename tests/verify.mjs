@@ -22,7 +22,7 @@ import { heroLane, lane, laneZ } from '../src/game/inkStage.ts';
 
 // The sheet renderer must cover every encounter and keep the original damage beat.
 assert.deepEqual(Object.keys(cast).sort(), ['player', ...Object.keys(ENEMY_TEMPLATES)].sort());
-assert.deepEqual(Object.keys(cast).filter(id=>!roster[id]).sort(),['lantern_wraith','reef_sentinel','tide_sovereign']);
+assert.deepEqual(Object.keys(cast).filter(id=>!roster[id]).sort(),['abbot_shen','bell_keeper','lantern_wraith','reed_lancer','reef_sentinel','tide_sovereign']);
 for (const art of Object.values(ALL_MARTIAL_ARTS)) {
   const beats = strikeBeats(art.animationClip);
   assert.equal(beats.length, art.hits, art.name);
@@ -242,7 +242,7 @@ for (const [id, {weapon}] of Object.entries(cast)) {
   for(let seed=0;seed<120;seed++){
     const map = generateAct1Map(seed);
     assert.deepEqual(map,generateAct1Map(seed));
-    assert.equal(map.totalLayers,9);
+    assert.equal(map.totalLayers,10);
     let reachable=map.nodes.filter(n=>n.layer===0);
     for(let depth=0;depth<map.totalLayers;depth++){
       const layer=map.nodes.filter(n=>n.layer===depth);
@@ -252,8 +252,9 @@ for (const [id, {weapon}] of Object.entries(cast)) {
           assert.equal(getArenaBiomeForLayer(depth).id,'tidefall');
           assert(n.encounterEnemyIds.includes('lantern_wraith'));
         }
-        if(depth===7)assert.equal(n.nextIds.length,2);
-        if(depth===8){
+        if(depth===7 || depth===8)assert.equal(n.nextIds.length,1);
+        if(depth>=8){
+          assert.equal(n.encounterEnemyIds[0]==='tide_sovereign',depth===8);
           assert.equal(n.type,'boss');
           const id=n.encounterEnemyIds[0];
           finals.add(id);
@@ -276,4 +277,118 @@ for (const [id, {weapon}] of Object.entries(cast)) {
     assert.equal(loadSavedRun(),null,'Incomplete maps must not crash the title');
   } finally { delete globalThis.window }
   console.log('Verified Tidefall over 120 seeds, three boss routes, phase changes and incomplete-save recovery.');
+}
+
+{
+  const { chapterLoot, storyAfter, turnPage, offersScroll, campaignXp } = await import(
+    '../src/game/chapters.ts'
+  );
+  const {
+    getReachableNodeIds,
+    createNewRunSave,
+    applyRewardChoice,
+    getEnemyPatternById,
+    stanceShield,
+    getArenaBiomeForLayer,
+    generateMerchantInventory,
+    resolveMysteryEventChoice,
+    loadSavedRun,
+  } = await import('../src/game/rogueliteEngine.ts');
+  for (const freed of [true, false]) {
+    const { map, player } = createNewRunSave(73);
+    assert.equal(map.story, 'arrival');
+    assert.equal(storyAfter(map, 5), 'ferry');
+    assert.equal(storyAfter(map, 8), 'orders');
+    const ferry = turnPage({ ...map, story: 'ferry' }, !freed);
+    const chapter = turnPage({ ...ferry, story: storyAfter(ferry, 9) });
+    assert.equal(chapter.chapter, 2);
+    assert.equal(chapter.ferry, freed ? 'freed' : 'seized');
+    assert.equal(chapter.story, 'ward');
+    assert.equal(
+      chapter.nodes.find((n) => n.layer === 1 && n.type !== 'merchant').type,
+      freed ? 'meditation' : 'treasure',
+    );
+    assert.equal(chapter.nodes.find((n) => n.layer === 4).encounterEnemyIds.length, freed ? 2 : 1);
+    let roots = getReachableNodeIds(chapter);
+    for (let i = 0; i < chapter.totalLayers; i++) {
+      const layer = chapter.nodes.filter((n) => n.layer === i);
+      assert.deepEqual(
+        roots,
+        layer.map((n) => n.id),
+      );
+      for (const n of layer) {
+        for (const enemy of n.encounterEnemyIds) assert(ENEMY_TEMPLATES[enemy]);
+        if (i === 6) assert.deepEqual(n.encounterEnemyIds, ['abbot_shen']);
+        else assert(n.nextIds.length > 0);
+      }
+      roots = layer[0].nextIds;
+    }
+    assert.equal(storyAfter(chapter, 2), 'echo');
+    for (const broken of [true, false]) {
+      const chosen = turnPage({ ...chapter, story: storyAfter(chapter, 4) }, !broken);
+      assert.equal(chosen.bell, broken ? 'broken' : 'entrusted');
+      assert.equal(storyAfter(chosen, 6), 'aftermath');
+      for (const phase of [1, 2]) {
+        const shen = { ...buildEnemyRuntime('abbot_shen', 0, 'b'), silencedBell: broken, phase };
+        assert.equal(getEnemyPatternById(shen, 'shen_echo').hits, broken ? 1 : 2);
+      }
+    }
+    for (const n of map.nodes.filter((n) => n.type === 'combat' || n.type === 'elite')) {
+      const { draft, rewards } = chapterLoot(map, n, player, 9, () => 0.8).spoils;
+      assert.equal(draft.length, offersScroll(map, n) ? 2 : 0);
+      assert.equal(rewards.length, 0);
+    }
+    const { spoils } = chapterLoot({ ...map, dryOffers: 2 }, map.nodes[0], player, 9, () => 0.11);
+    assert(spoils.draft.some((id) => ['crescent_sword_qi', 'flowing_water', 'thunder_palm'].includes(id)));
+    const water = learnScroll(player, 'flowing_water');
+    const victory = chapterLoot(
+      map,
+      map.nodes.find((n) => n.layer === 8),
+      water,
+      38,
+    ).spoils;
+    assert.equal(victory.draft.length, 0);
+    assert(victory.rewards.some((r) => r.martialArtId === 'azure_dragon_slash'));
+    const pool = applyRewardChoice(
+      water,
+      victory.rewards.find((r) => r.uid === 'pool'),
+    );
+    assert.equal(pool.waterStyle, 'pool');
+    assert.equal(stanceShield(pool, ALL_MARTIAL_ARTS.flowing_water), 32);
+    assert.equal(getArenaBiomeForLayer(6, true, 'abbot_shen', 7, chapter.chapter).id, 'hollow_bell');
+    assert.equal(
+      applyRewardChoice(
+        pool,
+        victory.rewards.find((r) => r.uid === 'current'),
+      ).waterStyle,
+      'pool',
+    );
+    assert.equal(generateMerchantInventory(player).filter((l) => l.martialArtId).length, 1);
+    assert.equal(campaignXp(map, map.nodes[0], 50), 24);
+    for (const [event, option] of [
+      ['cracked_stele', 'study_stance'],
+      ['bamboo_duelist', 'cross_blades'],
+    ]) {
+      const { nextPlayer, resolution } = resolveMysteryEventChoice(event, option, player);
+      assert(resolution.chooseScroll);
+      assert.equal(nextPlayer.acquiredMartialArts.length, 0);
+    }
+    const save = createNewRunSave(73);
+    save.map = { ...chapter, spoils, story: 'bell' };
+    globalThis.window = { localStorage: { getItem: () => JSON.stringify(save) } };
+    try {
+      assert.deepEqual(loadSavedRun().map, save.map);
+      save.map.spoils = {};
+      assert.equal(loadSavedRun(), null);
+      save.map = map;
+      delete save.map.chapter;
+      delete save.map.story;
+      assert(loadSavedRun(), 'Unversioned chapter metadata remains optional');
+    } finally {
+      delete globalThis.window;
+    }
+  }
+  console.log(
+    'Verified both ferry routes, four ending combinations, echo counts, limited loot and pending save data.',
+  );
 }
