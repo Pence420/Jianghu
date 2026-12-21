@@ -1,18 +1,9 @@
-import React, { useState } from 'react';
-import {
-  BookOpen,
-  Dices,
-  Lock,
-  Play,
-  RotateCcw,
-  SlidersHorizontal,
-  Swords,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Dices, Keyboard, Lock, Volume2, VolumeX } from 'lucide-react';
 import { ASCENSION_MODIFIERS } from '../game/data';
-import type { AnimationSpeed, AppSettings, MetaProgressState, RunSaveState } from '../game/types';
-import { CornerOrnaments, HairlineDivider } from './ClairFrame';
+import { soundEngine } from '../game/audio';
+import type { AppSettings, MetaProgressState, RunSaveState } from '../game/types';
+import './title.css';
 
 interface TitleScreenProps {
   savedRun: RunSaveState | null;
@@ -25,6 +16,75 @@ interface TitleScreenProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
 }
 
+type Page = 'home' | 'expedition' | 'replace' | 'settings' | 'controls';
+const chapterNames = ['Tidefall Harbor', 'The Hollow Bell', 'The Vermilion Court'];
+const controls = [
+  ['A', 'Basic slash'],
+  ['W', 'Martial arts'],
+  ['I', 'Items'],
+  ['G', 'Guard'],
+  ['Tab', 'Switch target'],
+  ['X', 'Execute'],
+  ['E', 'Parry'],
+  ['Space', 'Dodge / time a skill'],
+  ['Esc', 'Back / pause'],
+];
+
+const marks = {
+  resume: 'M3 20L11 12M6 12L11 17M2 17L6 21M9 13L17 5L22 3L20 8L12 16M19 12Q22 19 15 21M4 12Q2 3 12 3L15 4',
+  journey: 'M2 18L9 7L14 14L17 10L23 19L2 19M6 12L9 13L11 11M13 7A3 3 0 1 1 19 7M2 21H17',
+  training:
+    'M4 20L20 4M19 4L22 2L21 6L8 18M4 14L10 20M2 18L6 22M10 9L5 4L2 2L3 6L8 11M13 15L20 22M16 13L22 20M14 20L20 14M18 22L22 18',
+  codex:
+    'M5 3H19Q22 3 22 7H18M5 3Q8 3 8 7H2Q2 3 5 3M5 7V17M18 3V19Q18 22 15 22H5Q2 22 2 17H13Q13 22 16 22M9 10H15M9 13H14',
+  settings:
+    'M10 2H14L15 5L17 6L20 5L22 9L20 11V13L22 15L20 19L17 18L15 19L14 22H10L9 19L7 18L4 19L2 15L4 13V11L2 9L4 5L7 6L9 5ZM8 12A4 4 0 1 0 16 12A4 4 0 1 0 8 12Z',
+};
+function Emblem({ id }: { id: keyof typeof marks }) {
+  return (
+    <svg
+      className="pass-icon"
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      fill="none"
+      strokeWidth="1.45"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    >
+      <path d={marks[id]} />
+    </svg>
+  );
+}
+
+// Only the leaves move. The painted landscape stays still behind the text.
+function AutumnWind() {
+  return (
+    <div className="pass-wind" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            left: 32 + ((i * 47) % 84) + '%',
+            animationDuration: 12 + (i % 5) * 3 + 's',
+            animationDelay: -i * 3.75 + 's',
+          }}
+        >
+          <svg
+            viewBox="0 0 36 32"
+            style={{ width: 9 + ((i * 13) % 24) + 'px', animationDuration: 3 + (i % 4) + 's' }}
+          >
+            <path
+              fill={i % 2 ? '#982419' : '#c23520'}
+              d="M16 25L4 24L9 22L0 15L11 17L5 6L16 13L20 0L23 13L34 8L27 18L36 17L20 25L13 32Z"
+            />
+          </svg>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   savedRun,
   settings,
@@ -35,233 +95,313 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenCodex,
   onUpdateSettings,
 }) => {
-  const canContinue = Boolean(savedRun && savedRun.active && savedRun.outcome === 'ongoing');
-  const [seedInput, setSeedInput] = useState('');
-  const [ascension, setAscension] = useState(0);
-
-  const selectedAsc = ASCENSION_MODIFIERS[Math.min(ascension, ASCENSION_MODIFIERS.length - 1)];
-
-  const handleStart = () => {
-    const cleaned = seedInput.trim();
-    const parsed = cleaned ? parseInt(cleaned.replace(/\D/g, ''), 10) : NaN;
-    onStartNewRun(Number.isFinite(parsed) && parsed > 0 ? parsed : undefined, ascension);
+  const save = savedRun?.active && savedRun.outcome === 'ongoing' ? savedRun : null;
+  const [page, setPage] = useState<Page>('home');
+  const [seed, setSeed] = useState('');
+  const [tier, setTier] = useState(0);
+  const [selected, setSelected] = useState(0);
+  const current = ASCENSION_MODIFIERS[tier];
+  const root = useRef<HTMLElement>(null);
+  const home = page === 'home';
+  const beforeControls = useRef<Page>('home');
+  const back = () =>
+    setPage(page === 'controls' ? beforeControls.current : page === 'replace' ? 'expedition' : 'home');
+  const toggleControls = () => {
+    if (page === 'controls') return back();
+    beforeControls.current = page;
+    setPage('controls');
   };
+  const start = () => onStartNewRun(Number(seed) || undefined, tier);
+  const menu = [
+    ...(save ? [{ id: 'resume', label: 'Resume Run', action: onContinueRun } as const] : []),
+    { id: 'journey', label: 'New Expedition', action: () => setPage('expedition') },
+    { id: 'training', label: 'Training Arena', action: onOpenTraining },
+    { id: 'codex', label: 'Codex & History', action: onOpenCodex },
+    { id: 'settings', label: 'Settings', action: () => setPage('settings') },
+  ] as const;
 
-  const handleRandomSeed = () => {
-    setSeedInput(String(Math.floor(100_000 + Math.random() * 899_999)));
-  };
+  useEffect(() => {
+    const el = root.current!;
+    const focus =
+      el.querySelector<HTMLElement>('[data-initial]') ?? el.querySelector<HTMLElement>('.pass-back');
+    focus?.focus({ preventScroll: true });
+    el.scrollTop = 0;
+    function navigate(e: KeyboardEvent) {
+      if (e.altKey || e.metaKey || e.ctrlKey || document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape' && page !== 'home') {
+        e.preventDefault();
+        back();
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const row = document.activeElement?.closest('.pass-setting,.pass-tiers');
+        if (!row) return;
+        const options = Array.from(row.querySelectorAll<HTMLButtonElement>('button:enabled'));
+        const index = options.indexOf(document.activeElement as HTMLButtonElement);
+        if (index === -1) return;
+        e.preventDefault();
+        const next = options[(index + (e.key === 'ArrowRight' ? 1 : -1) + options.length) % options.length];
+        next.focus();
+        next.click();
+        return;
+      }
+      if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+      const choices = Array.from(
+        el.querySelectorAll<HTMLElement>(
+          page === 'home' ? 'nav button' : 'section button:enabled, section input',
+        ),
+      );
+      if (!choices.length) return;
+      e.preventDefault();
+      const index = choices.indexOf(document.activeElement as HTMLElement);
+      const next =
+        index < 0
+          ? e.key === 'ArrowDown'
+            ? 0
+            : choices.length - 1
+          : (index + (e.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length;
+      choices[next].focus();
+    }
+    window.addEventListener('keydown', navigate);
+    return () => window.removeEventListener('keydown', navigate);
+  }, [page]);
 
-  return (
-    <div className="pointer-events-auto absolute inset-0 z-20 overflow-y-auto overflow-x-hidden flex flex-col justify-between p-5 sm:p-9 bg-gradient-to-r from-[#07090d]/88 via-[#07090d]/48 to-transparent">
-      {/* Top Settings Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs tracking-wider text-[#9d9589]">
-          I　Tidefall Harbor　·　II　The Hollow Bell　·　III　The Vermilion Court
-        </div>
+  const record = save && (
+    <span
+      className="pass-record"
+      title={'Seed #' + save.seed + ' · ' + save.map.completedNodeIds.length + ' cleared'}
+    >
+      {save.map.chapter ? chapterNames[save.map.chapter - 1] : 'Mountain Sect'} · {save.player.hp}/
+      {save.player.maxHp} HP · A{save.ascensionLevel ?? 0}
+    </span>
+  );
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center border border-[#cbb06a]/30 bg-[#0b0e14]/92 p-0.5">
-            {(['low', 'medium', 'high'] as const).map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => onUpdateSettings({ graphicsQuality: q })}
-                className={`px-2.5 py-1 text-xs capitalize transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  settings.graphicsQuality === q
-                    ? 'bg-[#cbb06a] text-[#090c10] font-semibold'
-                    : 'text-[#b5aea2] hover:text-[#f2ece1]'
-                }`}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center border border-[#cbb06a]/30 bg-[#0b0e14]/92 p-0.5">
-            {([1, 1.5, 2] as AnimationSpeed[]).map((spd) => (
-              <button
-                key={spd}
-                type="button"
-                onClick={() => onUpdateSettings({ animationSpeed: spd, fastMode: spd > 1 })}
-                className={`px-2 py-1 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  settings.animationSpeed === spd
-                    ? 'bg-[#76ab9d] text-[#090c10] font-semibold'
-                    : 'text-[#b5aea2] hover:text-[#f2ece1]'
-                }`}
-              >
-                {spd}x
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onUpdateSettings({ showDebug: !settings.showDebug })}
-            className={`flex items-center gap-1.5 border px-3 py-1.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              settings.showDebug
-                ? 'border-[#cbb06a]/70 bg-[#1c1810] text-[#f3dfaa]'
-                : 'border-[#cbb06a]/30 bg-[#0b0e14]/92 text-[#b5aea2] hover:text-[#f2ece1]'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Stats</span>
+  const setting = (
+    label: string,
+    values: readonly string[],
+    value: string,
+    set: (option: string) => void,
+  ) => (
+    <div className="pass-setting" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div>
+        {values.map((v) => (
+          <button type="button" key={v} aria-pressed={v === value} onClick={() => set(v)}>
+            {v}
           </button>
-
-          <button
-            type="button"
-            onClick={() => onUpdateSettings({ muted: !settings.muted })}
-            aria-label={settings.muted ? 'Unmute audio' : 'Mute audio'}
-            className="flex items-center gap-1.5 border border-[#cbb06a]/30 bg-[#0b0e14]/92 px-3 py-1.5 text-xs text-[#b5aea2] hover:text-[#f2ece1] cursor-pointer"
-          >
-            {settings.muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Main Left Editorial Anchor */}
-      <div className="my-auto max-w-xl">
-        <div className="relative border border-[#cbb06a]/35 bg-[#090c11]/92 p-6 sm:p-8 clair-chamfer">
-          <CornerOrnaments tone="brass" size={14} />
-
-          <p className="text-xs tracking-[0.22em] text-[#cbb06a] mb-2">
-            Single-Character Turn-Based Wuxia Roguelite
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-wide text-[#f2ece1] leading-none">
-            Jianghu Obscura
-          </h1>
-          <p className="mt-3 text-sm text-[#b8b0a3] leading-relaxed">
-            Ascend the mist-shrouded ruins as wandering swordsman{' '}
-            <strong className="text-[#f2ece1] font-medium">Lin Feng</strong>. Master timed strikes,
-            parries, meridians, and ancient relics to challenge the rulers of the mountain and the sea.
-          </p>
-
-          {/* Seed & Ascension Controls */}
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 border border-[#cbb06a]/22 bg-[#101319]/90 p-3">
-            <div>
-              <label className="block text-[10px] uppercase tracking-[0.18em] text-[#a79c84] mb-1">
-                Expedition Seed (optional)
-              </label>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  value={seedInput}
-                  onChange={(e) => setSeedInput(e.target.value)}
-                  placeholder="Random"
-                  maxLength={7}
-                  className="w-full border border-[#cbb06a]/30 bg-[#0b0e13] px-2.5 py-1.5 text-xs font-mono-tabular text-[#f2ece1] placeholder:text-[#6f685c] focus:outline-none focus:border-[#cbb06a]"
-                />
-                <button
-                  type="button"
-                  onClick={handleRandomSeed}
-                  title="Generate random seed"
-                  className="border border-[#cbb06a]/35 bg-[#161410] hover:border-[#cbb06a] p-1.5 text-[#e5ca87] cursor-pointer"
-                >
-                  <Dices className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[10px] uppercase tracking-[0.18em] text-[#a79c84] mb-1">
-                Ascension ({meta.ascensionUnlocked > 0 ? `0–${meta.ascensionUnlocked} Unlocked` : 'Win to Unlock'})
-              </label>
-              <div className="flex items-center gap-1">
-                {ASCENSION_MODIFIERS.map((mod) => {
-                  const locked = mod.level > meta.ascensionUnlocked;
-                  const active = ascension === mod.level;
-                  return (
-                    <button
-                      key={mod.level}
-                      type="button"
-                      disabled={locked}
-                      onClick={() => setAscension(mod.level)}
-                      title={locked ? 'Victory on previous Ascension unlocks this tier' : mod.summary}
-                      className={`flex-1 flex items-center justify-center gap-0.5 border py-1.5 text-xs font-mono-tabular transition-colors ${
-                        active
-                          ? 'border-[#e5ca87] bg-[#cbb06a] text-[#090c10] font-bold cursor-pointer'
-                          : locked
-                          ? 'border-white/10 bg-[#0b0d11] text-[#5e584e] cursor-not-allowed'
-                          : 'border-[#cbb06a]/30 bg-[#12161d] text-[#d6cebc] hover:border-[#cbb06a] cursor-pointer'
-                      }`}
-                    >
-                      {locked ? <Lock className="w-3 h-3" /> : mod.level}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="sm:col-span-2 text-[11px] text-[#a9a08f] leading-snug">
-              <span className="text-[#e5ca87]">{selectedAsc.name}:</span> {selectedAsc.summary}
-            </div>
-          </div>
-
-          <HairlineDivider tone="brass" className="my-5" />
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {canContinue && (
-              <button
-                type="button"
-                onClick={onContinueRun}
-                className="flex items-center gap-2 border border-[#cbb06a] bg-[#cbb06a] px-5 py-2.5 text-sm font-semibold text-[#0a0d12] hover:bg-[#e5ca87] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Play className="w-4 h-4" />
-                <span>Resume Run</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleStart}
-              className={`flex items-center gap-2 border px-5 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                canContinue
-                  ? 'border-[#cbb06a]/60 bg-[#13171e] text-[#f2ece1] hover:border-[#cbb06a]'
-                  : 'border-[#cbb06a] bg-[#cbb06a] text-[#0a0d12] hover:bg-[#e5ca87]'
-              }`}
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>{canContinue ? 'New Run' : 'Begin Expedition'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenTraining}
-              className="flex items-center gap-1.5 border border-[#76ab9d]/55 bg-[#101a18] hover:border-[#82bec9] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#bfe9de] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Swords className="w-3.5 h-3.5" />
-              <span>Training</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenCodex}
-              className="flex items-center gap-1.5 border border-[#cbb06a]/38 bg-[#12141a] hover:border-[#cbb06a]/80 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#e5ca87] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Codex</span>
-            </button>
-          </div>
-
-          {canContinue && savedRun && (
-            <div className="mt-3.5 text-xs text-[#9e9689] font-mono-tabular">
-              Saved Run: Seed #{savedRun.seed} · A{savedRun.ascensionLevel ?? 0} ·{' '}
-              {savedRun.player.hp}/{savedRun.player.maxHp} HP ·{' '}
-              {savedRun.map.chapter===3?"III":savedRun.map.chapter===2?"II":"I"} · {savedRun.map.completedNodeIds.length} Cleared
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Compact Controls Guide */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#cbb06a]/20 pt-3 text-xs text-[#a49c8f]">
-        <div>
-          Combat: <span className="text-[#f2ece1]">Space</span> Match the gold ring / Dodge ·{' '}
-          <span className="text-[#e5ca87]">E</span> Parry ·{' '}
-          <span className="text-[#f09ba2]">X</span> Execute ·{' '}
-          <span className="text-[#76ab9d]">G</span> Guard
-        </div>
-        <div>Auto-Saves After Every Node · {meta.victories} Victories Recorded</div>
+        ))}
       </div>
     </div>
   );
-};
 
+  return (
+    <main
+      className="ink-pass"
+      ref={root}
+      data-home={home}
+      onClickCapture={(e) => {
+        if ((e.target as Element).closest('button:not([data-launch])')) {
+          soundEngine.unlockAndStartAmbient();
+          soundEngine.playUiClick();
+        }
+      }}
+    >
+      <div className="pass-art" aria-hidden="true" />
+      <AutumnWind />
+      <div className="pass-layout">
+        {home ? (
+          <div className="pass-home">
+            <h1 aria-label="Jianghu Obscura">
+              <img src="/assets/jianghu.svg" alt="Jianghu" draggable={false} />
+              <span>Obscura</span>
+            </h1>
+            <nav aria-label="Main menu">
+              {menu.map(({ id, label, action }, i) => (
+                <button
+                  type="button"
+                  key={id}
+                  data-initial={i === selected ? '' : undefined}
+                  data-launch={id === 'training' || id === 'resume' ? '' : undefined}
+                  data-selected={selected === i}
+                  onFocus={() => setSelected(i)}
+                  onPointerMove={(e) => {
+                    if (e.pointerType === 'mouse' && document.activeElement !== e.currentTarget)
+                      e.currentTarget.focus({ preventScroll: true });
+                  }}
+                  onClick={action}
+                >
+                  <Emblem id={id} />
+                  <span>
+                    {label}
+                    {id === 'resume' && record}
+                  </span>
+                  <i aria-hidden="true" />
+                </button>
+              ))}
+            </nav>
+          </div>
+        ) : (
+          <section className="pass-sheet" key={page}>
+            <button className="pass-back" onClick={back}>
+              <ArrowLeft size={18} /> Back <kbd>Esc</kbd>
+            </button>
+            <h2>
+              {
+                {
+                  expedition: 'New Expedition',
+                  replace: 'Replace this run?',
+                  settings: 'Settings',
+                  controls: 'Combat Controls',
+                }[page]
+              }
+            </h2>
+            {page === 'expedition' && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (save) setPage('replace');
+                  else start();
+                }}
+              >
+                <label htmlFor="expedition-seed">
+                  Expedition seed <small>Optional</small>
+                </label>
+                <div className="pass-seed">
+                  <input
+                    id="expedition-seed"
+                    inputMode="numeric"
+                    placeholder="Random"
+                    maxLength={7}
+                    value={seed}
+                    onChange={(e) => setSeed(e.target.value.replace(/\D/g, ''))}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Generate random seed"
+                    onClick={() => setSeed(String(Math.floor(100000 + Math.random() * 900000)))}
+                  >
+                    <Dices size={21} />
+                  </button>
+                </div>
+                <fieldset>
+                  <legend>
+                    Ascension{' '}
+                    <small>
+                      {meta.ascensionUnlocked === 0
+                        ? 'Win to unlock higher tiers'
+                        : 'Tier ' + meta.ascensionUnlocked + ' unlocked'}
+                    </small>
+                  </legend>
+                  <div className="pass-tiers">
+                    {ASCENSION_MODIFIERS.map(({ level, summary }) => {
+                      const locked = level > meta.ascensionUnlocked;
+                      return (
+                        <button
+                          key={level}
+                          type="button"
+                          disabled={locked}
+                          aria-pressed={tier === level}
+                          title={locked ? 'Complete the previous ascension to unlock' : summary}
+                          onClick={() => setTier(level)}
+                        >
+                          {locked && <Lock size={13} />} {['0', 'I', 'II', 'III'][level]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                <p aria-live="polite">
+                  <strong>{current.name}</strong>
+                  {current.summary}
+                </p>
+                <button
+                  type="submit"
+                  data-launch={save ? undefined : ''}
+                  className="pass-action"
+                  data-initial
+                >
+                  Begin Expedition <ArrowRight size={22} />
+                </button>
+              </form>
+            )}
+            {page === 'replace' && save && (
+              <>
+                <p>
+                  <strong>
+                    Seed #{save.seed} · {save.map.completedNodeIds.length} cleared
+                  </strong>
+                  {record}
+                </p>
+                <p>
+                  Starting over will erase this expedition. Your codex and unlocked ascensions will stay.
+                </p>
+                <button className="pass-action" data-launch onClick={start}>
+                  Replace &amp; begin <ArrowRight size={22} />
+                </button>
+                <button
+                  className="pass-keep"
+                  data-initial
+                  onClick={() => {
+                    setSelected(0);
+                    setPage('home');
+                  }}
+                >
+                  Keep current run
+                </button>
+              </>
+            )}
+            {page === 'settings' && (
+              <>
+                {setting('Graphics', ['low', 'medium', 'high'], settings.graphicsQuality, (option) =>
+                  onUpdateSettings({ graphicsQuality: option as AppSettings['graphicsQuality'] }),
+                )}
+                {setting('Battle speed', ['1×', '1.5×', '2×'], settings.animationSpeed + '×', (option) =>
+                  onUpdateSettings({ animationSpeed: parseFloat(option) as AppSettings['animationSpeed'] }),
+                )}
+                {setting('Sound', ['on', 'off'], settings.muted ? 'off' : 'on', (option) =>
+                  onUpdateSettings({ muted: option === 'off' }),
+                )}
+                {setting('Performance stats', ['on', 'off'], settings.showDebug ? 'on' : 'off', (option) =>
+                  onUpdateSettings({ showDebug: option === 'on' }),
+                )}
+                <button className="pass-action" onClick={back}>
+                  <Check size={20} /> Done
+                </button>
+              </>
+            )}
+            {page === 'controls' && (
+              <dl>
+                {controls.map(([key, action]) => (
+                  <div key={key}>
+                    <dt>{action}</dt>
+                    <dd>
+                      <kbd>{key}</kbd>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+        )}
+        <footer>
+          <div className="pass-hints">
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select
+          </div>
+          <div className="pass-tools">
+            <button onClick={toggleControls}>
+              <Keyboard size={20} />
+              {page === 'controls' ? 'Return' : 'Controls'}
+            </button>
+            <button
+              aria-label={settings.muted ? 'Unmute audio' : 'Mute audio'}
+              onClick={() => onUpdateSettings({ muted: !settings.muted })}
+            >
+              {settings.muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+            </button>
+          </div>
+        </footer>
+      </div>
+    </main>
+  );
+};

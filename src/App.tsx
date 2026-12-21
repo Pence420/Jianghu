@@ -490,6 +490,7 @@ export default function App() {
       soundEngine.setBiomeAmbient(id, phase2);
       eng.setArenaBiome(id, phase2, screen === 'combat' && mapState.bell === 'broken');
     };
+    eng.titleCovered = screen === 'title';
     if (screen === 'title' || screen === 'summary') {
       setBiome('bamboo_mist', false);
       eng.setCameraMode('title');
@@ -2977,7 +2978,7 @@ export default function App() {
         <a href="?canvas=1" className="mt-3 text-[#ffde99] underline">Open in Canvas mode</a>
         <button className="border p-3 mt-3" onClick={()=>window.location.reload()}>Retry</button>
       </div>}
-      {settings.showDebug && (
+      {settings.showDebug && screen !== 'title' && (
         <PerfDebugOverlay
           metrics={perfMetrics}
           quality={settings.graphicsQuality}

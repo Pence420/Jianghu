@@ -858,6 +858,9 @@ export class SceneEngine {
     this.onEnemyClickCb = cb;
   }
 
+  // A full-screen painting covers the stage in the main menu.
+  public titleCovered = false;
+
   public setCameraMode(mode: CameraMode, focusEnemyUid: string | null = null) {
     this.cameraMode = mode;
     if (focusEnemyUid !== undefined) {
@@ -1843,6 +1846,10 @@ export class SceneEngine {
     const renderFrame = () => {
       if (this.disposed) return;
       this.clock.update();
+      if (this.titleCovered) {
+        this.frameId = requestAnimationFrame(tick);
+        return;
+      }
       const rawDt = this.clock.getDelta();
       const dt = Math.min(rawDt, this.isSoftwareGl ? 0.1 : 0.05);
 

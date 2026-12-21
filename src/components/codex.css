@@ -1,0 +1,200 @@
+.ink-archive {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(92vw, 1100px);
+  height: min(84vh, 760px);
+  max-height: none;
+  background: none;
+  color: #f6ead4;
+  pointer-events: auto;
+  font-size: clamp(13px, 1.08vw, 16px);
+}
+.ink-archive::backdrop {
+  background: #090705b8;
+  backdrop-filter: blur(6px);
+}
+.archive-book {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #171512;
+  border: 1px solid #caa4668f;
+  box-shadow: inset 0 0 70px #0007;
+}
+.ink-archive header,
+.ink-archive header h2,
+.ink-archive nav button,
+.archive-heading {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+.ink-archive header {
+  padding: 1.15em 1.7em;
+  border-bottom: 1px solid #b8976359;
+}
+.ink-archive h2,
+.archive-heading,
+.ink-archive h3 {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  line-height: 1.25;
+}
+.ink-archive h2 {
+  font-size: 1.8em;
+  margin-right: auto;
+}
+.ink-archive header h2 {
+  gap: 0.55em;
+}
+.ink-archive header span,
+.ink-archive small {
+  color: #daba87;
+  font-size: 0.86em;
+  font-variant-numeric: tabular-nums;
+}
+.ink-archive button {
+  cursor: pointer;
+}
+.ink-archive svg {
+  flex: none;
+  color: #daba87;
+}
+.ink-archive button:hover svg,
+.ink-archive nav button:hover {
+  color: #fff7e6;
+}
+.ink-archive :focus-visible {
+  outline: 1px solid #f8d698;
+  outline-offset: -2px;
+}
+.ink-archive header button {
+  padding: 0.65em;
+}
+.archive-pages {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.ink-archive nav {
+  padding: 1.4em 1em;
+  width: 26%;
+  min-width: 225px;
+  overflow: auto;
+  border-right: 1px solid #b8976345;
+}
+.ink-archive nav button {
+  width: 100%;
+  padding: 0.1em 1em;
+  height: clamp(43px, 7vh, 64px);
+  color: #dfd2bd;
+  text-align: left;
+  gap: 0.7em;
+}
+.ink-archive nav small {
+  margin-left: auto;
+}
+.ink-archive nav button:last-child {
+  border-top: 1px solid #b8976338;
+  margin-top: 1em;
+}
+.ink-archive nav button[aria-pressed='true'] {
+  background: url('/assets/vermilion-stroke.svg') center/100% 110% no-repeat;
+  color: white;
+}
+.ink-archive nav button[aria-pressed='true']:focus-visible {
+  outline: none;
+}
+.ink-archive section {
+  flex: 1;
+  overflow: auto;
+  padding: 1.65em 2.25em;
+  scrollbar-color: #98764a #100f0d;
+  background:
+    linear-gradient(165deg, #100e0bfe 12%, #110f0deb 72%, #100d0adb),
+    url('/assets/ink-pass.webp') 68% center/cover;
+}
+.archive-heading {
+  font-size: 1.65em;
+  justify-content: space-between;
+  padding-bottom: 0.65em;
+  border-bottom: 1px solid #b8976359;
+}
+.archive-heading small {
+  font: 0.55em var(--font-sans);
+}
+.ink-archive article {
+  display: flex;
+  gap: 1.25em;
+  padding: 1.35em 0;
+  border-bottom: 1px solid #b8976336;
+}
+.ink-archive article:last-child {
+  border: none;
+}
+.ink-archive article .fighter-seal {
+  flex: 0 0 5.6em;
+  align-self: flex-start;
+}
+.ink-archive article small {
+  text-transform: capitalize;
+}
+.ink-archive h3 {
+  font-size: 1.36em;
+  color: #ffedcf;
+  margin-bottom: 0.22em;
+}
+.ink-archive p {
+  line-height: 1.65;
+  margin-top: 0.58em;
+  font-size: 0.95em;
+  color: #d4c8b4;
+}
+.ink-archive em {
+  font-style: normal;
+  color: #f6a497;
+}
+.ink-archive .archive-stats {
+  color: #9dcbbe;
+  font-size: 0.9em;
+}
+.archive-empty {
+  height: 100%;
+  min-height: 170px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+}
+.archive-empty h3 {
+  font-size: 1.9em;
+  margin-top: 0.6em;
+}
+.archive-empty p {
+  max-width: 32ch;
+}
+@media (max-width: 760px) {
+  .ink-archive header span {
+    display: none;
+  }
+  .archive-pages {
+    flex-direction: column;
+  }
+  .ink-archive nav {
+    display: flex;
+    min-height: 58px;
+    width: 100%;
+    padding: 0.4em;
+  }
+  .ink-archive nav button {
+    white-space: nowrap;
+  }
+  .ink-archive nav button:last-child {
+    margin-top: 0;
+    border: none;
+  }
+  .ink-archive section {
+    padding: 1em;
+  }
+}
