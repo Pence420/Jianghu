@@ -2516,7 +2516,7 @@ export function createInitialPlayerState(): PlayerState {
     cultivationXp: 0,
     cultivationXpNext: CULTIVATION_RANKS[1].xpRequired,
     pendingBreakthroughs: 0,
-    paths: [], lastArt: null, jadeReady: false, mirrorReady: false,
+    paths: [], lastArt: null, artChain: [], jadeReady: false, mirrorReady: false,
     meridianPoints: 0,
     unlockedMeridians: [],
     parryWindowBonus: 0,

@@ -427,6 +427,7 @@ export interface PlayerState {
   pendingBreakthroughs: number;
   paths: BreakthroughChoice['id'][];
   lastArt: MartialArtId | null;
+  artChain: readonly MartialArtId[];
   jadeReady: boolean;
   mirrorReady: boolean;
   meridianPoints: number;

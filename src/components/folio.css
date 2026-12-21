@@ -551,3 +551,14 @@
     animation: none;
   }
 }
+.swap-owned {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 1em;
+  gap: 0.6em;
+  background: #ebd1aa85;
+  border-bottom: 1px solid var(--line);
+}
+.swap-owned small {
+  grid-column: 1/-1;
+}

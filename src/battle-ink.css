@@ -460,3 +460,38 @@
     font-size: 10px;
   }
 }
+
+.battle-stage .chain-meter {
+  color: #ffe095;
+  font-weight: 700;
+}
+.hand-header {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 28px);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  background: #19120ef5;
+  border: 1px solid #bc9867;
+}
+.technique-hand .hand-header .hand-back {
+  border: 0;
+}
+.chain-hint {
+  padding: 0 0.9em;
+  border-left: 1px solid #ce9a5c77;
+  color: #ffd68a;
+  font:
+    14px Georgia,
+    serif;
+}
+.battle-stage .technique[data-finisher='true'] {
+  border-color: #ffcb76;
+  box-shadow: 0 0 11px #ffb93480;
+}
+.battle-stage .technique[data-finisher='true'] .card-bonus {
+  background: #9a2f1b;
+  color: #fff0c7;
+}

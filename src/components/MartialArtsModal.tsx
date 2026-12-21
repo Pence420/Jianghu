@@ -1,8 +1,9 @@
 import { waterForms } from '../game/chapters';
-import { paths, pathRank, linkRule } from '../game/paths';
+import { paths, pathRank, linkRule, threefoldRule } from '../game/paths';
 import React, { useState } from 'react';
 import { Check, Lock, X } from 'lucide-react';
 import {
+  ALL_MARTIAL_ARTS,
   BASIC_EVOLUTIONS,
   DAMAGE_TYPE_META,
   EQUIPMENT,
@@ -24,7 +25,7 @@ interface MartialArtsModalProps {
   player: PlayerState;
   canEditLoadout: boolean;
   initialTab?: 'arts' | 'meridians' | 'equipment' | 'relics';
-  onToggleEquip: (artId: MartialArtId) => void;
+  onToggleEquip: (artId: MartialArtId, replace?: MartialArtId) => void;
   onUnlockMeridian: (nodeId: MeridianNodeId) => void;
   onEquipGear: (eqId: EquipmentId) => void;
   onClose: () => void;
@@ -63,6 +64,7 @@ export const MartialArtsModal: React.FC<MartialArtsModalProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<'arts' | 'meridians' | 'equipment' | 'relics' | 'resonance'>(initialTab);
+  const [swapping, setSwapping] = useState<MartialArtId>();
   const rank = getCultivationRankDef(player);
   const basicEvo = BASIC_EVOLUTIONS[player.basicEvolution];
   const xpPct = Math.max(
@@ -131,7 +133,14 @@ export const MartialArtsModal: React.FC<MartialArtsModalProps> = ({
         <>
           <nav aria-label="Profile sections">
             {(Object.keys(tabs) as (keyof typeof tabs)[]).map((id) => (
-              <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+              <button
+                key={id}
+                aria-pressed={tab === id}
+                onClick={() => {
+                  setSwapping(undefined);
+                  setTab(id);
+                }}
+              >
                 {tabs[id]}
                 {id === 'meridians' && points > 0 && <b> +{points}</b>}
               </button>
@@ -162,6 +171,9 @@ export const MartialArtsModal: React.FC<MartialArtsModalProps> = ({
             </article>
             <div className="folio-note">
               <b>Art Link</b> {linkRule}
+              <p>
+                <b>Threefold</b> {threefoldRule}
+              </p>
             </div>
             <h2>
               Martial Arts{' '}
@@ -175,46 +187,78 @@ export const MartialArtsModal: React.FC<MartialArtsModalProps> = ({
                 equipped = arts.includes(id),
                 full = !equipped && arts.length >= 4;
               return (
-                <article className="folio-entry art-line" key={id} data-owned={owned}>
-                  <ScrollArt id={id} />
-                  <div>
-                    <small>
-                      {DAMAGE_TYPE_META[art.damageType].label} · {art.apCost} AP{' '}
-                      {art.qiCost ? ' · ' + art.qiCost + ' Qi' : ''} · {art.strategicRole}
-                    </small>
-                    <h3>
-                      {art.name}
-                      {player.upgradedMartialArts.includes(id) ? ' +' : ''}
-                    </h3>
-                    <p>
-                      {id === 'flowing_water' && player.waterStyle
-                        ? waterForms.find((f) => f.waterStyle === player.waterStyle)?.description
-                        : art.description}
-                    </p>
-                  </div>
-                  {owned ? (
-                    <button
-                      className="seal-btn"
-                      disabled={!canEditLoadout || full}
-                      aria-pressed={equipped}
-                      title={
-                        equipped
-                          ? 'Unequip ' + art.name
-                          : full
-                            ? 'Unequip a technique first'
-                            : 'Equip ' + art.name
-                      }
-                      onClick={() => onToggleEquip(id)}
+                <React.Fragment key={id}>
+                  <article className="folio-entry art-line" data-owned={owned}>
+                    <ScrollArt id={id} />
+                    <div>
+                      <small>
+                        {DAMAGE_TYPE_META[art.damageType].label} · {art.apCost} AP{' '}
+                        {art.qiCost ? ' · ' + art.qiCost + ' Qi' : ''} · {art.strategicRole}
+                      </small>
+                      <h3>
+                        {art.name}
+                        {player.upgradedMartialArts.includes(id) ? ' +' : ''}
+                      </h3>
+                      <p>
+                        {id === 'flowing_water' && player.waterStyle
+                          ? waterForms.find((f) => f.waterStyle === player.waterStyle)?.description
+                          : art.description}
+                      </p>
+                    </div>
+                    {owned ? (
+                      <button
+                        className="seal-btn"
+                        disabled={!canEditLoadout}
+                        aria-pressed={equipped}
+                        title={
+                          equipped
+                            ? 'Unequip ' + art.name
+                            : full
+                              ? 'Choose a slot for ' + art.name
+                              : 'Equip ' + art.name
+                        }
+                        onClick={() => {
+                          if (full) setSwapping(swapping === id ? undefined : id);
+                          else {
+                            setSwapping(undefined);
+                            onToggleEquip(id);
+                          }
+                        }}
+                      >
+                        {equipped ? 'Equipped' : full ? (swapping === id ? 'Cancel' : 'Swap') : 'Equip'}
+                      </button>
+                    ) : (
+                      <small className="locked">
+                        <Lock />
+                        Unlearned
+                      </small>
+                    )}
+                  </article>
+                  {swapping === id && full && canEditLoadout && (
+                    <div
+                      className="swap-owned"
+                      role="group"
+                      aria-label={'Choose a slot for ' + art.name}
+                      ref={(el) => {
+                        el?.scrollIntoView({ block: 'nearest' });
+                      }}
                     >
-                      {equipped ? 'Equipped' : full ? 'Slots full' : 'Equip'}
-                    </button>
-                  ) : (
-                    <small className="locked">
-                      <Lock />
-                      Unlearned
-                    </small>
+                      <small>Replace one active technique with {art.name}</small>
+                      {arts.map((old, i) => (
+                        <button
+                          key={old}
+                          className="seal-btn"
+                          onClick={() => {
+                            onToggleEquip(id, old);
+                            setSwapping(undefined);
+                          }}
+                        >
+                          {i + 1} · {ALL_MARTIAL_ARTS[old].name}
+                        </button>
+                      ))}
+                    </div>
                   )}
-                </article>
+                </React.Fragment>
               );
             })}
           </>

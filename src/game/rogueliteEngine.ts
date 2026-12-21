@@ -937,9 +937,14 @@ export function acquireMartialArt(player: PlayerState, artId: Exclude<MartialArt
   };
 }
 
-export function toggleEquipMartialArt(player: PlayerState, artId: MartialArtId): PlayerState {
+export function toggleEquipMartialArt(player: PlayerState, artId: MartialArtId, replace?: MartialArtId): PlayerState {
   if (artId === 'basic_slash') return player;
   if (!player.acquiredMartialArts.includes(artId)) return player;
+  if (replace) {
+    const slots = player.equippedMartialArts;
+    if (!slots.includes(replace) || slots.includes(artId)) return player;
+    return { ...player, equippedMartialArts: slots.map(id => id === replace ? artId : id) };
+  }
   if (player.equippedMartialArts.includes(artId)) {
     return {
       ...player,
@@ -1576,10 +1581,7 @@ export function learnScroll(player: PlayerState, id: ScrollId, replace?: Martial
   if (player.acquiredMartialArts.includes(id)) return player;
   const learned = acquireMartialArt(player, id);
   if (!replace || player.equippedMartialArts.length < 4) return learned;
-  return {
-    ...learned,
-    equippedMartialArts: player.equippedMartialArts.map((old) => old === replace ? id : old),
-  };
+  return toggleEquipMartialArt(learned, id, replace);
 }
 
 export function generateCombatRewards(
@@ -1744,7 +1746,14 @@ export function generateCombatRewards(
   return options.slice(0, 3);
 }
 
-export function applyRewardChoice(player: PlayerState, reward: RewardOption): PlayerState {
+// Mastery and water forms also use the martial_art category but never occupy a new slot.
+export function rewardSwapId(player: PlayerState, reward: RewardOption): ScrollId | undefined {
+  const id = reward.martialArtId;
+  if (reward.category !== 'martial_art' || reward.upgrade || !id || id === 'basic_slash') return;
+  if (player.equippedMartialArts.length >= 4 && !player.acquiredMartialArts.includes(id)) return id;
+}
+
+export function applyRewardChoice(player: PlayerState, reward: RewardOption, replace?: MartialArtId): PlayerState {
   let next = { ...player };
   if (reward.upgrade) {
     if (
@@ -1759,7 +1768,7 @@ export function applyRewardChoice(player: PlayerState, reward: RewardOption): Pl
     };
   }
   if (reward.category === 'martial_art' && reward.martialArtId && reward.martialArtId !== 'basic_slash') {
-    next = acquireMartialArt(next, reward.martialArtId);
+    next = learnScroll(player, reward.martialArtId, replace);
   } else if (reward.category === 'relic' && reward.relicId) {
     if (!next.relics.includes(reward.relicId)) {
       next = recomputePlayerStats({ ...next, relics: [...next.relics, reward.relicId] });

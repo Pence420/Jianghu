@@ -1606,6 +1606,8 @@ export default function App() {
         );
       const impactDelay = motion?.impactMs ?? 590 * speedMult;
       scheduleCombatTimeout(() => {
+        if (path.finish) spawnPopup('player', 'THREEFOLD', 'parry', '+25% power · +15 posture');
+        else if (path.refund) spawnPopup('player', '+1 AP', 'dodge', 'Threefold · 2/3');
         engineRef.current?.skillImpact(sk, sess.targetUid);
         soundEngine.playElement(sk.damageType);
         const { nextPlayer: pAfter, nextEnemies } = applyDamageToEnemy(
@@ -1690,15 +1692,15 @@ export default function App() {
       // Defensive stance skill (Flowing Water) resolves immediately
       if (sk.isDefensive) {
         phaseRef.current = 'resolving';
-        const shieldGain = stanceShield(curP, sk);
         const path = pathBonus(curP, sk);
-        let nextPlayer: PlayerState = {
-          ...resolvePaths(curP, sk, path),
-          ap: Math.max(0, curP.ap - sk.apCost),
+        const shieldGain = stanceShield(curP, sk);
+        let nextPlayer = resolvePaths({
+          ...curP,
+          ap: curP.ap - sk.apCost,
           qi: Math.min(curP.maxQi, curP.qi + (sk.qiGain ?? 0)),
           shield: curP.shield + shieldGain,
           flowingWaterActive: true,
-        };
+        }, sk, path);
         if (path.momentum) nextPlayer = grantMomentum(nextPlayer, path.momentum);
         if (path.labels) appendLog('system', path.labels);
         playerRef.current = nextPlayer;
@@ -1707,7 +1709,8 @@ export default function App() {
         engineRef.current?.performArt(sk, selectedTargetRef.current ?? '');
         engineRef.current?.skillImpact(sk, 'player');
         soundEngine.playHeal();
-        spawnPopup('player', `+${shieldGain} Shield`, 'dodge', 'Flowing Water');
+        spawnPopup('player', `+${shieldGain + path.shield} Shield`, 'dodge',
+          path.finish ? 'Threefold' : path.refund ? 'Flowing Water · +1 AP' : 'Flowing Water');
         setCombatPhase('resolving');
         scheduleCombatTimeout(() => advanceTurnOrder(nextPlayer, enemiesRef.current), 620);
         return;
@@ -3104,12 +3107,12 @@ export default function App() {
               claimSpoils({ ...playerRef.current, gold: playerRef.current.gold + 10 });
             }
           }}
-          onPickReward={(rew) => {
+          onPickReward={(rew, replace) => {
             soundEngine.playUiClick();
             if (rew.martialArtId) recordMetaDiscovery({ martialArt: rew.martialArtId });
             if (rew.relicId) recordMetaDiscovery({ relic: rew.relicId });
             if (rew.equipmentId) recordMetaDiscovery({ equipment: rew.equipmentId });
-            claimSpoils(applyRewardChoice(playerRef.current, rew));
+            claimSpoils(applyRewardChoice(playerRef.current, rew, replace));
           }}
           onSkip={() => claimSpoils(playerRef.current)}
         />
@@ -3341,9 +3344,9 @@ export default function App() {
           player={player}
           canEditLoadout={screen !== 'combat'}
           initialTab={martialArtsInitialTab}
-          onToggleEquip={(artId) => {
+          onToggleEquip={(artId, replace) => {
             soundEngine.playUiClick();
-            const nextP = toggleEquipMartialArt(playerRef.current, artId);
+            const nextP = toggleEquipMartialArt(playerRef.current, artId, replace);
             playerRef.current = nextP;
             setPlayer(nextP);
             persistProgress(nextP, mapRef.current, statsRef.current);

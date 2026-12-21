@@ -563,3 +563,9 @@
     display: none;
   }
 }
+.swap-scroll > div button em {
+  display: block;
+  font: 12px/1.4 var(--font-sans);
+  color: #744228;
+  margin-top: 3px;
+}

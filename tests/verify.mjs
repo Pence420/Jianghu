@@ -221,6 +221,31 @@ for (const [id, {weapon}] of Object.entries(cast)) {
   assert.equal(pathBonus(spent,lotus,foe).momentum,12);
   assert.equal(pathBonus(cast(spent,BASIC_ATTACK),lotus,foe).momentum,0);
   assert.equal(pathBonus({...spent,...clearPathCharges},lotus,foe).momentum,0);
+  // Recharging with a basic ends a Momentum link, but preserves Threefold.
+  const starter = {...createInitialPlayerState(),ap:1};
+  const first = cast(starter,lotus);
+  const same = cast(first,lotus);
+  assert.deepEqual(same.artChain,[lotus.id]);
+  assert.equal(same.ap,1);
+  const recharge = cast(same,BASIC_ATTACK);
+  assert.equal(pathBonus(recharge,water,foe).momentum,0);
+  const second = cast(recharge,water);
+  assert.equal(second.ap,2);
+  assert.deepEqual(second.artChain,[lotus.id,water.id]);
+  const ready = cast(second,BASIC_ATTACK);
+  assert.equal(ready.ap,2);
+  assert.deepEqual(cast(ready,lotus).artChain,[lotus.id]);
+  const finish = pathBonus(ready,flurry,foe);
+  assert.equal(finish.power,25);
+  assert.equal(finish.posture,15);
+  assert.equal(finish.refund,0);
+  assert(computeDamagePreview(ready,flurry,foe).minDamage>computeDamagePreview(starter,flurry,foe).minDamage);
+  assert.deepEqual(cast(ready,flurry).artChain,[]);
+  const pair = cast(first,flurry);
+  assert.equal(cast(pair,water).shield,starter.shield+18);
+  assert.equal(pathBonus(pair,water,foe).power,0);
+  assert.deepEqual(cast(pair,water).artChain,[]);
+  assert.equal(cast({...first,ap:first.maxAp},flurry).ap,first.maxAp);
   globalThis.window = {localStorage:{getItem:()=>JSON.stringify(save)}};
   try {
     delete save.player.paths;
@@ -228,11 +253,12 @@ for (const [id, {weapon}] of Object.entries(cast)) {
     save.player = {...charged, paths:['unknown',...mixed.paths]};
     const resumed = loadSavedRun().player;
     assert.deepEqual(resumed.paths,mixed.paths);
+    assert.deepEqual(resumed.artChain,[]);
     assert(!resumed.jadeReady && !resumed.mirrorReady && !resumed.lastArt);
   } finally {
     delete globalThis.window;
   }
-  console.log('Verified path stacking, charge consumption, art links, previews and run saves.');
+  console.log('Verified path stacking, charge consumption, Threefold combos, previews and run saves.');
 }
 
 {
@@ -349,6 +375,26 @@ for (const [id, {weapon}] of Object.entries(cast)) {
     ).spoils;
     assert.equal(victory.draft.length, 0);
     assert(victory.rewards.some((r) => r.martialArtId === 'azure_dragon_slash'));
+    const secret = victory.rewards.find(r => r.martialArtId === 'azure_dragon_slash');
+    const full = ['thunder_palm', 'shadow_blade', 'crimson_lotus'].reduce((p,id)=>learnScroll(p,id),water);
+    const slots = full.equippedMartialArts;
+    assert.equal(slots.length,4);
+    for (const old of slots) {
+      const swapped = applyRewardChoice(full,secret,old);
+      assert.deepEqual(swapped.equippedMartialArts,slots.map(id=>id===old?secret.martialArtId:id));
+      assert(swapped.acquiredMartialArts.includes(old));
+      assert.equal(swapped.acquiredMartialArts.length,5);
+    }
+    const stored = applyRewardChoice(full,secret);
+    assert.deepEqual(stored.equippedMartialArts,slots);
+    assert(stored.acquiredMartialArts.includes(secret.martialArtId));
+    const { rewardSwapId, toggleEquipMartialArt } = await import('../src/game/rogueliteEngine.ts');
+    assert.equal(rewardSwapId(full,secret),secret.martialArtId);
+    assert.equal(rewardSwapId(water,secret),undefined);
+    assert.equal(rewardSwapId(stored,secret),undefined);
+    for (const other of victory.rewards.filter(r=>r!==secret)) assert.equal(rewardSwapId(full,other),undefined);
+    assert.equal(toggleEquipMartialArt(stored,secret.martialArtId,slots[1]).equippedMartialArts[1],secret.martialArtId);
+    assert.equal(toggleEquipMartialArt(stored,secret.martialArtId,'basic_slash'),stored);
     const pool = applyRewardChoice(
       water,
       victory.rewards.find((r) => r.uid === 'pool'),
@@ -389,7 +435,7 @@ for (const [id, {weapon}] of Object.entries(cast)) {
     }
   }
   console.log(
-    'Verified both ferry routes, four ending combinations, echo counts, limited loot and pending save data.',
+    'Verified secret art replacements, both ferry routes, four ending combinations, echo counts, limited loot and pending save data.',
   );
 }
 

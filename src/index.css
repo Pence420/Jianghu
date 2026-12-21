@@ -376,9 +376,11 @@
  .desktop-commands:not([data-count="1"]) .technique-hand:has(.technique:nth-child(5)) {
    display:grid;grid-template-columns:repeat(2,11vw);gap:6px;
  }
- .desktop-commands:not([data-count="1"]) .technique-hand:has(.technique:nth-child(5)) .technique {width:auto;rotate:0;padding:5px 3px 4px 13px}
+ .desktop-commands:not([data-count="1"]) .technique-hand:has(.technique:nth-child(5)) .technique {width:auto;rotate:0deg;padding:5px 4px 4px 16px}
  .desktop-commands:not([data-count="1"]) .technique-hand:has(.technique:nth-child(5)) .sigil {display:none}
  .technique-hand .technique>span {font-size:10px}
+ .battle-stage .desktop-commands:not([data-count="1"]) .technique-hand .technique kbd {left:-4px;top:-4px;padding:1px 5px;font-size:12px}
+ .battle-stage .desktop-commands:not([data-count="1"]) .technique-hand .technique:hover {transform:none}
  .technique-hand .technique strong {font-size:12px;overflow-wrap:anywhere;padding:4px 0}
 }
 .technique-hand .sigil {max-height:12vh}
@@ -387,5 +389,5 @@
 .technique-hand .technique {width:min(9vw,152px)}
 .technique-hand .technique:enabled:hover {transform:translateY(-14px) scale(1.07)}
 .hand-back,.empty-hand {padding:8px 15px;background:#081319f5;border:1px solid #bfa567;color:#ffe2a4}
-.hand-back {position:absolute;bottom:calc(100% + 15px);left:50%;translate:-50% 0;white-space:nowrap;cursor:pointer}
+.hand-back {white-space:nowrap;cursor:pointer}
 .empty-hand {width:min(40vw,300px);text-align:center}

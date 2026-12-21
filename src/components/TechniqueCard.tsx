@@ -13,10 +13,22 @@ type CardProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export function TechniqueCard({ entry, artId, shortcut, bonus, angle = 0, children, ...props }: CardProps) {
+  const badge = bonus?.finish
+    ? 'Finisher'
+    : bonus?.refund
+      ? '+1 AP'
+      : bonus?.power
+        ? '+' + bonus.power + '%'
+        : bonus?.posture
+          ? '+' + bonus.posture + ' Post.'
+          : bonus?.link
+            ? 'Link +12'
+            : null;
   return (
     <button
       type="button"
       className="technique"
+      data-finisher={bonus?.finish}
       title={bonus?.labels ? entry.description + ' · ' + bonus.labels : entry.description}
       style={
         { '--tone': artId ? pigment(artId) : entry.accentHex, '--angle': angle + 'deg' } as CSSProperties
@@ -25,15 +37,7 @@ export function TechniqueCard({ entry, artId, shortcut, bonus, angle = 0, childr
     >
       {shortcut && <kbd>{shortcut}</kbd>}
       <div className="sigil">{artId ? <ScrollArt id={artId} /> : <FlaskRound size={30} />}</div>
-      {bonus?.labels && (
-        <b className="card-bonus">
-          {bonus.power
-            ? '+' + bonus.power + '%'
-            : bonus.posture
-              ? '+' + bonus.posture + ' Post.'
-              : 'Link +12'}
-        </b>
-      )}
+      {badge && <b className="card-bonus">{badge}</b>}
       <strong>{entry.name}</strong>
       <span>{children}</span>
     </button>

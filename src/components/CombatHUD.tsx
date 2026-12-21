@@ -1,5 +1,5 @@
 import { FighterPortrait } from './FighterPortrait';
-import { pathBonus, pathRank, paths, linkRule } from '../game/paths';
+import { pathBonus, pathRank, paths, linkRule, threefoldRule } from '../game/paths';
 import { BeatMeter } from './BeatMeter';
 import { TechniqueCard } from './TechniqueCard';
 import { IntentMark } from './StageMarks';
@@ -149,7 +149,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 }) => {
   const [submenu, setSubmenu] = useState<RadialSubmenu>('root');
   const [logOpen, setLogOpen] = useState(false);
-  const [preview, setPreview] = useState<DamagePreviewInfo | null>(null);
+  const [hovered, setHovered] = useState<MartialArtId | 'guard' | 'execute' | null>(null);
   const isPlayerTurn = combatPhase === 'player_select';
 
   const basicAttack = computeEffectiveBasicAttack(player);
@@ -159,7 +159,26 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const boss = enemies.find(e=>e.tier==='boss');
   const targetExecutable = canExecuteEnemy(player, selectedEnemy);
   const guardShieldAmt = getGuardShieldAmount(player);
+  // Tab can change the target while the pointer stays on the same card.
+  let preview: DamagePreviewInfo | null = null;
+  if (hovered === 'guard') {
+    preview = {
+      label: 'Guard Stance',
+      minDamage: 0,
+      maxDamage: 0,
+      postureDamage: 0,
+      tag: 'neutral',
+      note: `+${guardShieldAmt} Shield · +1 Qi · +10 Momentum`,
+    };
+  } else if (hovered === 'execute') {
+    if (targetExecutable) preview = computeDamagePreview(player, basicAttack, selectedEnemy, { isExecute: true });
+  } else if (isPlayerTurn && hovered) {
+    const art = hovered === 'basic_slash' ? basicAttack : ALL_MARTIAL_ARTS[hovered];
+    preview = computeDamagePreview(player, art, selectedEnemy, { isFirstAttack: isFirstAttackInBattle });
+  }
   const momentumPct = Math.max(0, Math.min(100, player.momentum ?? 0));
+  const chain = player.artChain;
+  const showChain = chain.length > 0 && player.equippedMartialArts.length > chain.length;
   const canLink = player.lastArt && player.equippedMartialArts.some((id) => id !== player.lastArt);
   const equippedArts = player.equippedMartialArts
     .map((id) => ALL_MARTIAL_ARTS[id])
@@ -174,7 +193,6 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(() => {
     if (!isPlayerTurn) {
       setSubmenu('root');
-      setPreview(null);
     }
   }, [isPlayerTurn]);
 
@@ -185,6 +203,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   }, [submenuCloseKey]);
 
   useEffect(() => {
+    setHovered(null);
     onSubmenuOpenChange?.(isPlayerTurn && submenu !== 'root');
   }, [isPlayerTurn, onSubmenuOpenChange, submenu]);
 
@@ -486,17 +505,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                   <button
                     type="button"
                     onClick={onGuardTurn}
-                    onMouseEnter={() =>
-                      setPreview({
-                        label: 'Guard Stance',
-                        minDamage: 0,
-                        maxDamage: 0,
-                        postureDamage: 0,
-                        tag: 'neutral',
-                        note: `+${guardShieldAmt} Shield · +1 Qi · +10 Momentum`,
-                      })
-                    }
-                    onMouseLeave={() => setPreview(null)}
+                    onMouseEnter={() => setHovered('guard')}
+                    onMouseLeave={() => setHovered(null)}
                     className="group relative flex items-center justify-end gap-3 h-[48px] w-[198px] pr-3 pl-5 text-right cursor-pointer transition-transform duration-150 hover:-translate-x-2 hover:scale-[1.03]"
                   >
                     <InkBrushBackdrop direction="left" accentHex="#cbb06a" />
@@ -521,12 +531,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     <button
                       type="button"
                       onClick={onExecuteEnemy}
-                      onMouseEnter={() =>
-                        setPreview(
-                          computeDamagePreview(player, basicAttack, selectedEnemy, { isExecute: true }),
-                        )
-                      }
-                      onMouseLeave={() => setPreview(null)}
+                      onMouseEnter={() => setHovered('execute')}
+                      onMouseLeave={() => setHovered(null)}
                       className="group relative flex items-center justify-end gap-3 h-[50px] w-[208px] pr-3 pl-5 text-right cursor-pointer transition-transform duration-150 hover:-translate-x-2 hover:scale-[1.04]"
                     >
                       <InkBrushBackdrop direction="left" active accentHex="#c94954" />
@@ -602,14 +608,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectSkill('basic_slash')}
-                    onMouseEnter={() =>
-                      setPreview(
-                        computeDamagePreview(player, basicAttack, selectedEnemy, {
-                          isFirstAttack: isFirstAttackInBattle,
-                        }),
-                      )
-                    }
-                    onMouseLeave={() => setPreview(null)}
+                    onMouseEnter={() => setHovered('basic_slash')}
+                    onMouseLeave={() => setHovered(null)}
                     className="group relative flex items-center gap-2.5 h-[52px] w-[236px] pl-2.5 pr-7 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
                   >
                     <InkBrushBackdrop direction="right" active accentHex={basicAttack.accentHex} />
@@ -630,9 +630,18 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
             {submenu !== 'root' && (
               <div className="technique-hand pointer-events-auto" aria-label={submenu === 'arts' ? 'Martial Arts' : 'Satchel'}>
-                <button type="button" onClick={() => setSubmenu('root')} className="hand-back">
-                  ← Back · Esc
-                </button>
+                <div className="hand-header">
+                  <button type="button" onClick={() => setSubmenu('root')} className="hand-back">
+                    ← Back · Esc
+                  </button>
+                  {submenu === 'arts' && equippedArts.length >= 2 && (
+                    <span className="chain-hint" title={threefoldRule}>
+                      {chain.length === 2 && equippedArts.length >= 3
+                        ? 'Third art · Finisher'
+                        : chain.length === 1 ? 'Switch · Refund 1 AP' : 'Use different arts'}
+                    </span>
+                  )}
+                </div>
                 {submenu === 'arts' ? (
                   equippedArts.length === 0 ? (
                     <div className="empty-hand">
@@ -649,14 +658,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                         angle={(idx - (equippedArts.length - 1) / 2) * 5}
                         disabled={player.ap < art.apCost || player.qi < (art.qiCost ?? 0)}
                         onClick={() => onSelectSkill(art.id)}
-                        onMouseEnter={() =>
-                          setPreview(
-                            computeDamagePreview(player, art, selectedEnemy, {
-                              isFirstAttack: isFirstAttackInBattle,
-                            }),
-                          )
-                        }
-                        onMouseLeave={() => setPreview(null)}
+                        onMouseEnter={() => setHovered(art.id)}
+                        onMouseLeave={() => setHovered(null)}
                       >
                         {player.upgradedMartialArts.includes(art.id) ? '+ ' : ''}
                         {DAMAGE_TYPE_META[art.damageType].label} · {art.apCost} AP{' '}
@@ -797,13 +800,18 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
           {/* Compact Rank, Buffs & Relics */}
           <div className="battle-buffs mt-1 border-t border-[#cbb06a]/20 pt-1 text-[9px] text-[#a59d90] space-y-0.5">
-            {(player.jadeReady || player.mirrorReady || canLink) && (
+            {(player.jadeReady || player.mirrorReady || canLink || showChain) && (
               <div className="path-readiness">
                 {player.jadeReady && (
                   <span style={{ color: paths.bt_expand_dantian.color }}>Jade ready</span>
                 )}
                 {player.mirrorReady && (
                   <span style={{ color: paths.bt_still_mirror.color }}>Mirror ready</span>
+                )}
+                {showChain && (
+                  <span className="chain-meter" title={chain.map(id=>ALL_MARTIAL_ARTS[id].name).join(' → ')+' · '+threefoldRule}>
+                    {equippedArts.length >= 3 ? `Threefold ${chain.length}/3` : 'AP refund ready'}
+                  </span>
                 )}
                 {player.lastArt && canLink && (
                   <span title={linkRule + ' Last art · ' + ALL_MARTIAL_ARTS[player.lastArt].name}>
