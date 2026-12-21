@@ -34,7 +34,7 @@ export const CombatLogPanel: React.FC<CombatLogPanelProps> = ({ entries, open, o
       <button
         type="button"
         onClick={onToggle}
-        className="pointer-events-auto flex items-center gap-1.5 border border-[#cbb06a]/38 bg-[#0e0c0b]/86 hover:bg-[#1a1612]/92 hover:border-[#cbb06a]/70 px-2.5 py-1.5 text-[10px] uppercase tracking-[0.2em] text-[#e5ca87] transition-colors cursor-pointer"
+        className="battle-record pointer-events-auto flex items-center gap-1.5 border border-[#cbb06a]/38 bg-[#0e0c0b]/86 hover:bg-[#1a1612]/92 hover:border-[#cbb06a]/70 px-2.5 py-1.5 text-[10px] uppercase tracking-[0.2em] text-[#e5ca87] transition-colors cursor-pointer"
         title="Open Combat Log"
       >
         <ScrollText className="w-3.5 h-3.5" />

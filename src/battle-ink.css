@@ -1,0 +1,462 @@
+/* The same ink, vermilion and gold palette as the expedition scroll. */
+.battle-stage,
+.dojo {
+  --brush: url('/assets/ink-band.svg') center/100% 100% no-repeat;
+  --cinnabar: url('/assets/vermilion-stroke.svg') center/100% 100% no-repeat;
+  --ochre: #e7c68e;
+  --song: Georgia, 'Times New Roman', serif;
+}
+.battle-stage .stage-head.war-band,
+.dojo .stage-head {
+  background: linear-gradient(100deg, #100e0b, #231b15 44%, #110e0b 94%);
+  border-color: #dbb479;
+  box-shadow: 0 3px 14px #13080691;
+}
+.battle-stage .war-band .stage-stock {
+  font: 500 clamp(14px, 1.22vw, 20px) var(--song);
+  gap: 1.3vw;
+}
+.battle-stage .stage-stock span svg {
+  color: #ebc786;
+  width: 1.13em;
+  height: 1.13em;
+  stroke-width: 1.7;
+}
+.battle-stage .stage-stock span:first-child svg {
+  color: #ed634c;
+}
+.battle-stage .stage-stock span:nth-child(3) svg {
+  color: #9ed1c1;
+}
+.battle-stage .stage-stock span:nth-child(4) svg {
+  color: #ffae63;
+}
+.battle-stage .stage-stock small {
+  font: 0.83em var(--song);
+  color: #d0bfa7;
+}
+.war-band .travel-tools button[aria-pressed='true'] {
+  background-color: #992619;
+}
+.war-band .initiative .fighter-seal {
+  background: #a8c0aa;
+  filter: saturate(0.65);
+  clip-path: circle(49%);
+  padding: 2px;
+}
+.war-band .initiative .enemy .fighter-seal {
+  background: #c35942;
+}
+.war-band .initiative > span:first-child {
+  filter: drop-shadow(0 0 7px #ecac5240);
+}
+.war-band .initiative > span:first-child .fighter-seal {
+  background: linear-gradient(145deg, #fff0ca, #a57234, #ffdf9b);
+  clip-path: circle(49%);
+  filter: none;
+  padding: 3px;
+}
+.war-band .initiative > span:first-child:after {
+  background: var(--cinnabar);
+  clip-path: none;
+  top: calc(100% - 8px);
+  color: #ffe9c2;
+  font: bold 10px/21px var(--song);
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 2px black;
+  padding: 0 16px;
+}
+.war-band .initiative > span + span:before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  rotate: 45deg;
+  background: #c7a46a;
+  right: calc(100% + 0.45vw - 2px);
+}
+.battle-stage .path-strip,
+.battle-stage .war-band .stage-weakness {
+  background: linear-gradient(100deg, #150f0cf7 45%, #21160fe8);
+  border-color: #ad854e6b;
+  font: 500 clamp(10px, 0.82vw, 14px) var(--font-sans);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  padding-block: 0.58em;
+  gap: 1em;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    calc(100% - 16px) 82%,
+    calc(100% - 28px) 85%,
+    calc(100% - 21px) 100%,
+    0 99%
+  );
+}
+.battle-stage .war-band .stage-weakness {
+  clip-path: polygon(0 0, 100% 0, 100% 98%, 24px 100%, 26px 86%, 15px 86%);
+}
+.war-band .path-strip b,
+.battle-stage .war-band .stage-weakness span:first-child {
+  font: 400 1.32em var(--song);
+  color: #ffe1b2;
+}
+.battle-stage .war-band .stage-weakness b {
+  font-weight: 600;
+}
+.battle-stage .intent-mark {
+  background: var(--brush);
+  padding: 0.85em 1.6em;
+  font: 500 clamp(12px, 1vw, 16px) / 1.15 var(--font-sans);
+  top: max(94px, min(26%, calc(68% - 24vw - 44px)));
+}
+.intent-mark[data-selected='true']:after {
+  content: '';
+  position: absolute;
+  top: 97%;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border: 1px solid #ffda92;
+  background: #ba301e;
+  rotate: 45deg;
+  box-shadow: 0 2px 4px #000b;
+}
+/* Anchored to each actor, including when targeting different opponents. */
+:is(.battle-stage, .dojo) .stage-mark {
+  --vital: #8fc9b1;
+  --badge: clamp(54px, 5.55vw, 96px);
+  top: 72%;
+  padding: 10px 1.1vw 12px;
+  font-family: var(--font-sans);
+}
+:is(.battle-stage, .dojo) .stage-mark.foe {
+  --vital: #d74530;
+}
+:is(.battle-stage, .dojo) .stage-mark:before {
+  background: var(--brush);
+  inset: -8% -11%;
+  border: 0;
+  clip-path: none;
+  filter: drop-shadow(0 6px 7px #0008);
+}
+:is(.battle-stage, .dojo) .stage-mark.foe:before {
+  scale: -1 1;
+}
+:is(.battle-stage, .dojo) .stage-mark .fighter-seal {
+  top: 50%;
+  translate: 0 -50%;
+  clip-path: circle(49%);
+  padding: 3px;
+  background: linear-gradient(143deg, #fbe9b9, #9b672e 52%, #ffcc70);
+}
+:is(.battle-stage, .dojo) .stage-mark .fighter-seal canvas {
+  outline: 2px solid #140d09;
+  outline-offset: -3px;
+  border-radius: 50%;
+}
+:is(.battle-stage, .dojo) .stage-mark strong {
+  font: 400 clamp(18px, 1.6vw, 28px) / 1.16 var(--song);
+  letter-spacing: 0.02em;
+  color: #ffedcf;
+}
+:is(.battle-stage, .dojo) .stage-mark.foe[aria-pressed='true']:after {
+  background: #b8361f;
+  border: 1px solid #f9d69f;
+  box-shadow: 0 0 0 2px #1d100b;
+}
+:is(.battle-stage, .dojo) .stage-mark.foe[aria-pressed='true'] strong {
+  color: #ffdaa0;
+}
+.battle-stage .stage-mark.foe .plate-type,
+.battle-stage .stage-mark.hero .plate-type {
+  font: 600 clamp(10px, 0.78vw, 13px) var(--font-sans);
+  color: #e1bf8a;
+  letter-spacing: 0.15em;
+  margin: 3px 0 9px;
+}
+.battle-stage .stage-mark[data-rank='boss'] .plate-type {
+  color: #ff8d70;
+}
+.battle-stage .stage-mark .life-track,
+.battle-stage .stage-mark .posture-track {
+  border: 1px solid #b59462;
+  transform: none;
+  background: #43332a80;
+  box-shadow: 0 0 0 2px #100c08;
+}
+.battle-stage .stage-mark .life-track {
+  height: clamp(13px, 1.7vh, 19px);
+  margin-bottom: 5px;
+}
+.battle-stage .stage-mark .life-track i {
+  background: linear-gradient(0deg, #0002, transparent 70%, #fff6), var(--vital);
+}
+.battle-stage .stage-mark .life-track b {
+  transform: translateY(-50%);
+  font: 600 clamp(13px, 1.04vw, 18px) var(--song);
+  color: #fff5df;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+}
+.battle-stage .stage-mark .posture-track {
+  border-color: #a97e544d;
+  height: 5px;
+}
+.battle-stage .stage-mark .plate-resource,
+.battle-stage .stage-mark .battle-points {
+  font-size: clamp(11px, 0.87vw, 15px);
+  color: #e9cf9f;
+}
+.battle-stage .stage-mark .battle-buffs:empty {
+  display: none;
+}
+.battle-stage .stage-mark.foe:not([data-party='1']) {
+  padding-inline: 0.8vw;
+  transition: opacity 0.18s;
+}
+.battle-stage .stage-mark.foe:not([data-party='1']):before {
+  inset: -7% -6%;
+}
+.battle-stage .stage-mark.foe:not([data-party='1']) strong {
+  font-size: clamp(13px, 1.21vw, 21px);
+  line-height: 1.13;
+}
+.battle-stage .stage-mark.foe[aria-pressed='false']:enabled:not(:hover) {
+  opacity: 0.82;
+}
+.battle-stage .stage-mark.foe[aria-pressed='true'] .plate-type {
+  color: #fab38d;
+}
+.battle-stage .stage-mark.foe:hover strong {
+  color: #fff4da;
+}
+.battle-stage .battle-record {
+  background: #17110de8;
+  border-color: #b8996166;
+  color: #ebc894;
+  padding: 8px 14px;
+  letter-spacing: 0.13em;
+  font-size: 11px;
+}
+.battle-stage .battle-record:hover {
+  background: #852217;
+}
+/* Keep the crescent and AP crest, and give the highlighted command the same brush as the menu. */
+.battle-stage .desktop-commands[data-submenu='root'] {
+  transform: translate(-50%, -50%);
+  top: 74%;
+  left: 46%;
+  scale: min(1.2, calc(100vw / 1370px), calc(100vh / 726px));
+}
+.battle-stage .desktop-commands[data-submenu='root']:not([data-count='1']) {
+  top: 77%;
+  left: 41.7%;
+  scale: min(1.07, calc(100vw / 1680px), calc(100vh / 775px));
+}
+.battle-stage .desktop-commands[data-submenu='root'][data-count='3'] {
+  left: 40.4%;
+  scale: min(1, calc(100vw / 1960px), calc(100vh / 815px));
+}
+.battle-stage .desktop-commands[data-count='3']:not([data-submenu='root']) {
+  left: 41%;
+}
+.desktop-commands .command-crest > span {
+  color: #ffe2a2;
+  font: 600 11px/1.4 var(--font-sans);
+  letter-spacing: 0.13em;
+  text-shadow: 0 0 4px #100907;
+}
+.desktop-commands[data-submenu='root'] > div > svg {
+  opacity: 1;
+  filter: drop-shadow(0 1px 3px #0c0602b0);
+}
+.ink-slice-item button,
+.dojo .duel-command {
+  isolation: isolate;
+}
+.ink-slice-item button > svg,
+.dojo .duel-command > svg {
+  opacity: 0.96;
+}
+.ink-slice-item button:before,
+.dojo .duel-command:before {
+  content: '';
+  position: absolute;
+  inset: -18% -12% -16% -6%;
+  background: var(--brush);
+  z-index: -1;
+}
+.ink-slice-item button:after,
+.dojo .duel-command:after {
+  content: '';
+  position: absolute;
+  inset: -19% -14% -16% -6%;
+  background: var(--cinnabar);
+  opacity: 0;
+  transition: opacity 0.17s;
+  pointer-events: none;
+}
+.ink-slice-item button:has([data-keycap='G']):after,
+.ink-slice-item button:has([data-keycap='X']):after,
+.dojo .duel-command:nth-child(2):after {
+  scale: -1 1;
+}
+.ink-slice-item button:is(:hover, :focus-visible):after,
+.dojo .duel-command:is(:hover, :focus-visible):after,
+.desktop-commands:not(:has(button:is(:hover, :focus-visible))) button:has([data-keycap='A']):after,
+.dojo .duel-wheel:not(:has(button:is(:hover, :focus-visible))) .duel-command:last-child:after {
+  opacity: 0.94;
+}
+.ink-slice-item button > div .font-display,
+.dojo .duel-command strong {
+  font-family: var(--song);
+  font-size: 21px;
+  font-weight: 500;
+  color: #ffefd0;
+}
+.ink-slice-item button > div > div:last-child,
+.dojo .duel-command strong + span {
+  color: #e9d0ac;
+  font-size: 12px;
+  text-shadow: 0 1px 4px black;
+  letter-spacing: 0.015em;
+}
+.battle-stage .ink-slice-item button > [data-keycap] {
+  font: 600 15px var(--song);
+  border-color: #edc283 !important;
+  color: #ffebc3 !important;
+  background: #1e130d !important;
+}
+.battle-stage .ink-slice-item button:is(:hover, :focus-visible) > [data-keycap] {
+  color: #281b12 !important;
+  background: #f6d79e !important;
+}
+.dojo .duel-command > span {
+  z-index: 2;
+}
+.battle-stage .technique-hand .technique,
+.dojo .technique {
+  background: linear-gradient(#35261a, #16100d);
+  box-shadow:
+    inset 0 0 0 2px #1c1108,
+    0 6px 14px #000a;
+}
+.battle-stage .technique-hand .technique kbd,
+.dojo .technique kbd {
+  background: #23160f;
+  color: #ffdfad;
+}
+.battle-stage .technique-hand .technique:enabled:hover {
+  background: #4a1e13;
+}
+.battle-stage .technique-hand .hand-back,
+.battle-stage .technique-hand .empty-hand {
+  background: #19120ef5;
+  border-color: #bc9867;
+  color: #f1dab5;
+  font-size: 14px;
+}
+.battle-stage .technique-hand .empty-hand strong {
+  display: block;
+  margin-bottom: 0.4em;
+  font: 21px var(--song);
+  color: #ffda93;
+}
+.battle-stage .technique-hand .hand-back:hover {
+  background: #902b20;
+}
+.battle-stage .battle-footer .damage-estimate {
+  background: #19120ff5;
+  color: #ffdd99;
+}
+.battle-stage .awakening {
+  background: radial-gradient(ellipse at top, #411b12, #150e0afd 68%);
+  border-color: #ba975d;
+}
+:is(.battle-stage, .dojo) .defense-controls {
+  background: linear-gradient(transparent, #120e0bea 40%, #120e0bf5);
+  border-bottom: 1px solid #dab374;
+}
+:is(.battle-stage, .dojo) .defense-controls .font-display {
+  font-family: var(--song);
+  font-weight: 400;
+}
+:is(.battle-stage, .dojo) .defense-controls button {
+  background: #251c15;
+  color: #ffe4b1;
+  border-color: #ac844e;
+}
+:is(.battle-stage, .dojo) .defense-controls button:enabled:is(:hover, :active),
+.defense-controls[data-dodge='true'] button:last-child {
+  background: #93291d;
+}
+.dojo .stage-head button {
+  background: #17110c;
+  border-color: #d8ad714d;
+}
+.dojo .stage-head button:hover,
+.dojo .stage-head button[aria-pressed='true'] {
+  background: #962919;
+  color: #ffebc7;
+}
+.dojo .duel-panel {
+  background: #15100cf7;
+  box-shadow:
+    inset 0 0 0 4px #221814,
+    0 15px 45px #100908a6;
+}
+.dojo .duel-panel > div:first-child {
+  background: #211915;
+}
+@media (max-width: 1150px) {
+  .battle-stage .war-band .stage-stock {
+    gap: 9px;
+  }
+  .battle-stage .war-band .stage-stock small {
+    display: none;
+  }
+  .battle-stage .stage-mark.hero {
+    --badge: 4.9vw;
+  }
+  .battle-stage .stage-mark.foe:not([data-party='1']) .plate-type {
+    margin-bottom: 5px;
+  }
+  .battle-stage .stage-mark strong {
+    font-size: 16px;
+  }
+  .battle-stage .stage-mark.foe:not([data-party='1']) strong {
+    font-size: 13px;
+  }
+  .battle-stage .desktop-commands:not([data-count='1']) .ink-slice-item button > div > div:last-child {
+    font-size: 14px;
+  }
+  .battle-stage .desktop-commands:not([data-count='1']) .ink-slice-item button .font-display {
+    font-size: 23px;
+  }
+}
+@media (max-height: 650px) {
+  .battle-stage .stage-mark,
+  .dojo .stage-mark {
+    padding-block: 5px;
+    top: 71%;
+  }
+  .battle-stage .stage-mark.hero .battle-buffs {
+    font-size: 10px;
+  }
+}
+@media (max-width: 767px) {
+  .battle-stage .travel-tools > div {
+    display: none;
+  }
+  .battle-stage .stage-mark strong {
+    font-size: 13px;
+  }
+  .battle-stage .war-band .stage-stock {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .battle-stage .travel-tools {
+    gap: 0;
+    font-size: 10px;
+  }
+}

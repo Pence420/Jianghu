@@ -2,6 +2,7 @@
 @import "./scrolls.css";
 @import "./ascent.css";
 @import "./warband.css";
+@import "./battle-ink.css";
 
 @theme {
   --font-display: "Cormorant Garamond", Georgia, serif;
@@ -310,8 +311,6 @@
 .damage-pop {z-index:42}
 @media(min-width:768px) {
   .dojo .duel-wheel {left:47%;top:72%;transform:scale(min(1,calc(100vw / 1290px),calc(100vh / 750px)))}
-  .battle-stage .desktop-commands[data-submenu=root] {left:46.5%;top:72%;transform:translate(-50%,-50%);scale:min(1,calc(100vw / 1290px),calc(100vh / 720px))}
-  .battle-stage .desktop-commands[data-submenu=root]:not([data-count="1"]) {left:40.2%;top:76%;scale:min(.92,calc(100vw / 1840px),calc(100vh / 820px))}
   .dojo .drill-repeat {position:fixed;bottom:1.8%;left:50%;transform:translateX(-50%);border:0;background:linear-gradient(90deg,transparent,#061017f7 12%,#061017f7 88%,transparent);padding:5px 33px}
   .drill-repeat button {padding:7px 14px;cursor:pointer}
 }

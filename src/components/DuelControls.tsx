@@ -46,7 +46,7 @@ export function DefenseControls({
   respond: (kind: 'parry' | 'dodge') => void;
 }) {
   return (
-    <div className="defense-controls pointer-events-auto text-center">
+    <div data-dodge={state.isUnparryable} className="defense-controls pointer-events-auto text-center">
       <div className="font-display text-xl font-bold text-[#ffe4b0]">
         {blind ? state.attackerName : state.attackName + ' · ' + state.hitIndex + '/' + state.totalHits}
       </div>

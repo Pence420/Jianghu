@@ -4,10 +4,10 @@ import { BeatMeter } from './BeatMeter';
 import { TechniqueCard } from './TechniqueCard';
 import { IntentMark } from './StageMarks';
 import { heroLane, lane } from '../game/inkStage';
-import { Heart, Coins, Droplet, Flame, FlaskRound } from 'lucide-react';
+import { Heart, Coins, Droplet, Flame, FlaskRound, Shield } from 'lucide-react';
 import { DefenseControls, DuelWheel } from './DuelControls';
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Pause, Shield, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { TravelTools } from './TravelTools';
 import {
   ALL_MARTIAL_ARTS,
   CONSUMABLES,
@@ -28,7 +28,6 @@ import {
 } from '../game/rogueliteEngine';
 import type {
   ActiveQTEState,
-  AnimationSpeed,
   AppSettings,
   CombatLogEntry,
   CombatPhase,
@@ -108,6 +107,7 @@ const KeycapBadge: React.FC<{
     } font-bold border transition-transform duration-150 group-hover:scale-110 ${
       muted ? 'opacity-60' : ''
     }`}
+    data-keycap={label}
     style={{
       borderColor: accentHex,
       backgroundColor: solid ? accentHex : 'rgba(8, 11, 16, 0.94)',
@@ -291,7 +291,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       </div>
 
       <div className="stage-head war-band">
-        <div className="stage-stock">
+        <div className="stage-stock" aria-label="Resources">
           <span title="Health">
             <Heart fill="currentColor" />
             {player.hp}
@@ -384,7 +384,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                   aria-pressed={isSelected}
                   title={enemy.name + ' · ' + intent + ' · ' + nextPat.name}
                   onClick={() => enemy.alive && onSelectTarget(enemy.uid)}
-                  className="stage-mark foe pointer-events-auto"
+                  className="stage-mark foe pointer-events-auto" data-rank={enemy.tier}
                   data-party={enemies.length}
                   style={{
                     left: x + '%',
@@ -442,7 +442,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         </div>
 
         {selectedEnemy && (
-          <div className="stage-weakness">
+          <div className="stage-weakness" title={selectedEnemy.name}>
             <span>{selectedEnemy.name}</span>
             <span>
               Weak{' '}
@@ -456,66 +456,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <span>Res {selectedEnemy.resistances.map((w) => DAMAGE_TYPE_META[w].label).join('/')}</span>
           </div>
         )}
-        {/* Top-Right Compact Utility Controls */}
-        <div className="war-tools pointer-events-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onOpenMartialArts}
-            title="Inspect Martial Arts, Resonances & Relics"
-            className="flex items-center gap-1 border border-[#cbb06a]/30 bg-[#090c11]/92 px-2.5 py-1.5 text-xs text-[#dfd8cc] hover:border-[#cbb06a] cursor-pointer"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-[#cbb06a]" />
-            <span className="hidden sm:inline">Scrolls</span>
-          </button>
-
-          <div className="flex items-center border border-[#cbb06a]/30 bg-[#090c11]/92 p-0.5">
-            {([1, 1.5, 2] as AnimationSpeed[]).map((spd) => (
-              <button
-                key={spd}
-                type="button"
-                onClick={() => onUpdateSettings({ animationSpeed: spd, fastMode: spd > 1 })}
-                className={`px-1.5 py-1 text-[10px] cursor-pointer ${
-                  settings.animationSpeed === spd
-                    ? 'bg-[#76ab9d] text-[#090c10] font-semibold'
-                    : 'text-[#b0a89b] hover:text-[#f2ece1]'
-                }`}
-              >
-                {spd}x
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onUpdateSettings({ showDebug: !settings.showDebug })}
-            title="Performance Overlay"
-            className={`border px-2 py-1.5 text-xs cursor-pointer ${
-              settings.showDebug
-                ? 'border-[#cbb06a] bg-[#1d1911] text-[#e5ca87]'
-                : 'border-[#cbb06a]/30 bg-[#090c11]/92 text-[#b0a89b]'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onUpdateSettings({ muted: !settings.muted })}
-            aria-label="Toggle Mute"
-            className="border border-[#cbb06a]/30 bg-[#090c11]/92 p-1.5 text-[#b0a89b] hover:text-[#f2ece1] cursor-pointer"
-          >
-            {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onTogglePause}
-            aria-label="Pause Menu"
-            className="border border-[#cbb06a]/30 bg-[#090c11]/92 p-1.5 text-[#b0a89b] hover:text-[#f2ece1] cursor-pointer"
-          >
-            <Pause className="w-4 h-4" />
-          </button>
-        </div>
+        <TravelTools settings={settings} update={onUpdateSettings} inspect={onOpenMartialArts} pause={onTogglePause} />
       </div>
 
       {/* CLAIR OBSCUR: EXPEDITION 33 STYLE RADIAL INK-BRUSH COMMAND HUB */}
@@ -531,7 +472,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
             <div className="command-crest">
               <DiamondApCrest ap={player.ap} activeGlow={player.ap > 0} />
-              {player.swordIntent > 0 && <span>{player.swordIntent} Intent</span>}
+              <span>{player.swordIntent > 0 ? player.swordIntent + ' Intent' : 'AP'}</span>
             </div>
 
             {/* ROOT RADIAL FAN */}
@@ -613,8 +554,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     <InkBrushBackdrop direction="right" active={totalConsumables > 0} accentHex="#82bec9" />
                     <KeycapBadge
                       label="I"
-                      accentHex={totalConsumables > 0 ? '#e5ca87' : '#82bec9'}
-                      solid={totalConsumables > 0}
+                      accentHex="#e5ca87"
                     />
                     <div className="relative z-10 min-w-0">
                       <div className="font-display text-[23px] font-semibold leading-none tracking-[0.02em] text-[#f2ece1] group-hover:text-[#d9f3f8] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
@@ -642,7 +582,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                       active={hasAffordableArt || equippedArts.length > 0}
                       accentHex="#76ab9d"
                     />
-                    <KeycapBadge label="W" accentHex="#76ab9d" />
+                    <KeycapBadge label="W" accentHex="#e1bc80" />
                     <div className="relative z-10 min-w-0">
                       <div className="font-display text-[23px] font-bold leading-none tracking-[0.02em] text-[#f5f0e6] group-hover:text-[#e5ca87] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
                         Skills
@@ -673,11 +613,11 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     className="group relative flex items-center gap-2.5 h-[52px] w-[236px] pl-2.5 pr-7 text-left cursor-pointer transition-transform duration-150 hover:translate-x-2.5 hover:scale-[1.03]"
                   >
                     <InkBrushBackdrop direction="right" active accentHex={basicAttack.accentHex} />
-                    <KeycapBadge label="A" accentHex="#76ab9d" />
+                    <KeycapBadge label="A" accentHex="#e1bc80" />
                     <div className="relative z-10 min-w-0">
                       <div
                         className="font-display text-[23px] font-bold leading-none tracking-[0.02em] truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"
-                        style={{ color: basicAttack.accentHex }}
+                        style={{ color: '#fff0ce' }}
                       >
                         {basicAttack.name}
                       </div>
@@ -689,14 +629,14 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             )}
 
             {submenu !== 'root' && (
-              <div className="technique-hand pointer-events-auto">
+              <div className="technique-hand pointer-events-auto" aria-label={submenu === 'arts' ? 'Martial Arts' : 'Satchel'}>
                 <button type="button" onClick={() => setSubmenu('root')} className="hand-back">
                   ← Back · Esc
                 </button>
                 {submenu === 'arts' ? (
                   equippedArts.length === 0 ? (
                     <div className="empty-hand">
-                      No active techniques. Find a scroll on the map, or equip one between battles.
+                      <strong>Martial Arts</strong>Win a fight marked with a scroll to learn a technique, or equip one between battles.
                     </div>
                   ) : (
                     equippedArts.map((art, idx) => (
@@ -725,7 +665,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     ))
                   )
                 ) : ownedConsumables.length === 0 ? (
-                  <div className="empty-hand">Satchel empty. No vials or elixirs remaining.</div>
+                  <div className="empty-hand"><strong>Satchel empty</strong>No vials or elixirs remaining.</div>
                 ) : (
                   ownedConsumables.map((cid, idx) => {
                     const c = CONSUMABLES[cid];
@@ -773,7 +713,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
         {/* Boss Phase 2 Banner */}
         {combatPhase === 'boss_phase2' && (
-          <div className="pointer-events-auto relative border border-[#cbb06a] bg-[#090b10]/96 px-8 py-6 max-w-lg text-center shadow-[0_18px_50px_rgba(0,0,0,0.8)]">
+          <div className="awakening pointer-events-auto relative border border-[#cbb06a] bg-[#090b10]/96 px-8 py-6 max-w-lg text-center shadow-[0_18px_50px_rgba(0,0,0,0.8)]">
             <CornerOrnaments tone="brass" size={14} />
             <div className="text-xs tracking-[0.2em] text-[#c94954] mb-1">Phase II Awakening</div>
             <h3 className="font-display text-3xl font-bold text-[#f2ece1]">{boss?.name} · Phase II</h3>
@@ -829,12 +769,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             </b>
           </div>
           <div className="posture-track">
-            <i style={{ width: qiPct + '%', background: '#78def7' }} />
+            <i style={{ width: qiPct + '%', background: '#eccc88' }} />
           </div>
           {/* AP Diamonds + Intent + Chain */}
-          <div className="mt-1.5 flex flex-wrap items-center justify-between text-[10px]">
+          <div className="battle-points mt-1.5 flex flex-wrap items-center justify-between text-[10px]">
             <div className="flex items-center gap-1">
-              <span className="text-[#9e9689] mr-0.5">AP</span>
+              <span className="text-[#e8cfa3] mr-0.5">AP</span>
               {Array.from({ length: player.maxAp }).map((_, idx) => (
                 <span
                   key={idx}
@@ -856,7 +796,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           </div>
 
           {/* Compact Rank, Buffs & Relics */}
-          <div className="mt-1 border-t border-[#cbb06a]/20 pt-1 text-[9px] text-[#a59d90] space-y-0.5">
+          <div className="battle-buffs mt-1 border-t border-[#cbb06a]/20 pt-1 text-[9px] text-[#a59d90] space-y-0.5">
             {(player.jadeReady || player.mirrorReady || canLink) && (
               <div className="path-readiness">
                 {player.jadeReady && (

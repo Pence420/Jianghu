@@ -47,7 +47,7 @@ export function IntentMark({
 }) {
   const Icon = selected ? Crosshair : Swords;
   return (
-    <span className="intent-mark" style={{ left: x + '%', color, maxWidth: count > 1 ? '13vw' : '24vw' }}>
+    <span data-selected={selected} className="intent-mark" style={{ left: x + '%', color, maxWidth: count > 1 ? '13vw' : '24vw' }}>
       <Icon size={16} />
       {label}
     </span>

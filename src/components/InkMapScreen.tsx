@@ -1,30 +1,29 @@
-import {offersScroll} from '../game/chapters';
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
-  Swords,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronDown,
+  Coins,
+  Crown,
+  Flame,
+  Gem,
+  Heart,
+  ScrollText,
+  Shield,
   Skull,
   Sparkles,
   Store,
-  Flame,
-  Gem,
-  Crown,
-  BookOpen,
-  Volume2,
-  VolumeX,
-  Save,
+  Sword,
+  Swords,
 } from 'lucide-react';
-import { ALL_MARTIAL_ARTS, BASIC_EVOLUTIONS, EQUIPMENT, RELICS } from '../game/data';
+import { ALL_MARTIAL_ARTS, BASIC_EVOLUTIONS, ENEMY_TEMPLATES, EQUIPMENT, RELICS } from '../game/data';
 import { getArenaBiomeForLayer, getCultivationRankDef, getReachableNodeIds } from '../game/rogueliteEngine';
-import type {
-  AnimationSpeed,
-  AppSettings,
-  MapNodeType,
-  PlayerState,
-  RunMapNode,
-  RunMapState,
-} from '../game/types';
-import { CharacterPortrait } from './CharacterPortrait';
-import { CornerOrnaments } from './ClairFrame';
+import { offersScroll } from '../game/chapters';
+import type { AppSettings, MapNodeType, PlayerState, RunMapNode, RunMapState } from '../game/types';
+import { FighterPortrait } from './FighterPortrait';
+import { TravelTools } from './TravelTools';
+import './trail.css';
 
 interface InkMapScreenProps {
   player: PlayerState;
@@ -37,53 +36,78 @@ interface InkMapScreenProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
 }
 
-const NODE_STYLE: Record<
-  MapNodeType,
-  { color: string; bg: string; desc: string }
-> = {
-  combat: { color: '#d9cfc0', bg: '#161b22', desc: 'Encounter' },
-  elite: { color: '#d9793b', bg: '#261710', desc: 'Elite Duel' },
-  event: { color: '#82bec9', bg: '#102026', desc: 'Mystery' },
-  merchant: { color: '#e5ca87', bg: '#231d11', desc: 'Merchant' },
-  meditation: { color: '#76ab9d', bg: '#10221d', desc: 'Meditation' },
-  treasure: { color: '#cbb06a', bg: '#241e12', desc: 'Treasure' },
-  boss: { color: '#c94954', bg: '#281014', desc: 'Act Boss' },
-};
-
 function trailHint(map: RunMapState) {
   if (map.chapter === 3) {
     if (map.register === 'public') return 'Parry the first stroke to break Yan’s seal.';
     if (map.register === 'erased') return 'The nameless grant 24 shield against Yan.';
-    return map.bell === 'broken' ? 'Bell fragments · Start with 8 shield.' : 'Min’s voice · Start with 1 Qi.';
+    return map.bell === 'broken'
+      ? 'Bell fragments · Start with 8 shield.'
+      : 'Min’s voice · Start with 1 Qi.';
   }
-  if (map.chapter === 2) return map.ferry === 'freed'
-    ? 'The ferryman’s family offers sanctuary.'
-    : 'The envoy’s seal opens the archives.';
+  if (map.chapter === 2)
+    return map.ferry === 'freed'
+      ? 'The ferryman’s family offers sanctuary.'
+      : 'The envoy’s seal opens the archives.';
+  if (map.totalLayers === 9) return 'Cross Tidefall Harbor or climb to the Silver Moon Sanctum.';
   if (map.chapter === 1) return 'Defeat the Sovereign, then the master of Silver Moon.';
   return 'Choose a connected node.';
 }
 
-function renderNodeIcon(type: MapNodeType) {
-  const cls = 'w-4 h-4';
-  switch (type) {
-    case 'combat':
-      return <Swords className={cls} />;
-    case 'elite':
-      return <Skull className={cls} />;
-    case 'event':
-      return <Sparkles className={cls} />;
-    case 'merchant':
-      return <Store className={cls} />;
-    case 'meditation':
-      return <Flame className={cls} />;
+const signs = {
+  combat: [Swords, 'Skirmish'],
+  elite: [Skull, 'Elite duel'],
+  event: [Sparkles, 'Mystery'],
+  merchant: [Store, 'Merchant'],
+  meditation: [Flame, 'Meditation'],
+  treasure: [Gem, 'Treasure'],
+  boss: [Crown, 'Chapter boss'],
+} as const;
+const titles = ['Mountain Sect Trail', 'Tidefall Harbor', 'The Hollow Bell', 'The Vermilion Court'];
+function description(node: RunMapNode) {
+  const foes = node.encounterEnemyIds?.map((id) => ENEMY_TEMPLATES[id].name).join(' & ');
+  if (foes) return foes;
+  switch (node.type) {
     case 'treasure':
-      return <Gem className={cls} />;
-    case 'boss':
-      return <Crown className={cls} />;
+      return 'Open the cache and collect its contents.';
+    case 'meditation':
+      return 'Rest or cultivate a technique.';
+    case 'merchant':
+      return 'Trade gold for supplies and equipment.';
+    case 'event':
+      return 'A chance encounter awaits.';
+    default:
+      return signs[node.type][1];
   }
 }
 
-export const InkMapScreen: React.FC<InkMapScreenProps> = ({
+// Lay out the same graph on the open part of the painted scroll. Keep the
+// saved coordinates intact for old runs and align the paths and seals exactly.
+function point(node: RunMapNode) {
+  return { x: (node.xPct - 50) * 10.65 + 500, y: node.yPct * 5 };
+}
+function Seal({ type, done }: { type: MapNodeType; done: boolean }) {
+  const Mark = done ? Check : signs[type][0];
+  return (
+    <span className="trail-seal" aria-hidden="true">
+      <svg viewBox="0 0 80 80" fill="none">
+        <path fill="var(--wash)" d="M38 6C60 4 74 22 74 40S59 74 39 74C19 74 5 59 6 40S16 8 38 6Z" />
+        <path
+          stroke="var(--edge)"
+          strokeWidth="2.3"
+          d="M48 5C17 0 4 24 5 42C6 65 25 77 44 75C63 73 76 57 75 38C74 22 63 9 49 6"
+        />
+        <path
+          fill="var(--edge)"
+          d="M8 60Q-4 37 12 15L9 22Q18 7 39 3Q15 10 9 29L11 25Q3 40 8 60M35 78Q64 81 76 53L76 60L72 63L74 59Q62 79 35 78M57 6L71 15L67 15Z"
+        />
+        <circle cx="40" cy="40" r="31" stroke="var(--rim)" opacity=".75" />
+      </svg>
+      <Mark strokeWidth={1.85} />
+    </span>
+  );
+}
+
+export function InkMapScreen({
   player,
   map,
   ascensionLevel,
@@ -92,296 +116,229 @@ export const InkMapScreen: React.FC<InkMapScreenProps> = ({
   onOpenMartialArts,
   onSaveAndExit,
   onUpdateSettings,
-}) => {
-  const reachableIds = new Set(getReachableNodeIds(map));
-  const graph = React.useRef<HTMLDivElement>(null);
-  React.useLayoutEffect(() => {
-    const first = map.nodes.find(n => reachableIds.has(n.id));
+}: InkMapScreenProps) {
+  const reachable = new Set(getReachableNodeIds(map));
+  const [inspect, setInspect] = useState('');
+  const [choice, setChoice] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const graph = useRef<HTMLDivElement>(null);
+  const next = map.nodes.find((n) => reachable.has(n.id));
+  const preview =
+    map.nodes.find((n) => n.id === inspect) ??
+    map.nodes.find((n) => n.id === choice && reachable.has(n.id)) ??
+    next;
+  const byId = new Map(map.nodes.map((n) => [n.id, n]));
+  const weapon = player.equippedGear?.weapon;
+  const chapter = map.chapter ?? 0;
+  const region = getArenaBiomeForLayer(
+    map.completedNodeIds.length,
+    false,
+    undefined,
+    map.totalLayers,
+    map.chapter,
+  );
+  const chosen = preview && reachable.has(preview.id);
+  const skills = [
+    BASIC_EVOLUTIONS[player.basicEvolution].name,
+    ...player.equippedMartialArts.map((id) => ALL_MARTIAL_ARTS[id].name),
+  ];
+  useLayoutEffect(() => {
     const el = graph.current;
-    if (el && first) el.scrollLeft = el.scrollWidth * first.xPct / 100 - el.clientWidth * .35;
-  }, [map]);
-  const nodeById = new Map(map.nodes.map((n) => [n.id, n]));
-  const weapon = player.equippedGear?.weapon ? EQUIPMENT[player.equippedGear.weapon] : null;
-
+    if (el && next) el.scrollLeft = (el.scrollWidth * point(next).x) / 1000 - el.clientWidth * 0.35;
+    setInspect('');
+  }, [map.currentNodeId, chapter]);
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 overflow-y-auto flex flex-col justify-between p-4 sm:p-6 bg-[#07090d]/82">
-      {/* Top Character Status & Utility Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border border-[#cbb06a]/30 bg-[#0b0e13]/95 px-4 py-3">
-        <div className="flex items-center gap-3">
-          <CharacterPortrait characterId="player" sizeClass="w-11 h-11" tone="brass" active />
+    <main
+      className="ink-trail"
+      data-chapter={chapter}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setExpanded(false);
+        if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+        const nodes = Array.from(graph.current!.querySelectorAll<HTMLButtonElement>('button:enabled'));
+        if (!nodes.length) return;
+        e.preventDefault();
+        const i = nodes.indexOf(document.activeElement as HTMLButtonElement);
+        nodes[i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + nodes.length) % nodes.length].focus();
+      }}
+    >
+      <header className="trail-head">
+        <div className="trail-person">
+          <FighterPortrait id="player" />
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-display text-lg font-bold text-[#f2ece1]">{player.name}</span>
-              <span
-                className="text-xs font-medium"
-                style={{ color: getCultivationRankDef(player).accentHex }}
-              >
-                · {getCultivationRankDef(player).name}
-              </span>
-              {ascensionLevel > 0 && (
-                <span className="text-[11px] font-mono-tabular text-[#f09ba2]">
-                  · A{ascensionLevel}
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs font-mono-tabular text-[#d5cec2]">
-              <span className="text-[#c94954]">
-                HP {player.hp}/{player.maxHp}
-              </span>
-              <span className="text-[#e5ca87]">Gold {player.gold}</span>
-              <span>ATK {player.atk}</span>
-              <span>DEF {player.def}</span>
-              <span className="text-[#cbb06a]">
-                {weapon ? `${weapon.weaponClass?.toUpperCase() ?? 'GEAR'}` : 'Unarmed'}
-              </span>
-              <span className="text-[#76ab9d]">
-                Arts {player.equippedMartialArts.length}/4
-              </span>
-              {(player.meridianPoints ?? 0) > 0 && (
-                <span className="text-[#e5ca87] font-semibold">
-                  MP +{player.meridianPoints}
-                </span>
-              )}
-              <span>Relics {player.relics.length}</span>
-            </div>
+            <strong>{player.name}</strong>
+            <small>
+              {getCultivationRankDef(player).name}
+              {ascensionLevel > 0 ? ' · A' + ascensionLevel : ''}
+            </small>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenMartialArts}
-            className="flex items-center gap-1.5 border border-[#cbb06a]/60 bg-[#1a1610] px-3 py-1.5 text-xs font-medium text-[#f2ece1] hover:border-[#cbb06a] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-[#cbb06a]" />
-            <span>
-              Profile &amp; Meridians
-              {(player.meridianPoints ?? 0) > 0 ? ` (${player.meridianPoints})` : ''}
-            </span>
-          </button>
-
-          <div className="flex items-center border border-[#cbb06a]/30 bg-[#0f1319] p-0.5">
-            {([1, 1.5, 2] as AnimationSpeed[]).map((spd) => (
-              <button
-                key={spd}
-                type="button"
-                onClick={() => onUpdateSettings({ animationSpeed: spd, fastMode: spd > 1 })}
-                className={`px-2 py-1 text-[11px] whitespace-nowrap shrink-0 cursor-pointer ${
-                  settings.animationSpeed === spd
-                    ? 'bg-[#76ab9d] text-[#090c10] font-semibold'
-                    : 'text-[#a7a093] hover:text-[#f2ece1]'
-                }`}
-              >
-                {spd}x
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onUpdateSettings({ muted: !settings.muted })}
-            aria-label="Toggle Mute"
-            className="border border-[#cbb06a]/30 bg-[#0f1319] p-1.5 text-[#b5aea2] hover:text-[#f2ece1] cursor-pointer"
-          >
-            {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onSaveAndExit}
-            className="flex items-center gap-1.5 border border-[#cbb06a]/35 bg-[#0f1319] px-2.5 py-1.5 text-xs text-[#e5ca87] hover:border-[#cbb06a] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>Save &amp; Exit</span>
-          </button>
+        <div className="trail-stats">
+          <span title="Health">
+            <Heart fill="currentColor" />
+            {player.hp}
+            <small>/{player.maxHp}</small>
+          </span>
+          <span title="Gold">
+            <Coins />
+            {player.gold}
+          </span>
+          <span title="Attack">
+            <Sword />
+            {player.atk}
+          </span>
+          <span title="Defense">
+            <Shield />
+            {player.def}
+          </span>
         </div>
-      </div>
-
-      {/* Center: Ancient Chinese Ink-Wash Branching Scroll Map */}
-      <div ref={graph} className="relative my-3 min-h-[400px] flex-1 overflow-auto border border-[#cbb06a]/35 bg-[#121417]/95">
-        <CornerOrnaments tone="brass" size={14} />
-
-        {/* Ink-Wash Parchment Texture Backdrop */}
-        <svg
-          className="pointer-events-none absolute inset-0 w-full h-full opacity-25"
-          viewBox="0 0 1200 500"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <defs>
-            <radialGradient id="inkWashScroll" cx="50%" cy="48%" r="65%">
-              <stop offset="0%" stopColor="#2c2922" stopOpacity="0.65" />
-              <stop offset="65%" stopColor="#16181c" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="#0b0d10" stopOpacity="1" />
-            </radialGradient>
-          </defs>
-          <rect width="1200" height="500" fill="url(#inkWashScroll)" />
-          {/* Shanshui Ink Mountain Silhouettes */}
-          <path
-            d="M0 440 Q180 310 340 390 T690 340 T1020 385 L1200 320 L1200 500 L0 500 Z"
-            fill="#0b0d10"
-            opacity="0.7"
-          />
-          <path
-            d="M80 460 Q290 365 490 420 T920 390 L1200 430 L1200 500 L0 500 Z"
-            fill="#080a0c"
-            opacity="0.85"
-          />
-        </svg>
-
-        {/* Scroll Header Label */}
-        <div className="sticky left-0 z-10 flex items-center justify-between border-b border-[#cbb06a]/20 px-5 py-2.5">
-          <div>
-            <h2 className="font-display text-xl font-bold text-[#f2ece1]">
-              {map.chapter
-                ? ['I · Tidefall Harbor', 'II · The Hollow Bell', 'III · The Vermilion Court'][map.chapter - 1]
-                : 'Abandoned Mountain Sect Trail'}
-            </h2>
-            <p className="hidden md:block text-xs text-[#9c9487]">
-              {trailHint(map)} {map.totalLayers === 9 && 'Cross Tidefall Harbor to challenge the Sovereign or climb to the Silver Moon Sanctum.'}
-            </p>
+        <TravelTools
+          settings={settings}
+          update={onUpdateSettings}
+          inspect={onOpenMartialArts}
+          exit={onSaveAndExit}
+          points={player.meridianPoints}
+        />
+      </header>
+      <section className="trail-paper">
+        <div className="trail-title">
+          <div className="trail-kicker">
+            {chapter ? 'Chapter ' + ['', 'I', 'II', 'III'][chapter] : 'Expedition'} <i /> Depth{' '}
+            {map.completedNodeIds.length} / {map.totalLayers}
           </div>
-          <div className="text-right text-xs font-mono-tabular">
-            <div className="text-[#cbb06a]">
-              Depth {map.completedNodeIds.length}/{map.totalLayers}
-            </div>
-            {(() => {
-              const b = getArenaBiomeForLayer(map.completedNodeIds.length, false, undefined, map.totalLayers,map.chapter);
+          <h1>
+            {titles[chapter]}
+            <span aria-hidden="true">{['山', '潮', '鐘', '朱'][chapter]}</span>
+          </h1>
+          <p>{trailHint(map)}</p>
+        </div>
+        <div className="trail-scroll" ref={graph} aria-label="Route map">
+          <div className="trail-graph" style={{ minWidth: map.totalLayers * 98 }}>
+            <svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
+              {map.nodes.flatMap((n) =>
+                n.nextIds.map((id) => {
+                  const to = byId.get(id);
+                  if (!to) return null;
+                  const a = point(n),
+                    b = point(to);
+                  const active = n.id === map.currentNodeId && reachable.has(id);
+                  const done = n.visited && to.visited;
+                  const planned = preview?.id === n.id;
+                  const bend = (a.x + b.x) / 2;
+                  return (
+                    <path
+                      key={n.id + id}
+                      vectorEffect="non-scaling-stroke"
+                      className={done ? 'walked' : active ? 'open' : planned ? 'ahead' : ''}
+                      d={`M${a.x},${a.y} C${bend},${a.y} ${bend},${b.y} ${b.x},${b.y}`}
+                    />
+                  );
+                }),
+              )}
+            </svg>
+            {map.nodes.map((node) => {
+              const open = reachable.has(node.id);
+              const current = map.currentNodeId === node.id;
+              const { x, y } = point(node);
               return (
-                <div className="text-[11px] mt-0.5" style={{ color: b.accentHex }}>
-                  {map.totalLayers === 9 && map.completedNodeIds.length === 8 ? 'Silver Moon Sanctum / Tidefall Harbor' : b.name + ' · ' + b.chineseTitle}
+                <div
+                  key={node.id}
+                  className="trail-stop"
+                  data-kind={node.type}
+                  data-state={current ? 'current' : node.visited ? 'past' : open ? 'available' : 'future'}
+                  data-preview={preview === node}
+                  style={{ left: x / 10 + '%', top: y / 5 + '%' }}
+                  onMouseEnter={() => {
+                    setInspect(node.id);
+                    if (open) setChoice(node.id);
+                  }}
+                  onMouseLeave={() => setInspect('')}
+                >
+                  <button
+                    type="button"
+                    disabled={!open}
+                    aria-current={current ? 'step' : undefined}
+                    aria-label={node.label + ' · ' + description(node)}
+                    title={node.label + ' (Layer ' + (node.layer + 1) + ')'}
+                    onFocus={() => {
+                      setInspect('');
+                      setChoice(node.id);
+                    }}
+                    onClick={() => open && onSelectNode(node)}
+                  >
+                    <Seal type={node.type} done={node.visited} />
+                    {offersScroll(map, node) && !node.visited && (
+                      <span className="trail-manual" title="Scroll choice">
+                        <BookOpen size={14} />
+                      </span>
+                    )}
+                    <span className="trail-label">{current ? 'You are here' : node.label}</span>
+                  </button>
                 </div>
               );
-            })()}
+            })}
           </div>
         </div>
-
-        {/* Interactive Graph Canvas */}
-        <div className="relative w-full min-w-[890px] h-[calc(100%-58px)] min-h-[300px]">
-          {map.totalLayers >= 9 && (
-            <div className="absolute inset-y-0 left-[65%] w-[21%] pointer-events-none border-x border-[#7fe2e4]/15 bg-gradient-to-b from-[#23546c]/30 via-[#216970]/10 to-transparent text-center">
-              <div className="mt-4 text-[10px] uppercase tracking-[0.18em] text-[#9bdfde]">Tidefall Harbor</div>
+        <div className="trail-key">
+          <span>
+            <i />
+            Available
+          </span>
+          <span>
+            <Check size={15} />
+            Cleared
+          </span>
+          <span>
+            <BookOpen size={16} />
+            Scroll choice
+          </span>
+        </div>
+      </section>
+      <footer className="trail-foot">
+        {preview && (
+          <div className="destination" aria-live="polite">
+            <Seal type={preview.type} done={preview.visited} />
+            <div>
+              <small>
+                {chosen ? 'Next stop' : preview.visited ? 'Cleared' : 'Layer ' + (preview.layer + 1)} ·{' '}
+                {preview.label}
+                {offersScroll(map, preview) && !preview.visited ? ' · Scroll choice' : ''}
+              </small>
+              <strong>{description(preview)}</strong>
             </div>
-          )}
-          <svg
-            viewBox="0 0 1000 500"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-0 w-full h-full"
-          >
-            {map.nodes.map((node) =>
-              node.nextIds.map((nextId) => {
-                const target = nodeById.get(nextId);
-                if (!target) return null;
-                const x1 = node.xPct * 10;
-                const y1 = node.yPct * 5;
-                const x2 = target.xPct * 10;
-                const y2 = target.yPct * 5;
-                const cx = (x1 + x2) * 0.5;
-                const isPathAvailable =
-                  node.id === map.currentNodeId && reachableIds.has(target.id);
-                const isCompletedEdge = node.visited && target.visited;
-
-                return (
-                  <path
-                    key={`${node.id}->${target.id}`}
-                    d={`M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`}
-                    fill="none"
-                    stroke={
-                      isPathAvailable
-                        ? '#e5ca87'
-                        : isCompletedEdge
-                        ? '#76ab9d'
-                        : 'rgba(180, 170, 152, 0.25)'
-                    }
-                    strokeWidth={isPathAvailable ? 3 : 1.75}
-                    strokeDasharray={isPathAvailable || isCompletedEdge ? undefined : '6 6'}
-                  />
-                );
-              })
-            )}
-          </svg>
-
-          {map.nodes.map((node) => {
-            const isReachable = reachableIds.has(node.id);
-            const isCurrent = map.currentNodeId === node.id;
-            const style = NODE_STYLE[node.type];
-            const isBoss = node.type === 'boss';
-
-            return (
-              <button
-                key={node.id}
-                type="button"
-                disabled={!isReachable}
-                onClick={() => isReachable && onSelectNode(node)}
-                style={{
-                  left: `${node.xPct}%`,
-                  top: `${node.yPct}%`,
-                  borderColor: isReachable
-                    ? '#e5ca87'
-                    : isCurrent
-                    ? '#76ab9d'
-                    : node.visited
-                    ? 'rgba(118,171,157,0.45)'
-                    : 'rgba(203,176,106,0.22)',
-                  backgroundColor: isReachable ? '#211c12' : style.bg,
-                  color: style.color,
-                }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center border transition-transform ${
-                  isBoss ? 'w-14 h-14 sm:w-16 sm:h-16' : 'w-11 h-11 sm:w-12 sm:h-12'
-                } ${
-                  isReachable
-                    ? 'cursor-pointer scale-110 shadow-[0_0_18px_rgba(229,202,135,0.28)] hover:scale-125'
-                    : node.visited
-                    ? 'opacity-65 cursor-default'
-                    : 'opacity-50 cursor-not-allowed'
-                }`}
-                title={`${node.label} (Layer ${node.layer + 1})`}
-              >
-                {renderNodeIcon(node.type)}
-                {offersScroll(map,node)&&<BookOpen aria-label="Scroll choice" className="absolute -top-2 -right-2 w-4 h-4 bg-[#111920] text-[#ffda8a]"/>}
-                <span className="mt-0.5 text-[10px] leading-none text-[#e5ded2] text-center">
-                  {node.label}
-                </span>
+            {chosen && (
+              <button onClick={() => onSelectNode(preview)} aria-label={'Enter ' + preview.label}>
+                Enter <ArrowRight size={18} />
               </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Bottom Active Loadout Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border border-[#cbb06a]/25 bg-[#0b0e13]/95 px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-4">
-          <div>
-            <span className="text-[#8d8579] mr-2">Equipped Arts:</span>
-            {player.equippedMartialArts.length === 0 ? (
-              <span style={{ color: BASIC_EVOLUTIONS[player.basicEvolution].accentHex }}>
-                {BASIC_EVOLUTIONS[player.basicEvolution].name} only
-              </span>
-            ) : (
-              <span className="text-[#e5ca87]">
-                {BASIC_EVOLUTIONS[player.basicEvolution].name} ·{' '}
-                {player.equippedMartialArts
-                  .map((id) => ALL_MARTIAL_ARTS[id].name)
-                  .join(' · ')}
-              </span>
             )}
           </div>
-          <div>
-            <span className="text-[#8d8579] mr-2">Relics:</span>
-            {player.relics.length === 0 ? (
-              <span className="text-[#9e9689]">None</span>
-            ) : (
-              <span className="text-[#82bec9]">
-                {player.relics.map((id) => RELICS[id].name).join(' · ')}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="text-[#9e9689] font-mono-tabular">
-          Seed #{map.seed}
-        </div>
-      </div>
-    </div>
+        )}
+        <button
+          className="trail-pack"
+          aria-label="Expedition details, equipped arts and relics"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <ScrollText />
+          <span>
+            {player.equippedMartialArts.length}/4 Arts　·　{player.relics.length} Relics
+          </span>
+          <ChevronDown size={16} />
+        </button>
+        <small className="trail-seed">Seed #{map.seed}</small>
+        {expanded && (
+          <aside className="trail-kit">
+            <strong>{weapon ? EQUIPMENT[weapon].name : 'Unarmed'}</strong>
+            <small>Region</small>
+            {map.totalLayers === 9 && map.completedNodeIds.length === 8
+              ? 'Silver Moon Sanctum / Tidefall Harbor'
+              : region.name + ' · ' + region.chineseTitle}
+            <small>Equipped arts</small>
+            {skills.join(' · ')}
+            <small>Relics</small>
+            {player.relics.map((id) => RELICS[id].name).join(' · ') || 'None'}
+          </aside>
+        )}
+      </footer>
+    </main>
   );
-};
+}

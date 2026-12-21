@@ -185,10 +185,10 @@ export const DiamondApCrest: React.FC<{ ap: number; activeGlow?: boolean }> = ({
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="clairApBlue" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#65b8e8" />
-            <stop offset="48%" stopColor="#266fb8" />
-            <stop offset="100%" stopColor="#143a68" />
+          <linearGradient id="clairApVermilion" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#f47d51" />
+            <stop offset="48%" stopColor="#b82e20" />
+            <stop offset="100%" stopColor="#5f0f10" />
           </linearGradient>
           <linearGradient id="clairApGold" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#f8e8b8" />
@@ -207,8 +207,8 @@ export const DiamondApCrest: React.FC<{ ap: number; activeGlow?: boolean }> = ({
         {/* Inner faceted jewel diamond */}
         <polygon
           points="30,7 53,30 30,53 7,30"
-          fill="url(#clairApBlue)"
-          stroke="#9cd8f5"
+          fill="url(#clairApVermilion)"
+          stroke="#ffc992"
           strokeWidth="0.9"
           strokeOpacity="0.85"
         />

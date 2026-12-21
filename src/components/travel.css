@@ -1,0 +1,63 @@
+.travel-tools,
+.travel-tools > div,
+.travel-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.travel-tools {
+  gap: clamp(2px, 0.43vw, 10px);
+  white-space: nowrap;
+  font: 500 clamp(12px, 0.94vw, 16px) / 1.2 var(--font-sans);
+  color: #f0e2cc;
+}
+.travel-tools button {
+  gap: 8px;
+  padding: 0 0.6em;
+  min-height: 36px;
+  cursor: pointer;
+}
+.travel-tools svg {
+  width: 1.35em;
+  height: 1.35em;
+  stroke-width: 1.65;
+  color: #e5be82;
+}
+.travel-tools b {
+  color: #ffdda8;
+}
+.travel-tools > div {
+  border-inline: 1px solid #edce8c45;
+  padding: 0 0.65em;
+}
+.travel-tools > div button {
+  font-size: 0.95em;
+  min-height: 27px;
+  padding: 0 0.73em;
+  font-variant-numeric: tabular-nums;
+}
+.travel-tools button:is(:hover, :focus-visible) {
+  color: white;
+  background: #d9a86c26;
+}
+.travel-tools button[aria-pressed='true'] {
+  background: #8f241b;
+  box-shadow: inset 0 0 0 1px #ffc88566;
+  color: #fff7d9;
+}
+@media (max-width: 1110px) {
+  .travel-tools button span {
+    display: none;
+  }
+  .travel-tools button {
+    padding: 0 0.4em;
+  }
+}
+@media (max-width: 900px) {
+  .travel-tools > div {
+    padding: 0 0.28em;
+  }
+  .travel-tools > div button {
+    padding: 0 0.45em;
+  }
+}
