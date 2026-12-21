@@ -17,13 +17,17 @@ export function TechniqueCard({ entry, artId, shortcut, bonus, angle = 0, childr
     ? 'Finisher'
     : bonus?.refund
       ? '+1 AP'
-      : bonus?.power
-        ? '+' + bonus.power + '%'
-        : bonus?.posture
-          ? '+' + bonus.posture + ' Post.'
-          : bonus?.link
-            ? 'Link +12'
-            : null;
+      : bonus?.opening.create
+        ? 'Open'
+        : bonus?.opening.shield
+          ? '+14 Shield'
+          : bonus?.power
+            ? '+' + bonus.power + '%'
+            : bonus?.posture
+              ? '+' + bonus.posture + ' Post.'
+              : bonus?.link
+                ? 'Link +12'
+                : null;
   return (
     <button
       type="button"

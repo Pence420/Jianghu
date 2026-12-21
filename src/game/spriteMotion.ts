@@ -138,6 +138,78 @@ export const cast = {
     '#fffae8',
     '#fff176',
   ),
+  hook_ferryman: costume(
+    'staff',
+    1.08,
+    12,
+    3.08,
+    '#377e79',
+    '#182438',
+    '#db7042',
+    '#ffda88',
+    '#142236',
+    '#79e3cb',
+  ),
+  salt_cutthroat: costume(
+    'knives',
+    0.98,
+    18,
+    4.15,
+    '#af5836',
+    '#392232',
+    '#f4c185',
+    '#ffcd65',
+    '#261725',
+    '#ffad57',
+  ),
+  snow_weaver: costume(
+    'strings',
+    1.03,
+    -4,
+    2.58,
+    '#d2f4ff',
+    '#46588a',
+    '#6d5091',
+    '#ebffff',
+    '#2d335b',
+    '#a5e6ff',
+  ),
+  ash_exorcist: costume(
+    'fan',
+    1.09,
+    4,
+    3.19,
+    '#d39a42',
+    '#4b253a',
+    '#9b2324',
+    '#fff3b4',
+    '#462a32',
+    '#ffc768',
+  ),
+  ink_oracle: costume(
+    'staff',
+    1.06,
+    -5,
+    2.35,
+    '#634880',
+    '#1b1637',
+    '#d4c1ef',
+    '#b178d2',
+    '#ded6ee',
+    '#e2aaff',
+  ),
+  red_headsman: costume(
+    'greatsword',
+    1.23,
+    16,
+    2.45,
+    '#902134',
+    '#24192d',
+    '#291722',
+    '#eda34b',
+    '#171425',
+    '#ff6549',
+  ),
   court_bailiff: costume(
     'qiang',
     1.13,
@@ -285,6 +357,10 @@ export const timings: Record<AnimationClipName, number> = {
   jade_frost_needle: 0.683,
   qiang_drive: 0.717,
   shadow_blade: 0.817,
+  reed_hook: 0.85,
+  moon_pin: 0.96,
+  hollow_gong: 1.06,
+  cinder_fan: 1.23,
   solstice_thunder_arc: 1.15,
   thunder_palm: 0.75,
   venom_mist_palm: 0.917,
@@ -293,6 +369,7 @@ export const timings: Record<AnimationClipName, number> = {
 // Earlier hits cue only the sprite and impact particles.
 export function strikeBeats(clip: AnimationClipName) {
   switch (clip) {
+    case 'cinder_fan':
     case 'blood_moon_flurry':
       return [0.21, 0.5, 0.79];
     case 'shadow_blade':
@@ -399,6 +476,54 @@ export function samplePose(
       blade: (weapon === 'fan' ? 13 : -34) + swing * 7,
       palmY: -54 + b * 5,
       palmX: 52,
+    });
+  if (id === 'hook_ferryman')
+    Object.assign(p, {
+      handX: 9,
+      handY: -40 + 3 * b,
+      blade: -58 + 3 * swing,
+      palmX: 43,
+      palmY: -28,
+      foot: 48,
+    });
+  if (id === 'salt_cutthroat')
+    Object.assign(p, {
+      y: p.y + 13,
+      handX: -21,
+      handY: -13 - 4 * b,
+      blade: 23 + swing * 8,
+      palmX: 55,
+      palmY: -32 + 5 * b,
+      foot: 58,
+    });
+  if (id === 'snow_weaver')
+    Object.assign(p, {
+      handX: 29,
+      handY: -61 + 6 * b,
+      blade: 11 * swing,
+      palmX: 51,
+      palmY: -12 - 5 * b,
+      wind: 20 + 5 * b,
+    });
+  if (id === 'ash_exorcist')
+    Object.assign(p, { handX: 28, handY: -57 + 4 * b, blade: -23 + 9 * swing, palmX: -8, palmY: -10 });
+  if (id === 'ink_oracle')
+    Object.assign(p, {
+      handX: 23,
+      handY: -18 + 3 * b,
+      blade: -82 + 4 * swing,
+      palmX: 51,
+      palmY: -48 + 7 * b,
+      wind: 19 + 6 * swing,
+    });
+  if (id === 'red_headsman')
+    Object.assign(p, {
+      handX: 28,
+      handY: -48 + 3 * b,
+      blade: -158 + 2 * swing,
+      foot: 56,
+      palmX: 52,
+      palmY: -32,
     });
   if (id === 'court_bailiff')
     Object.assign(p, {
@@ -799,6 +924,64 @@ export function samplePose(
         p.x -= 8 * trailing;
         p.lean -= 14 * trailing;
         p.blade -= 6 * trailing;
+      } else if (id === 'hook_ferryman') {
+        blend(load, { x: -18, handX: -23, handY: -11, blade: 28, lean: 18, y: -54 });
+        blend(lunge, {
+          x: 22,
+          handX: 59 - 34 * trailing,
+          handY: -16,
+          blade: -33 * trailing,
+          lean: 39 - 25 * trailing,
+          foot: 68,
+        });
+      } else if (id === 'salt_cutthroat') {
+        blend(load, { y: -47, lean: 7, blade: 135, palmY: -68, handX: -24 });
+        blend(lunge, {
+          x: 32,
+          lean: 48,
+          y: -51,
+          handX: 66,
+          handY: -31,
+          blade: -9,
+          palmX: -33,
+          foot: 72,
+          wind: 40,
+        });
+      } else if (id === 'snow_weaver') {
+        blend(load, { handX: 17, handY: -81, palmY: -73, lean: -19 });
+        blend(lunge, { handX: 60, palmX: -22, palmY: -6, twist: 22, wind: 53, lift: 23, glow: 1 });
+      } else if (id === 'ash_exorcist') {
+        blend(load, { handX: -25, handY: -67, blade: -135, palmX: 41, palmY: -64, lean: 3 });
+        blend(lunge, {
+          handX: 61,
+          handY: -41,
+          blade: -34 + 75 * trailing,
+          lean: 34,
+          rearLift: 19,
+          glow: 1,
+        });
+      } else if (id === 'ink_oracle') {
+        blend(load, { lean: -23, handX: 11, handY: -76, blade: -118, palmY: -71 });
+        blend(lunge, {
+          lean: 14,
+          handX: 52,
+          handY: -70 + 44 * trailing,
+          blade: -25 + 47 * trailing,
+          wind: 46,
+          glow: 1,
+        });
+      } else if (id === 'red_headsman') {
+        blend(load, { handX: -10, handY: -98, palmX: 3, palmY: -83, blade: -129, lean: -18, lift: 34 });
+        blend(lunge, {
+          x: 20,
+          y: -58,
+          lean: 39,
+          handX: 56,
+          handY: -59 + 50 * trailing,
+          blade: -28 + 57 * trailing,
+          foot: 76,
+          wind: 50,
+        });
       } else if (id === 'court_bailiff') {
         blend(load, {
           x: -26,
@@ -960,6 +1143,38 @@ export function samplePose(
         p.foot += 18 * trailing;
         p.x += 14 * trailing;
         p.wind += 20 * peak;
+      } else if (clip === 'reed_hook') {
+        blend(load, { x: -8, y: -51, blade: 36, handY: -5, palmY: -66 });
+        blend(lunge, {
+          foot: 64,
+          y: -59,
+          lean: 32,
+          handX: 66 - 45 * trailing,
+          handY: -25,
+          blade: -45 * trailing,
+          twist: 12,
+        });
+      } else if (clip === 'cinder_fan') {
+        p.palmX += 17 * aim;
+        p.palmY -= (21 + 24 * Math.cos(t * Math.PI * 6)) * aim;
+        p.twist += 17 * Math.sin(t * Math.PI * 6) * aim;
+        p.glow = Math.max(p.glow, aim);
+      } else if (clip === 'moon_pin') {
+        blend(load, { palmX: 6, palmY: -85, handX: 47, handY: -48, blade: -43, lean: -12 });
+        blend(lunge, { palmX: 70, palmY: -53, handX: -30, blade: 146, lift: 26, lean: 13, glow: 1 });
+      } else if (clip === 'hollow_gong') {
+        blend(load, { handX: -15, blade: 148, palmX: 7, palmY: -49, y: -52, lean: -15 });
+        blend(lunge, {
+          palmX: 72,
+          palmY: -39,
+          handX: -15,
+          blade: 165,
+          foot: 72,
+          y: -65,
+          lean: 37,
+          wind: 55,
+          glow: 1,
+        });
       } else if (clip === 'solstice_thunder_arc') {
         p.palmY -= 35 * load;
         p.blade -= 31 * load;

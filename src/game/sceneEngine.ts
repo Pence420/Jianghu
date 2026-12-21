@@ -1228,6 +1228,12 @@ export class SceneEngine {
     }
     if (t >= 1) {
       const motif =
+        rig.archetype === 'hook_ferryman' ? 'reed_hook' :
+        rig.archetype === 'salt_cutthroat' ? 'shadow_blade' :
+        rig.archetype === 'ink_oracle' ? 'silk' :
+        rig.archetype === 'snow_weaver' ? 'moon_pin' :
+        rig.archetype === 'red_headsman' ? 'blood_moon_flurry' :
+        rig.archetype === 'ash_exorcist' ? 'cinder_fan' :
         rig.archetype === 'magistrate_yan'
           ? 'warrant'
           : rig.archetype === 'silk_witness'

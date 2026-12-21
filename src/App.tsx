@@ -3,7 +3,7 @@ import {ChapterPage} from './components/ChapterPage';
 import { campaignXp, chapterLoot, storyAfter, turnPage, openingAid } from './game/chapters';
 import { beatSeconds, judgeBeat, timing } from './game/skillTiming';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { clearPathCharges, pathBonus, resolvePaths } from './game/paths';
+import { clearPathCharges, earnsOpening, openingBonus, pathBonus, resolvePaths } from './game/paths';
 import { BreakthroughModal } from './components/BreakthroughModal';
 import { CodexHistoryModal } from './components/CodexHistoryModal';
 import { CombatHUD } from './components/CombatHUD';
@@ -171,7 +171,8 @@ const INITIAL_TRAINING_STATS: TrainingStats = {
 const preview = new URLSearchParams(location.search).get('arena');
 const courtPreview = preview === 'court';
 const bellPreview = preview === 'bell';
-const arenaPreview = courtPreview || bellPreview || preview === 'tidefall';
+const sectPreview = preview === 'sects';
+const arenaPreview = sectPreview || courtPreview || bellPreview || preview === 'tidefall';
 export default function App() {
   const [sceneError,setSceneError]=useState(false);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -214,14 +215,14 @@ export default function App() {
 
   // Isolated Training Arena state (never touches active run or meta progress)
   const [trainingEnemyId, setTrainingEnemyId] = useState<EnemyArchetypeId>(
-    courtPreview ? 'magistrate_yan' : bellPreview ? 'abbot_shen' : arenaPreview ? 'tide_sovereign' : 'bandit_swordsman',
+    sectPreview ? 'red_headsman' : courtPreview ? 'magistrate_yan' : bellPreview ? 'abbot_shen' : arenaPreview ? 'tide_sovereign' : 'bandit_swordsman',
   );
   const [trainingPatternIdx, setTrainingPatternIdx] = useState(0);
-  const [trainingArtId, setTrainingArtId] = useState<MartialArtId>('basic_slash');
+  const [trainingArtId, setTrainingArtId] = useState<MartialArtId>(sectPreview ? 'cinder_fan' : 'basic_slash');
   const [trainingWeaponId, setTrainingWeaponId] = useState<EquipmentId>('iron_jian');
   const [trainingParryBonus, setTrainingParryBonus] = useState(false);
   const [trainingBiome, setTrainingBiome] = useState<ArenaBiomeId>(
-    courtPreview ? 'vermilion' : bellPreview ? 'hollow_bell' : arenaPreview ? 'tidefall' : 'bamboo_mist',
+    sectPreview || courtPreview ? 'vermilion' : bellPreview ? 'hollow_bell' : arenaPreview ? 'tidefall' : 'bamboo_mist',
   );
   const [trainingStats, setTrainingStats] = useState<TrainingStats>(INITIAL_TRAINING_STATS);
   const [trainingQte, setTrainingQte] = useState<ActiveQTEState | null>(null);
@@ -1268,7 +1269,7 @@ export default function App() {
       statusApps: { id: StatusEffectId; stacks: number; turns: number }[] = [],
       labelOverride?: string,
       damageType: DamageType = 'slash',
-      opts: { isPostureSkill?: boolean; lifestealPct?: number; isExecute?: boolean; isFirstAttack?: boolean; item?: boolean; hits?: number } = {}
+      opts: { opening?: boolean; isPostureSkill?: boolean; lifestealPct?: number; isExecute?: boolean; isFirstAttack?: boolean; item?: boolean; hits?: number } = {}
     ): { nextPlayer: PlayerState; nextEnemies: EnemyRuntime[] } => {
       const curFoes = enemiesRef.current;
       const target = curFoes.find((e) => e.uid === targetUid && e.alive);
@@ -1416,6 +1417,7 @@ export default function App() {
       const updatedTarget: EnemyRuntime = {
         ...target,
         hp: newHp,
+        opening: stillAlive && (opts.opening ?? target.opening),
         alive: stillAlive,
         posture: nextPosture,
         staggeredTurns: nextStagger,
@@ -1625,6 +1627,7 @@ export default function App() {
               : undefined,
           sk.damageType,
           {
+            opening: path.opening.next,
             hits: sk.hits,
             isPostureSkill: sk.category === 'posture' || sk.category === 'ultimate',
             lifestealPct: sk.lifestealPct,
@@ -1634,6 +1637,9 @@ export default function App() {
 
         let finalPlayer = pAfter;
         const postHitEnemy = nextEnemies.find((e) => e.uid === sess.targetUid);
+        if (path.opening.create && postHitEnemy?.alive)
+          spawnPopup(sess.targetUid, 'OPENING', 'dodge', 'Next art · +12 posture');
+        if (path.opening.shield) spawnPopup('player', '+14 SHIELD', 'dodge', sk.name);
         // Fallen Martial Master Counter Stance retaliation only if still alive & not broken
         if (
           postHitEnemy?.alive &&
@@ -1939,6 +1945,19 @@ export default function App() {
       const inDodge =
         kind === 'dodge' && p >= sess.dodgeWindowStart && p <= sess.dodgeWindowEnd;
 
+      // Mark only the attacker. Parries and dodges against unblockable blows
+      // share one charge, even during a flurry or a relic counterattack.
+      if (earnsOpening(inParry, inDodge, sess.isUnparryable)) {
+        const foe = enemiesRef.current.find(e => e.uid === sess.attackerUid && e.alive);
+        if (foe && !foe.opening) {
+          const marked = enemiesRef.current.map(e => e.uid === foe.uid ? { ...e, opening: true } : e);
+          enemiesRef.current = marked;
+          setEnemies(marked);
+          spawnPopup(foe.uid, 'OPENING', 'dodge', 'Next art · +12 posture');
+          appendLog('system', foe.name + ' is open. Strike with an offensive art for bonus posture.');
+        }
+      }
+
       if (inParry) {
         sess.responded = 'parry';
         sess.parriedCount += 1;
@@ -2152,6 +2171,10 @@ export default function App() {
     const accent = art.id === 'basic_slash' ? WEAPON_CLASSES[weapon].accentHex : art.accentHex;
     const motion = engineRef.current?.performArt(art, 'training_dummy', accent, isPerfect);
     scheduleCombatTimeout(() => {
+      setTrainingStats(prev => {
+        const result = openingBonus(art, prev);
+        return { ...prev, opening: result.next, openingResult: result.spend ? result.label : undefined };
+      });
       engineRef.current?.skillImpact(art, art.isDefensive ? 'player' : 'training_dummy');
       if (!art.isDefensive) {
         engineRef.current?.triggerEnemyAction('training_dummy', 'hit', {
@@ -2535,6 +2558,7 @@ export default function App() {
     setTrainingQte(null);
     setTrainingReaction(null);
     setTrainingBusy(false);
+    setTrainingStats(prev => ({ ...prev, opening: false, openingResult: undefined }));
     setTrainingEnemyId(id);
     setTrainingPatternIdx(0);
     engineRef.current?.setEncounterEnemies([{ uid: 'training_dummy', archetypeId: id }]);
@@ -2664,6 +2688,8 @@ export default function App() {
       return {
         ...prev,
         attempts: prev.attempts + 1,
+        opening: prev.opening || (inWindow && earnsOpening(isParryAttempt, !isParryAttempt, tReact.isUnparryable)),
+        openingResult: undefined,
         perfects: prev.perfects + (isPerfect ? 1 : 0),
         goods: prev.goods + (inWindow && !isPerfect ? 1 : 0),
         misses: prev.misses + (!inWindow ? 1 : 0),

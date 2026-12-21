@@ -163,6 +163,10 @@ export type MartialArtId =
   | 'iron_mountain_shoulder'
   | 'blood_moon_flurry'
   | 'heavenly_gale_thrust'
+  | 'reed_hook'
+  | 'moon_pin'
+  | 'cinder_fan'
+  | 'hollow_gong'
   | 'solstice_thunder_arc';
 
 export type MartialArtCategory = 'basic' | 'ranged' | 'posture' | 'elemental' | 'defensive' | 'ultimate';
@@ -474,6 +478,12 @@ export type EnemyArchetypeId =
   | 'reed_lancer'
   | 'bell_keeper'
   | 'abbot_shen'
+  | 'hook_ferryman'
+  | 'salt_cutthroat'
+  | 'snow_weaver'
+  | 'ash_exorcist'
+  | 'red_headsman'
+  | 'ink_oracle'
   | 'court_bailiff'
   | 'silk_witness'
   | 'magistrate_yan'
@@ -532,6 +542,7 @@ export interface EnemyTemplate {
 }
 
 export interface EnemyRuntime {
+  opening?: boolean;
   silencedBell?: boolean;
   exposedSeal?: boolean;
   uid: string;

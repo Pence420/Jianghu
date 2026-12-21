@@ -1,3 +1,4 @@
+import { riverArts, riverEnemies } from './riverSects';
 import {courtEnemies} from './court';
 import { tidefallEnemies } from './tidefall';
 import type {
@@ -377,6 +378,7 @@ export const BASIC_ATTACK: MartialArtDef = {
 };
 
 export const OBTAINABLE_MARTIAL_ARTS: Record<Exclude<MartialArtId, 'basic_slash'>, MartialArtDef> = {
+  ...riverArts,
   crescent_sword_qi: {
     id: 'crescent_sword_qi',
     name: 'Crescent Sword Qi',
@@ -1072,6 +1074,7 @@ export const CONSUMABLE_IDS = Object.keys(CONSUMABLES) as ConsumableId[];
 export const ENEMY_TEMPLATES: Record<EnemyArchetypeId, EnemyTemplate> = {
   ...tidefallEnemies,
   ...courtEnemies,
+  ...riverEnemies,
   bandit_swordsman: {
     id: 'bandit_swordsman',
     name: 'Bandit Swordsman',

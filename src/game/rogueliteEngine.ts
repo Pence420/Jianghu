@@ -1,3 +1,4 @@
+import { riverEnemies } from './riverSects';
 import { pathBonus, clearPathCharges } from './paths';
 import {
   BREAKTHROUGH_CHOICES,
@@ -203,6 +204,8 @@ function buildEncounterEnemies(type: MapNodeType, layer: number, rng: () => numb
       'spear_disciple',
       'poison_assassin',
       'iron_monk',
+      'hook_ferryman',
+      'salt_cutthroat',
       'shadow_archer',
     ];
     return [pickRandom(starters, rng)];
@@ -212,6 +215,7 @@ function buildEncounterEnemies(type: MapNodeType, layer: number, rng: () => numb
       ['bandit_swordsman', 'spear_disciple'],
       ['poison_assassin', 'shadow_archer'],
       ['iron_monk', 'shadow_archer'],
+      ['hook_ferryman', 'salt_cutthroat'],
       ['demonic_cultivator'],
     ];
     return pickRandom(midPairs, rng);
@@ -220,6 +224,8 @@ function buildEncounterEnemies(type: MapNodeType, layer: number, rng: () => numb
     const midLate: EnemyArchetypeId[][] = [
       ['spear_disciple', 'poison_assassin'],
       ['iron_monk', 'shadow_archer'],
+      ['hook_ferryman', 'shadow_archer'],
+      ['salt_cutthroat', 'iron_monk'],
       ['demonic_cultivator', 'bandit_swordsman'],
       ['demonic_cultivator', 'iron_monk'],
       ['poison_assassin', 'shadow_archer'],
@@ -227,6 +233,8 @@ function buildEncounterEnemies(type: MapNodeType, layer: number, rng: () => numb
     return pickRandom(midLate, rng);
   }
   const latePairs: EnemyArchetypeId[][] = [
+    ['hook_ferryman', 'poison_assassin'],
+    ['salt_cutthroat', 'spear_disciple'],
     ['demonic_cultivator', 'poison_assassin'],
     ['iron_monk', 'demonic_cultivator'],
     ['shadow_archer', 'iron_monk'],
@@ -1455,11 +1463,15 @@ export function pickNextEnemyPattern(
     if (counter) return counter;
   }
 
+  if (enemy.archetypeId === 'red_headsman' && enemy.hp <= enemy.maxHp / 2 &&
+      enemy.nextPatternId !== 'red_sentence') return pool.find(p => p.id === 'red_sentence')!;
+
   // Avoid picking burst unless charged
   const candidates = pool.filter(
     (p) => p.id !== 'cultist_abyss_burst' && (!p.grantsCounterStance || !enemy.counterStance)
   );
-  if (['reed_lancer', 'abbot_shen', 'bell_keeper', 'court_bailiff', 'silk_witness', 'magistrate_yan'].includes(enemy.archetypeId)) {
+  if (Object.hasOwn(riverEnemies, enemy.archetypeId) ||
+      ['reed_lancer', 'abbot_shen', 'bell_keeper', 'court_bailiff', 'silk_witness', 'magistrate_yan'].includes(enemy.archetypeId)) {
     const alternatives = candidates.filter((p) => p.id !== enemy.nextPatternId && !p.isUltimate);
     if (alternatives.length) return pickRandom(alternatives, rng);
   }

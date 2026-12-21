@@ -34,7 +34,7 @@ export function drawFighter(
     master = id === 'fallen_martial_master',
     monk = id === 'iron_monk',
     general = id === 'blood_blade_general',
-    assassin = id === 'poison_assassin',
+    assassin = id === 'poison_assassin' || id === 'salt_cutthroat',
     sovereign = id === 'tide_sovereign',
     reef = id === 'reef_sentinel',
     wraith = id === 'lantern_wraith',
@@ -42,7 +42,7 @@ export function drawFighter(
     puppet = id === 'jade_puppet_master',
     archer = id === 'shadow_archer';
   const frameWidth =
-    monk || general || sovereign
+    monk || general || sovereign || id === 'red_headsman'
       ? 1.22
       : wraith
         ? 0.83
@@ -51,7 +51,8 @@ export function drawFighter(
           : assassin || empress || archer
             ? 0.86
             : 1;
-  const armored = id === 'court_bailiff' || sovereign || reef || general || demon || monk,
+  const armored =
+      id === 'red_headsman' || id === 'court_bailiff' || sovereign || reef || general || demon || monk,
     ragged = bandit || master;
   const flutter = Math.sin(time * 3.4),
     flick = Math.cos(time * 4.3);
@@ -228,6 +229,9 @@ export function drawFighter(
       const loose =
         id === 'magistrate_yan' ||
         id === 'silk_witness' ||
+        id === 'snow_weaver' ||
+        id === 'ink_oracle' ||
+        id === 'ash_exorcist' ||
         hero ||
         master ||
         empress ||
@@ -319,7 +323,22 @@ export function drawFighter(
           path('M-9 24H9 M-12 30H12', '', trim, 1.5);
         });
       }
-      if (w === 'bow') {
+      if (id === 'hook_ferryman') {
+        path('M91 -5 L112 -6 Q141 -3 125 24 L110 29 119 14 Q130 1 93 6Z', steel, ink, 2);
+        path('M100 -6 Q140 -6 118 21', '', high, 2);
+        for (let j = 0; j < 3; j++) disk(83 + j * 6, 0, 4, trim, ink, 1);
+      } else if (id === 'ink_oracle') {
+        path('M88 -6 H106 V6 H88Z', trim, ink);
+        path('M106 -6 Q126 -15 146 8 Q137 2 130 8 Q114 16 106 6Z', hair, ink, 2);
+        path('M119 -6 Q132 -10 146 8 L121 10 128 5Z', shade);
+        disk(146, 10 + 5 * flutter, 3, light);
+      } else if (id === 'red_headsman') {
+        path('M12 -21L28 -10 28 11 12 21 17 0Z', trim, ink, 2);
+        path('M23 -10 L109 -16 133 -7 116 15 32 10Z', shade, ink, 3);
+        path('M29 4 L116 6 133 -7 116 15 32 10Z', steel);
+        path('M33 -5 L109 -10 121 -6 99 -5Z', light);
+        for (let j = 0; j < 3; j++) disk(48 + j * 21, -9 - j, 6, ink, trim, 1.5);
+      } else if (w === 'bow') {
         path(
           'M-16 -48 Q14 -42 5 -26 L11 0 5 26 Q14 42 -16 48 L-3 35 -5 27 0 0 -5 -27 -3 -35Z',
           shade,
@@ -593,7 +612,42 @@ export function drawFighter(
       path('M-16 0 Q-12 -16 5 -15 L-6 -11 -11 4Z', saint ? '#c2d7e7' : '#514560');
       path('M0 -9 Q-4 5 -11 13', '', saint ? high : shade, 1.3);
     }
-    if (hero) {
+    if (id === 'hook_ferryman') {
+      path('M-49 -4 Q-24 -15 -4 -35 L43 -5 Q0 0 -49 -4Z', shade, trim, 2);
+      for (let j = -38; j < 37; j += 10) path('M-4 -33 L' + j + ' -6', '', cloth, 1.5);
+      path('M-12 4L17 3 6 28 -13 17Z', cloth, ink);
+      ribbon([-23, -8], 89, 5, 9, sash, 1);
+    } else if (id === 'salt_cutthroat') {
+      path('M-22 0Q-21 -33 8 -21L23 -7 -2 -9Z M-12 4 L19 2 9 20 -12 14Z', cloth, ink);
+      path('M-17 -7L16 -12 M-11 8L14 6', '', trim, 2);
+      ribbon([-16, -5], 82, 10, 15, sash, 1);
+    } else if (id === 'snow_weaver') {
+      path('M-19 -2 L-24 -28 -11 -21 -2 -40 6 -21 22 -32 17 -7Z', cloth, trim, 1.7);
+      gem(1, -17, 1.6);
+      path('M-14 3 L18 4 12 22 -4 38 -14 15Z', '#c6f4ffe0', trim, 1);
+      ribbon([-14, -8], 127, 7, 12, cloth, 1);
+    } else if (id === 'ash_exorcist') {
+      path('M-24 -3 L-17 -37 -1 -31 11 -39 22 -5Z', shade, trim, 2);
+      for (const x of [-14, 0, 14])
+        local([x, -11], -x + flutter * 5, () => {
+          path('M-6 0 H6 V33 L0 30 -6 33Z', cloth, ink, 1);
+          path('M0 3V23M-4 8H4M-4 12L4 17 -4 21', '', sash, 1.6);
+        });
+    } else if (id === 'ink_oracle') {
+      path('M-22 -7 L21 -8 19 3 -16 7Z', ink, trim, 1.4);
+      ribbon([-16, -5], 104, 10, 12, shade, 1);
+      local([0, -39 + flutter * 4], 0, () => {
+        path('M-24 0Q0 -21 24 0Q0 19 -24 0Z', ink, light, 1.5);
+        disk(0, 0, 7, light);
+        disk(1, 0, 4, ink);
+      });
+    } else if (id === 'red_headsman') {
+      path('M-26 21L-26 -13 -13 -31 7 -28 23 -10 15 15 1 26 -12 17Z', cloth, ink, 3);
+      path('M-16 -6L20 -3 9 4 -12 3Z M-4 12L11 9 4 19Z', ink);
+      path('M2 -2L15 -1 8 1Z', gold);
+      path('M-19 -4L-34 -35 -7 -12 M10 -11L24 -34 21 -6', trim, ink);
+      ribbon([-19, -9], 101, 13, 7, cloth, 1);
+    } else if (hero) {
       path(
         'M-44 -8 Q-23 -15 -4 -33 Q13 -22 39 -5 Q-4 -1 -44 -8Z',
         grad(-1, -32, -3, -4, '#ffda8a', '#ce863b', '#57312b'),

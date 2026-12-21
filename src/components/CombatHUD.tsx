@@ -1,5 +1,5 @@
 import { FighterPortrait } from './FighterPortrait';
-import { pathBonus, pathRank, paths, linkRule, threefoldRule } from '../game/paths';
+import { openingRule, pathBonus, pathRank, paths, linkRule, threefoldRule } from '../game/paths';
 import { BeatMeter } from './BeatMeter';
 import { TechniqueCard } from './TechniqueCard';
 import { IntentMark } from './StageMarks';
@@ -401,7 +401,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                   type="button"
                   disabled={!enemy.alive}
                   aria-pressed={isSelected}
-                  title={enemy.name + ' · ' + intent + ' · ' + nextPat.name}
+                  title={[enemy.name, intent, nextPat.name, nextPat.telegraphText, openingRule].join(' · ')}
                   onClick={() => enemy.alive && onSelectTarget(enemy.uid)}
                   className="stage-mark foe pointer-events-auto" data-rank={enemy.tier}
                   data-party={enemies.length}
@@ -413,7 +413,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                   <FighterPortrait id={enemy.archetypeId} phase2={enemy.phase === 2} />
                   <strong>{enemy.name}</strong>
                   <div className="plate-type">
-                    {enemy.tier}
+                    {enemy.opening && enemy.alive
+                      ? <span className="opening-seal" title={openingRule}>◆ Opening</span>
+                      : enemy.tier}
                     {enemy.phase === 2 ? ' · Phase II' : ''}
                   </div>
                   <div className="life-track">

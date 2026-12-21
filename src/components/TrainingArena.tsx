@@ -5,6 +5,7 @@ import { TechniqueCard } from './TechniqueCard';
 import { DrillMarks } from './StageMarks';
 import { Swords, ScanEye, Settings2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { openingRule } from '../game/paths';
 import { DefenseControls, DuelWheel } from './DuelControls';
 import {
   ALL_MARTIAL_ARTS,
@@ -30,6 +31,8 @@ import type {
 } from '../game/types';
 
 export interface TrainingStats {
+  opening?: boolean;
+  openingResult?: string;
   attempts: number;
   perfects: number;
   goods: number;
@@ -133,8 +136,9 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
     let sim = createInitialPlayerState();
     sim = equipGear(acquireEquipment(sim, selectedWeaponId), selectedWeaponId);
     const foe = buildEnemyRuntime(selectedEnemyId, 0, 'sim_foe', 0, 0);
+    foe.opening = stats.opening;
     return computeDamagePreview(sim, activeArt, foe, { isFirstAttack: true });
-  }, [activeArt, selectedEnemyId, selectedWeaponId]);
+  }, [activeArt, selectedEnemyId, selectedWeaponId, stats.opening]);
 
   const [bout, setBout] = useState<{ picks: number[]; round: number; start: TrainingStats } | null>(null);
   const [repeat, setRepeat] = useState<'attack' | 'defense' | 'bout'>('attack');
@@ -406,7 +410,10 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                   </>
                 ) : (
                   <>
-                    <p className="mb-3 text-sm text-[#e5ca87]">{activePattern.telegraphText}</p>
+                    <p className="mb-2 text-sm text-[#e5ca87]">{activePattern.telegraphText}</p>
+                    <p className="mb-3 text-xs text-[#92ffdc]">
+                      {activePattern.isUnparryable ? 'Dodge' : 'Parry'} to open this foe. Your next offensive art deals at least 12 extra posture.
+                    </p>
                     <button className="w-full border border-[#e5ca87]" onClick={drill}>
                       Start drill · {activePattern.isUnparryable ? 'Dodge only' : 'E / Space'}
                     </button>
@@ -475,6 +482,11 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                     ' · Streak ' +
                     stats.streak}
               </div>
+              {(stats.opening || stats.openingResult) && (
+                <div className="text-[#92ffdc]" title={openingRule}>
+                  {stats.opening ? '◆ Opening · Next offensive art +12 posture or more' : stats.openingResult}
+                </div>
+              )}
             </div>
             <button
               className="pointer-events-auto shrink-0 border border-[#cbb06a]/50 p-3"

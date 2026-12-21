@@ -16,13 +16,14 @@ import {
 } from '../src/game/rogueliteEngine.ts';
 import { SkillEffects } from '../src/game/skillEffects.ts';
 
+import { riverEnemies, riverArts } from '../src/game/riverSects.ts';
 import { cast, samplePose, strikeBeats, timings } from '../src/game/spriteMotion.ts';
 import { beatSeconds, judgeBeat, timing } from '../src/game/skillTiming.ts';
 import { heroLane, lane, laneZ } from '../src/game/inkStage.ts';
 
 // The sheet renderer must cover every encounter and keep the original damage beat.
 assert.deepEqual(Object.keys(cast).sort(), ['player', ...Object.keys(ENEMY_TEMPLATES)].sort());
-assert.deepEqual(Object.keys(cast).filter(id=>!roster[id]).sort(),['abbot_shen','bell_keeper','court_bailiff','lantern_wraith','magistrate_yan','reed_lancer','reef_sentinel','silk_witness','tide_sovereign']);
+assert.deepEqual(Object.keys(cast).filter(id=>!roster[id]).sort(),['abbot_shen','bell_keeper','court_bailiff','lantern_wraith','magistrate_yan','reed_lancer','reef_sentinel','silk_witness','tide_sovereign', ...Object.keys(riverEnemies)].sort());
 for (const art of Object.values(ALL_MARTIAL_ARTS)) {
   const beats = strikeBeats(art.animationClip);
   assert.equal(beats.length, art.hits, art.name);
@@ -82,7 +83,10 @@ for (const { expectedPath } of Object.values(roster)) {
     assert.equal(jpeg.readUInt16BE(frame + 7), 4096, 'Atlas width');
     const moves = Object.values(ALL_MARTIAL_ARTS).map(art => art.animationClip);
     assert.equal(new Set(moves).size, moves.length, 'Each art needs its own animation');
-    for (const name of [...moves, 'dao_cleave', 'qiang_drive']) required.add(name);
+    // The archived 3D rig predates River Sects. Check the original clips here
+    // and exercise each sprite-only technique on the live 2D rig below.
+    const legacy = moves.filter(name => !Object.hasOwn(riverArts, name));
+    for (const name of [...legacy, 'dao_cleave', 'qiang_drive']) required.add(name);
   }
   verifiedClips += required.size;
   for (const name of required) {
@@ -543,4 +547,78 @@ for (const [id, {weapon}] of Object.entries(cast)) {
   console.log(
     'Verified all eight Court routes, saved verdicts, seal tactics, blind drills and strike timing at three speeds.',
   );
+}
+
+{
+  const { earnsOpening, openingBonus, pathBonus, resolvePaths } = await import('../src/game/paths.ts');
+  const { generateAct1Map, pickNextEnemyPattern } = await import('../src/game/rogueliteEngine.ts');
+  const { hollowBell, vermilionCourt } = await import('../src/game/chapters.ts');
+  const seen = [new Set(), new Set(), new Set()];
+  for (let seed = 0; seed < 120; seed++) {
+    const first = generateAct1Map(seed);
+    const second = hollowBell(first);
+    const third = vermilionCourt(second);
+    for (const [map, ids] of [[second, ['snow_weaver', 'ash_exorcist']], [third, ['ink_oracle', 'red_headsman']]]) {
+      for (const id of ids) assert.equal(map.nodes.filter(n => n.encounterEnemyIds.includes(id)).length, 1);
+    }
+    [first, second, third].forEach((map, chapter) => {
+      for (const node of map.nodes)
+        for (const id of node.encounterEnemyIds ?? []) seen[chapter].add(id);
+    });
+  }
+  for (const [chapter, foes] of [
+    ['hook_ferryman', 'salt_cutthroat'],
+    ['snow_weaver', 'ash_exorcist'],
+    ['ink_oracle', 'red_headsman'],
+  ].entries()) {
+    for (const id of foes) {
+      assert(seen[chapter].has(id), id);
+      const foe = buildEnemyRuntime(id, 0, id);
+      const patterns = ENEMY_TEMPLATES[id].patterns;
+      assert.equal(new Set(patterns.map(p => p.id)).size, 3);
+      for (const pat of patterns) {
+        foe.nextPatternId = pat.id;
+        assert.notEqual(pickNextEnemyPattern(foe, () => 0).id, pat.id);
+        if (id === 'red_headsman' && pat.id !== 'red_sentence') {
+          assert.equal(pickNextEnemyPattern({...foe, hp: 1}, () => .98).id, 'red_sentence');
+        }
+      }
+    }
+  }
+  assert(earnsOpening(true, false, false));
+  assert(earnsOpening(false, true, true));
+  assert(!earnsOpening(false, true, false));
+  assert(!earnsOpening(false, false, true));
+  const p = createInitialPlayerState();
+  const {reed_hook: hook, moon_pin: stitch, hollow_gong: gong, cinder_fan: fan} = riverArts;
+  const foe = buildEnemyRuntime('red_headsman', 0, 'front');
+  const marked = {...foe, opening: openingBonus(hook, foe).next};
+  assert(marked.opening && !foe.opening);
+  for (const art of [BASIC_ATTACK, ALL_MARTIAL_ARTS.flowing_water]) {
+    const result = openingBonus(art, marked);
+    assert(result.next && !result.spend && !result.posture);
+  }
+  for (const art of Object.values(ALL_MARTIAL_ARTS).filter(a => !a.isDefensive && a !== BASIC_ATTACK)) {
+    const result = openingBonus(art, marked);
+    assert(result.spend && !result.next);
+    assert.equal(result.posture, art === gong ? 36 : 12);
+    assert(!openingBonus(art, foe).spend);
+  }
+  const ward = pathBonus(p, stitch, marked);
+  assert.equal(resolvePaths(p, stitch, ward).shield, p.shield + 14);
+  const combo = pathBonus({...p, artChain:[hook.id, stitch.id]}, fan, marked);
+  assert.equal(combo.power, 50);
+  assert.equal(combo.posture, 27);
+  assert(computeDamagePreview(p, fan, marked).minDamage > computeDamagePreview(p, fan, foe).minDamage);
+  for (const { animationClip: clip } of Object.values(riverArts)) {
+    assert(timings[clip] > 0);
+    for (const weapon of ['jian','dao','qiang']) {
+      for (let frame = 0; frame <= 60; frame++) {
+        const t = frame/60;
+        const pose = samplePose('player', weapon, clip, t, t*timings[clip]);
+        assert(Object.values(pose).every(Number.isFinite), weapon + ' ' + clip);
+      }
+    }
+  }
+  console.log('Verified River Sects encounters, sprite arts, Opening triggers, single spend and Threefold stacking.');
 }

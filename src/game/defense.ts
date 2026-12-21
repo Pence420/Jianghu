@@ -3,6 +3,9 @@ import type { AnimationSpeed, EnemyAttackPattern } from './types';
 // Seconds between contacts. The pause belongs to the technique, so the same
 // drill can be learned in training before facing it on the road.
 const cadence: Record<string, number[]> = {
+  salt_rush: [0.59, 1.06],
+  ash_seals: [0.96, 0.58],
+  ink_name: [0.61, 1.17],
   spear_sweep_combo: [0.82, 0.58],
   assassin_venom_flurry: [0.57, 0.86],
   saint_ten_thousand_swords: [0.61, 0.61, 0.75, 1.06],

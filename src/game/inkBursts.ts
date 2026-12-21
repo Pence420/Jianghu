@@ -24,6 +24,10 @@ const palette: Record<Mark, string> = {
   iron_mountain_shoulder: '#ffb057',
   blood_moon_flurry: '#ff375b',
   heavenly_gale_thrust: '#8ef6ed',
+  reed_hook: '#73ffd4',
+  moon_pin: '#a3faff',
+  hollow_gong: '#e1aeff',
+  cinder_fan: '#ff9841',
   solstice_thunder_arc: '#ffd061',
   breaker: '#49f4e2',
   lantern: '#fa78e1',
@@ -241,6 +245,30 @@ function paint(c: CanvasRenderingContext2D, id: Mark, t: number, angle: number) 
       path('M11 -113 L54 -96 34 -95Z M83 -90 L73 -72 68 -91Z', '#ffe794', white, 2);
       path('M70 -89 Q162 -112 124 -145 M72 -91 Q173 -81 145 -44', '', white, 1.5);
       break;
+    case 'reed_hook':
+      c.rotate(-1.1 * t);
+      path('M-137 70 Q131 153 76 -102 L51 -46 70 -56 Q92 102 -137 70', color, white, 2);
+      path('M-145 49 Q69 149 55 -22', '', white, 2);
+      break;
+    case 'moon_pin':
+      c.rotate(0.6 * t);
+      for (let i = 0; i < 6; i++) {
+        c.rotate(tau / 6);
+        path('M0 0L-5 -61 0 -126 5 -61Z', color, white, 1);
+        path('M0 -80 Q54 -80 70 -40', '', white, 1.5);
+      }
+      break;
+    case 'hollow_gong':
+      for (let i = 0; i < 4; i++) ring(i * 23 - 36 + 45 * t, 0, 26 + i * 17 + 42 * t, 1.65, 5 - i);
+      break;
+    case 'cinder_fan':
+      c.rotate(t * 1.5);
+      for (let i = 0; i < 9; i++) {
+        c.rotate(tau / 9);
+        path('M0 -6 Q-31 -39 13 -104 Q9 -57 24 -68 Q21 -19 0 -6', '#ed432583', color, 2);
+        ray(0, -44, -1.3, 32, 3);
+      }
+      break;
     case 'solstice_thunder_arc':
       c.rotate(0.9 * t);
       ring(0, 0, 107, 1, 3);
@@ -343,7 +371,19 @@ function paintFlight(c: CanvasRenderingContext2D, mark: Mark, t: number) {
     c.fillStyle = fill;
     c.fill(new Path2D(d));
   };
-  if (mark === 'jade_frost_needle') {
+  if (mark === 'moon_pin') {
+    blade('M-190 0Q-127 -45 -75 -9T25 0Q-42 27 -76 -6T-190 0');
+    blade('M-96 0 L-17 -4 40 0 -17 4Z', white);
+  } else if (mark === 'cinder_fan') {
+    for (let j = -1; j <= 1; j++) {
+      c.save();
+      c.translate(-Math.abs(j) * 18, j * 52 * Math.sin(Math.PI * t));
+      c.rotate(j * 0.38 * Math.cos(Math.PI * t));
+      blade('M-97 -9Q-66 -5 -51 -21Q10 -24 20 0Q-8 29 -97 -9');
+      blade('M-65 0Q-11 -18 17 0Q-11 16 -65 0', white);
+      c.restore();
+    }
+  } else if (mark === 'jade_frost_needle') {
     for (const i of [-2, 2, -1, 1, 0]) {
       c.save();
       c.translate(-Math.abs(i) * 19, i * (22 - 19 * t));

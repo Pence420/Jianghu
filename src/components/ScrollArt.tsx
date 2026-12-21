@@ -19,6 +19,10 @@ const plates: Record<MartialArtId, [string, string, number, number, number]> = {
   iron_mountain_shoulder: ['#613630', '#ffc269', 0.53, 102, 175],
   blood_moon_flurry: ['#71162d', '#ff5543', 0.51, 83, 175],
   heavenly_gale_thrust: ['#1b4562', '#c5fdea', 0.53, 73, 186],
+  reed_hook: ['#16493c', '#85ffd9', 0.46, 119, 196],
+  cinder_fan: ['#702a24', '#ffa451', 0.49, 85, 191],
+  moon_pin: ['#26446c', '#baffff', 0.46, 102, 202],
+  hollow_gong: ['#49315f', '#dbabff', 0.46, 100, 195],
   solstice_thunder_arc: ['#5d2f48', '#ffe071', 0.25, 90, 203],
 };
 export const pigment = (id: MartialArtId) => plates[id][1];
@@ -119,6 +123,26 @@ export const ScrollArt = memo(function ScrollArt({ id }: { id: MartialArtId }) {
       c.restore();
     };
     switch (id) {
+      case 'reed_hook':
+        path('M92 155 Q312 181 253 36 Q333 176 92 155', light);
+        arc(196, 110, -0.51, 0.81);
+        break;
+      case 'moon_pin':
+        path('M145 71L315 38 180 74 298 101Z', light);
+        path('M300 42 Q235 151 99 68', '', light, 1.6);
+        break;
+      case 'cinder_fan':
+        for (let j = -3; j <= 3; j++) arc(222, 92 + j * 18, j * 0.19, 0.48);
+        break;
+      case 'hollow_gong':
+        for (let j = 0; j < 4; j++) {
+          c.beginPath();
+          c.ellipse(191 + j * 24, 96, 16 + j * 4, 33 + 16 * j, -0.21, 0, 2 * Math.PI);
+          c.strokeStyle = light;
+          c.lineWidth = 4 - j;
+          c.stroke();
+        }
+        break;
       case 'crimson_lotus':
         for (let i = -3; i <= 3; i++) {
           c.save();

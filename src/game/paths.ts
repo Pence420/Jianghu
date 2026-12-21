@@ -30,6 +30,25 @@ export const paths = {
       `Against a foe with a status effect, offensive arts gain +${20 * n}% power and heal ${4 * n} HP.`,
   },
 };
+export const openingRule =
+  'Parry, dodge an unparryable attack or use Reed Hook. Your next offensive art against that foe spends the Opening for at least +12 posture. Basics and stances preserve it. Cannot stack.';
+export function earnsOpening(parried: boolean, dodged: boolean, unparryable: boolean) {
+  return unparryable ? dodged : parried;
+}
+export function openingBonus(art: MartialArtDef, enemy?: Pick<EnemyRuntime, 'opening'> | null) {
+  const attack = art.id !== 'basic_slash' && !art.isDefensive;
+  const spend = attack && !!enemy?.opening;
+  const create = !spend && art.id === 'reed_hook';
+  const posture = spend ? (art.id === 'hollow_gong' ? 36 : 12) : 0;
+  const power = spend && art.id === 'cinder_fan' ? 25 : 0;
+  const shield = spend && art.id === 'moon_pin' ? 14 : 0;
+  const label = spend
+    ? 'Opening +' + posture + ' posture' + (power ? ' / +25% power' : shield ? ' / +14 shield' : '')
+    : create
+      ? 'Create Opening'
+      : '';
+  return { spend, create, posture, power, shield, label, next: create || (!spend && !!enemy?.opening) };
+}
 export const linkRule = 'Switch arts to gain 12 Momentum. A basic attack breaks the link.';
 export const threefoldRule =
   'Use three different arts. The second refunds 1 AP. The third gains +25% power and +15 posture, or +18 shield for Flowing Water. Basics preserve the sequence. Repeating an art restarts it.';
@@ -51,12 +70,14 @@ export function pathBonus(
   const storm = attack ? pathRank(p, 'bt_sharpen_intent') : 0;
   const lake = attack && p.mirrorReady ? pathRank(p, 'bt_still_mirror') : 0;
   const ash = attack && enemy?.statuses.length ? pathRank(p, 'bt_crimson_temper') : 0;
-  const power = 18 * jade + 20 * ash + (finish && attack ? 25 : 0);
-  const posture = 6 * storm * (art.hits - 1) + 10 * lake + (finish && attack ? 15 : 0);
-  const shield = 8 * lake + (finish && art.isDefensive ? 18 : 0),
+  const opening = openingBonus(art, enemy);
+  const power = opening.power + 18 * jade + 20 * ash + (finish && attack ? 25 : 0);
+  const posture = opening.posture + 6 * storm * (art.hits - 1) + 10 * lake + (finish && attack ? 15 : 0);
+  const shield = opening.shield + 8 * lake + (finish && art.isDefensive ? 18 : 0),
     heal = 4 * ash;
   const momentum = (link ? 12 : 0) + (perfect ? 10 * storm : 0);
   const labels = [
+    opening.label,
     refund && 'Threefold · Refund 1 AP',
     finish && (attack ? 'Threefold · +25% power / +15 posture' : 'Threefold · +18 shield'),
     restart && p.equippedMartialArts.length >= 3 && 'Threefold restarts',
@@ -64,12 +85,12 @@ export function pathBonus(
     jade && `Jade +${18 * jade}%`,
     storm && art.hits > 1 && `Storm +${6 * storm * (art.hits - 1)} posture`,
     perfect && storm && `Perfect +${10 * storm} Momentum`,
-    lake && `Mirror +${shield} shield / +${10 * lake} posture`,
+    lake && `Mirror +${8 * lake} shield / +${10 * lake} posture`,
     ash && `Ash +${20 * ash}% / +${heal} HP`,
   ]
     .filter(Boolean)
     .join(' · ');
-  return { power, posture, shield, heal, momentum, labels, link, refund, finish, restart };
+  return { opening, power, posture, shield, heal, momentum, labels, link, refund, finish, restart };
 }
 
 // Stances can carry both charges. Repeated primers refresh, never multiply them.

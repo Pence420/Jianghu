@@ -13,13 +13,17 @@ export function hollowBell(old: RunMapState): RunMapState {
   const rescued = old.ferry === 'freed';
   const layers: Stop[][] = [
     [
-      ['Reed Gate', 'combat', 'reed_lancer'],
-      ['Night Watch', 'combat', 'bell_keeper'],
+      old.seed & 16 ? ['Paper Gate', 'combat', 'ash_exorcist'] : ['Reed Gate', 'combat', 'reed_lancer'],
+      old.seed & 8 ? ['Loom', 'combat', 'snow_weaver'] : ['Night Watch', 'combat', 'bell_keeper'],
     ],
     [rescued ? ['Infirmary', 'meditation'] : ['Archives', 'treasure'], ['Pilgrims', 'merchant']],
     [
-      ['Roll Call', 'combat', 'bell_keeper', 'shadow_archer'],
-      ['Twin Spears', 'combat', 'reed_lancer', 'spear_disciple'],
+      old.seed & 16
+        ? ['Roll Call', 'combat', 'bell_keeper', 'shadow_archer']
+        : ['Ash Hall', 'combat', 'ash_exorcist', 'shadow_archer'],
+      old.seed & 8
+        ? ['Twin Spears', 'combat', 'reed_lancer', 'spear_disciple']
+        : ['Silk Ford', 'combat', 'reed_lancer', 'snow_weaver'],
     ],
     [
       ['Silent Hall', 'elite', 'bell_keeper', 'reed_lancer'],
@@ -40,19 +44,25 @@ export function vermilionCourt(old: RunMapState): RunMapState {
   return buildChapter(old, 3, [
     [
       ['Red Gate', 'combat', 'court_bailiff'],
-      ['Silk Stair', 'combat', 'silk_witness'],
+      old.seed & 32 ? ['Ink Stair', 'combat', 'ink_oracle'] : ['Silk Stair', 'combat', 'silk_witness'],
     ],
     [safePassage ? ['Safehouse', 'meditation'] : ['Evidence', 'treasure'], ['Ink Market', 'merchant']],
     [
-      ['The Bench', 'elite', 'court_bailiff', 'silk_witness'],
-      ['The Docket', 'combat', 'silk_witness', 'shadow_archer'],
+      old.seed & 64
+        ? ['Scaffold', 'elite', 'red_headsman']
+        : ['The Bench', 'elite', 'court_bailiff', 'silk_witness'],
+      old.seed & 32
+        ? ['The Docket', 'combat', 'silk_witness', 'shadow_archer']
+        : ['Ink Vault', 'combat', 'ink_oracle', 'shadow_archer'],
     ],
     [
       ['Ink Well', 'event'],
       ['Tea House', 'meditation'],
     ],
     [
-      ['Black Seal', 'elite', 'court_bailiff', 'reed_lancer'],
+      old.seed & 64
+        ? ['Black Seal', 'elite', 'court_bailiff', 'reed_lancer']
+        : ['Scaffold', 'elite', 'red_headsman'],
       ['Blindfold', 'combat', 'silk_witness', 'bell_keeper'],
     ],
     [
@@ -237,12 +247,12 @@ export function chapterLoot(
     const pool = node.type === 'elite' || common.length < 2 ? available : common;
     const school: ScrollId[] =
       map.chapter === 3
-        ? ['shadow_blade', 'blood_moon_flurry', 'venom_mist_palm']
+        ? ['shadow_blade', 'blood_moon_flurry', 'venom_mist_palm', 'hollow_gong']
         : map.chapter === 2
-          ? ['heavenly_gale_thrust', 'solstice_thunder_arc', 'thunder_palm']
+          ? ['heavenly_gale_thrust', 'solstice_thunder_arc', 'thunder_palm', 'moon_pin', 'cinder_fan']
           : node.layer === 6
             ? ['flowing_water', 'jade_frost_needle']
-            : ['crescent_sword_qi', 'crimson_lotus', 'iron_mountain_shoulder', 'shadow_blade'];
+            : ['crescent_sword_qi', 'crimson_lotus', 'iron_mountain_shoulder', 'shadow_blade', 'reed_hook'];
     const first = pool.find((id) => school.includes(id)) ?? pool[0];
     if (first) draft.push(first);
     const second =
