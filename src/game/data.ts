@@ -1,3 +1,4 @@
+import { drownedEnemies } from './drowned';
 import { riverArts, riverEnemies } from './riverSects';
 import {courtEnemies} from './court';
 import { tidefallEnemies } from './tidefall';
@@ -1075,6 +1076,7 @@ export const ENEMY_TEMPLATES: Record<EnemyArchetypeId, EnemyTemplate> = {
   ...tidefallEnemies,
   ...courtEnemies,
   ...riverEnemies,
+  ...drownedEnemies,
   bandit_swordsman: {
     id: 'bandit_swordsman',
     name: 'Bandit Swordsman',

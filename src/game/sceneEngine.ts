@@ -87,6 +87,10 @@ const BIOME_PALETTES: Record<ArenaBiomeId, BiomePalette> = {
     lanternInt: 3.3,
     enrage: 0.45,
   },
+  drowned: {
+    bg:0x070e21,fogDensity:0.024,hemiSky:0x50dcc7,hemiGround:0x0d0820,hemiInt:0.85,
+    keyColor:0x8df6dd,keyInt:1.4,rimColor:0xba4194,rimInt:1.9,lanternColor:0x72ffe3,lanternInt:2.8,enrage:0.12,
+  },
   vermilion: {
     bg: 0x281226,
     fogDensity: 0.018,
@@ -872,6 +876,7 @@ export class SceneEngine {
     this.brokenBell = brokenBell;
     this.activeBiome = biome;
     this.biomePhase2Override = phase2Enrage;
+    this.world.setEnrage(phase2Enrage);
   }
 
   public setPlayerWeaponClass(weaponClass: WeaponClass) {
@@ -1228,6 +1233,11 @@ export class SceneEngine {
     }
     if (t >= 1) {
       const motif =
+        rig.archetype === 'tutor_wen' && motion.phase2 ? 'abyss' :
+        rig.archetype === 'tutor_wen' ? 'warrant' :
+        rig.archetype === 'tide_acolyte' ? 'trident' :
+        rig.archetype === 'veil_sister' ? 'silk' :
+        rig.archetype === 'oath_diver' ? 'abyss' :
         rig.archetype === 'hook_ferryman' ? 'reed_hook' :
         rig.archetype === 'salt_cutthroat' ? 'shadow_blade' :
         rig.archetype === 'ink_oracle' ? 'silk' :

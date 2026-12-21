@@ -12,6 +12,7 @@ const colors = {
   bamboo_mist: ['#092734', '#568a81', '#ffdda2', '#163e44', '#122f31', '#cf4332'],
   amber_shrine: ['#532e48', '#df8961', '#ffe9aa', '#773e48', '#3f2537', '#ffad39'],
   crimson_pavilion: ['#250f28', '#aa4054', '#ffab74', '#511d33', '#2e152a', '#db2848'],
+  drowned: ['#080e21', '#317c83', '#9effe7', '#162b42', '#0d1d33', '#c54b75'],
   vermilion: ['#130f25', '#c34a50', '#ffcd7c', '#56223c', '#361527', '#ab1f32'],
   hollow_bell: ['#221728', '#c67d6c', '#ffe2b1', '#643449', '#301e31', '#c52222'],
   tidefall: ['#10162f', '#5589a5', '#ffd799', '#303361', '#142840', '#e27455'],
@@ -121,6 +122,112 @@ function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId, br
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.save();
   c.scale(canvas.width / 2048, canvas.height / 1080);
+  if (biome === 'drowned' && layer < 3) {
+    if (layer === 0) {
+      rect(0, 0, 2048, 1080, grad(0, 720, '#040616', '#131339', '#205064', '#49b7ad', '#121930'));
+      glow(1024, 339, 636, '#68ffe668');
+      for (let i = 0; i < 680; i++) oval(r(0, 2048), r(10, 570), r(0.5, 2), r(0.5, 2), light + '8c');
+      for (let i = 0; i < 72; i++) oval(r(0, 2048), r(38, 231), r(40, 325), r(1, 6), '#70d8dd15', -0.033);
+      for (let i = 0; i < 14; i++)
+        ridge(i * 160, 641, r(240, 371), r(110, 240), grad(418, 620, '#15214590', '#367886'));
+      for (let i = 0; i < 17; i++) pagoda(i * 134, 602 + r(-9, 49), r(0.19, 0.46), '#143044');
+      // A second city is reflected above the viewer, with no shore between.
+      c.save();
+      c.scale(1, -1);
+      for (let j = 0; j < 16; j++) pagoda(j * 138, -82, r(0.32, 1.07), night);
+      c.restore();
+      rect(0, 0, 2048, 104, grad(0, 104, night, '#040616ed', '#04061600'));
+      c.save();
+      c.translate(1024, 345);
+      for (let i = 0; i < 13; i++) {
+        c.rotate((Math.PI * 2) / 13);
+        shape('M-75 -71Q-143 -195 -18 -251L-48 -203Q-69 -131 51 -102Z', '#0b1830bf');
+        shape('M-77 -122Q-103 -175 -43 -228', '#65eed44f', 2);
+      }
+      for (const radius of [166, 183, 198]) {
+        c.beginPath();
+        c.arc(0, 0, radius, 0, Math.PI * 2);
+        c.strokeStyle = light + '98';
+        c.lineWidth = radius === 183 ? 3 : 1;
+        c.stroke();
+      }
+      oval(0, 0, 155, 155, night);
+      for (let i = 0; i < 65; i++) {
+        c.rotate((Math.PI * 2) / 65);
+        shape('M-4 -153L0 -137L3 -153Z', '#5fcaba83');
+      }
+      glow(0, 0, 152, '#d9358091');
+      shape('M-140 -4Q-10 -139 140 -4Q0 114 -140 -4Z', grad(-80, 57, '#e73d6c', '#ffe49e', '#ff6884'));
+      oval(0, -8, 52, 58, '#842546');
+      oval(0, -8, 44, 56, night);
+      oval(0, -8, 10, 48, light);
+      oval(-19, -26, 8, 8, '#fff8e1');
+      shape('M-140 -4 Q0 -164 140 -4', '#ff9790', 3);
+      if (brokenBell) {
+        // The crack in the bronze carries into the reflected sky.
+        for (const fracture of [
+          'M-109 -179L-71 -87 -87 -56 -48 -26 -27 24',
+          'M-86 -58L-133 -43 -162 -74',
+          'M49 37L78 60 66 94 130 164',
+          'M69 89L128 116 141 101',
+        ]) {
+          shape(fracture, night, 8);
+          shape(fracture, light, 1.7);
+        }
+      }
+      c.restore();
+      rect(0, 595, 2048, 134, grad(595, 707, '#61dbc0b2', '#132e40', night));
+      for (let i = 0; i < 280; i++) oval(r(0, 2048), r(597, 659), r(5, 114), r(0.3, 2.8), light + '5a');
+    } else if (layer === 1) {
+      for (const side of [1, -1]) {
+        c.save();
+        if (side < 0) {
+          c.translate(2048, 0);
+          c.scale(-1, 1);
+        }
+        for (let i = 0; i < 3; i++) {
+          const x = 73 + i * 158;
+          shape('M' + x + ' 680q-149 -280 18 -432t-49 -262l68 9q184 114 11 303t81 382Z', night);
+          shape('M' + (x + 100) + ' 597q-164 -212 -7 -354t-52 -264', '#276377', 5);
+        }
+        shape('M0 148Q468 140 771 330Q529 238 261 302L0 469Z', night);
+        for (let j = 0; j < 28; j++) {
+          const x = 200 + j * 17;
+          const y = 270 + Math.sin(j * 1.3) * 47 + j;
+          shape('M' + x + ' ' + y + 'q-47 96 14 ' + (110 + 30 * Math.sin(j)), night, r(2, 7));
+        }
+        for (const [x, y] of [
+          [321, 296],
+          [582, 322],
+          [677, 367],
+          [169, 395],
+        ]) {
+          oval(x, y, 19, 10, light);
+          oval(x, y, 6, 10, night);
+          glow(x, y, 33, '#36fece72');
+        }
+        c.restore();
+      }
+    } else {
+      rect(0, 655, 2048, 425, grad(655, 1040, '#152f48', '#0f1534', '#040719'));
+      for (let i = 0; i < 700; i++) {
+        const y = r(657, 980);
+        const x = r(0, 2048);
+        oval(x, y, r(8, 79), r(0.4, 2.4), Math.abs(x - 1024) < 110 ? '#ff799538' : '#63e7eb22');
+      }
+      for (const x of [445, 1603]) glow(x, 532, 259, '#65fbd841');
+      for (let j = -1; j <= 1; j += 2) {
+        c.save();
+        c.translate(1024, 692);
+        c.scale(j, 1);
+        shape('M264 0H1134V25H279Z M323 -63H1096V-55H323Z', night);
+        for (let i = 0; i < 9; i++) rect(342 + i * 92, -65, 12, 68, night);
+        c.restore();
+      }
+    }
+    c.restore();
+    return;
+  }
   if (biome === 'vermilion' && layer <= 1) {
     if (layer === 0) {
       rect(0, 0, 2048, 1080, grad(0, 710, '#100f28', '#46244c', '#df5250', '#ffbc76'));

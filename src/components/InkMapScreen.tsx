@@ -37,6 +37,11 @@ interface InkMapScreenProps {
 }
 
 function trailHint(map: RunMapState) {
+  if (map.chapter === 4) {
+    if (map.thread) return (map.thread === 'cut' ? 'Two voices' : 'Four voices') +
+      (map.register === 'public' ? ' · Parry to interrupt.' : ' · Dodge every voice.');
+    return map.bell === 'broken' ? 'Echoes lose one hit. Watch for new weaknesses.' : 'Min grants 2 Qi. Beware the third echo.';
+  }
   if (map.chapter === 3) {
     if (map.register === 'public') return 'Parry the first stroke to break Yan’s seal.';
     if (map.register === 'erased') return 'The nameless grant 24 shield against Yan.';
@@ -62,7 +67,7 @@ const signs = {
   treasure: [Gem, 'Treasure'],
   boss: [Crown, 'Chapter boss'],
 } as const;
-const titles = ['Mountain Sect Trail', 'Tidefall Harbor', 'The Hollow Bell', 'The Vermilion Court'];
+const titles = ['Mountain Sect Trail', 'Tidefall Harbor', 'The Hollow Bell', 'The Vermilion Court', 'The Drowned Register'];
 function description(node: RunMapNode) {
   const foes = node.encounterEnemyIds?.map((id) => ENEMY_TEMPLATES[id].name).join(' & ');
   if (foes) return foes;
@@ -202,12 +207,12 @@ export function InkMapScreen({
       <section className="trail-paper">
         <div className="trail-title">
           <div className="trail-kicker">
-            {chapter ? 'Chapter ' + ['', 'I', 'II', 'III'][chapter] : 'Expedition'} <i /> Depth{' '}
+            {chapter ? 'Chapter ' + ['', 'I', 'II', 'III','IV'][chapter] : 'Expedition'} <i /> Depth{' '}
             {map.completedNodeIds.length} / {map.totalLayers}
           </div>
           <h1>
             {titles[chapter]}
-            <span aria-hidden="true">{['山', '潮', '鐘', '朱'][chapter]}</span>
+            <span aria-hidden="true">{['山', '潮', '鐘', '朱', '淵'][chapter]}</span>
           </h1>
           <p>{trailHint(map)}</p>
         </div>

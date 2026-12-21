@@ -502,3 +502,6 @@
     animation: none !important;
   }
 }
+.ink-trail[data-chapter='4'] .trail-paper {
+  background-image: url('/assets/ink-drowned.svg');
+}

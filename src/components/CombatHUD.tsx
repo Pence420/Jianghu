@@ -724,7 +724,11 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <h3 className="font-display text-3xl font-bold text-[#f2ece1]">{boss?.name} · Phase II</h3>
             <HairlineDivider tone="brass" className="my-3" />
             <p className="text-sm text-[#c4bcb0]">
-              {boss?.archetypeId === 'magistrate_yan'
+              {boss?.archetypeId === 'tutor_wen'
+                ? 'Wen splits along the spine. Thirteen mouths sing with your voice. Weak to Fire and Qi. ' +
+                  (boss.cutThread ? 'Two voices remain. ' : 'Four voices remain. ') +
+                  (boss.exposedSeal ? 'Parry to silence them.' : 'Dodge each voice.')
+                : boss?.archetypeId === 'magistrate_yan'
                 ? boss.exposedSeal
                   ? 'The court has seen the seal. Parry the first stroke to break it.'
                   : 'Yan stamps the final order. Dodge both strokes of his seal.'

@@ -88,6 +88,7 @@ export function createSpriteRig(
     Object.entries(timings).map(([name, duration]) => new THREE.AnimationClip(name, duration, [])),
   );
   const offset = Array.from(uid).reduce((v, ch) => (v * 31 + ch.charCodeAt(0)) % 997, 0) / 127;
+  let growth = 0;
   let last = -1,
     previous = '',
     lastWeapon = '';
@@ -131,13 +132,15 @@ export function createSpriteRig(
     pose = frame;
     previous = sequence;
     lastWeapon = weapon;
+    const step = last < 0 ? 1 : Math.min(1, Math.max(0,time-last)*1.8);
+    growth = m.phase2 ? Math.min(1, growth+step) : Math.max(0,growth-step);
     last = time;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height * 0.875);
     const s = 1.5 * scale;
     ctx.scale(hero && !m.reverse ? s : -s, s);
-    const { base, tip } = drawFighter(ctx, archetype, weapon, frame, time + offset, m.phase2);
+    const { base, tip } = drawFighter(ctx, archetype, weapon, frame, time + offset, m.phase2, growth);
     if (m.phase === 'windup' && m.glint) {
       ctx.save();
       ctx.translate(tip[0], tip[1]);

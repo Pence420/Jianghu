@@ -17,7 +17,7 @@ interface TitleScreenProps {
 }
 
 type Page = 'home' | 'expedition' | 'replace' | 'settings' | 'controls';
-const chapterNames = ['Tidefall Harbor', 'The Hollow Bell', 'The Vermilion Court'];
+const chapterNames = ['Tidefall Harbor', 'The Hollow Bell', 'The Vermilion Court', 'The Drowned Register'];
 const controls = [
   ['A', 'Basic slash'],
   ['W', 'Martial arts'],

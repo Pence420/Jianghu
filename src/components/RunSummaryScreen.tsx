@@ -6,6 +6,7 @@ import { CornerOrnaments, HairlineDivider } from './ClairFrame';
 
 interface RunSummaryScreenProps {
   outcome: 'victory' | 'defeat';
+  thread?: RunMapState['thread'];
   register?: RunMapState['register'];
   player: PlayerState;
   stats: RunStats;
@@ -18,6 +19,7 @@ interface RunSummaryScreenProps {
 
 export const RunSummaryScreen: React.FC<RunSummaryScreenProps> = ({
   outcome,
+  thread,
   register,
   player,
   stats,
@@ -49,11 +51,13 @@ export const RunSummaryScreen: React.FC<RunSummaryScreenProps> = ({
           {isVictory ? 'Expedition Complete' : 'Fallen Upon the Mountain'} · Seed #{seed} · A{ascensionLevel}
         </p>
         <h2 className="font-display text-4xl font-bold text-[#f2ece1] mt-1">
-          {isVictory ? (register ? 'The Last Warrant' : 'The Expedition Triumphant') : 'Run Ended'}
+          {isVictory ? (thread ? 'The Drowned Register' : register ? 'The Last Warrant' : 'The Expedition Triumphant') : 'Run Ended'}
         </h2>
         <p className="mt-2 text-sm text-[#b4ab9d]">
           {isVictory
-            ? register === 'public'
+            ? thread === 'cut' ? 'The school lies silent. Beyond the pass, thirteen empty scabbards turn towards the mountain.'
+              : thread === 'carried' ? 'Min walks beside you. At the mountain pass, his shadow bows to something inside the rock.'
+              : register === 'public'
               ? 'Thirteen names survive in the record. At dawn, a fourteenth appears in your handwriting.'
               : register === 'erased'
                 ? 'No names remain in the record. At dawn, a clerk brings you a brush and a blank warrant.'

@@ -83,6 +83,7 @@ function Chronicle({ run }: { run: RunHistoryEntry }) {
   const decisions = [
     run.ferry && (run.ferry === 'freed' ? 'Ferry freed' : 'Envoy seized'),
     run.bell && (run.bell === 'broken' ? 'Bell shattered' : 'Bell entrusted'),
+    run.thread && (run.thread === 'cut' ? 'Thread severed' : 'Min carried home'),
     run.register && (run.register === 'public' ? 'Names published' : 'Names erased'),
   ].filter(Boolean);
   return (

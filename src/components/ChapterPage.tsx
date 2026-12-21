@@ -117,13 +117,68 @@ export function ChapterPage({ map, onTurn }: { map: RunMapState; onTurn: (second
       shattered
         ? 'I find my signature on the first warrant, dated ninety years ago. Under the floor, something taps out the rhythm of every breakthrough I have ever made.'
         : 'Min takes my hand. Under the floor, something takes his. “Teacher,” he whispers, “why does it know all your sword forms?”',
+      'Lift the floorboards',
+      'Chapter IV · Recover all HP and descend beneath the court.',
+    ],
+    descent: [
+      'The school below',
+      free
+        ? 'Qiu’s daughters lower me through the floor on the old ferry rope. They know a dry pier and a way past the toll keeper.'
+        : 'The envoy gives me his seal. “The vault is yours.” At the bottom of the stairs I see the families I left behind. They are still waiting to cross.',
+      'Below the court the river hangs overhead. Beyond it, a school of black timber. An acolyte bows. His jaw stays bowed as he straightens.',
+      'Step onto the river',
+      shattered
+        ? 'The broken bell cuts the last hit from each echo. Wounded disciples change shape and weaknesses.'
+        : 'Min sings through the bronze. Start fights with 2 Qi. Wounded disciples change shape and weaknesses.',
+    ],
+    lesson: [
+      'The first lesson',
+      map.register === 'public'
+        ? 'Up on the street the families are still calling the names I read in court. Every time they call, a mouth in the ceiling closes. Thirteen children have learned how to silence a god.'
+        : 'A child presses a wet sleeve to my chest. The ink I washed away has dried into scales. When the ceiling begins to sing, the scales turn the sound aside.',
+      shattered
+        ? 'On the slate, Min’s crooked hand. “Teacher, you taught us the first thirteen forms. Who taught you the fourteenth?” The chalk is moving by itself.'
+        : 'Min is standing at the slate. He draws my sword forms from memory, then joins their ends. Thirteen strokes make a rib cage. The last one is still growing.',
+      'Trace the last stroke',
+      map.register === 'public'
+        ? 'The witnesses let you parry and interrupt Roll of the Drowned.'
+        : 'Begin the boss duel with 28 shield. Roll of the Drowned must be dodged.',
+    ],
+    thread: [
+      'A knot in the pulse',
+      'I know the last stroke. My master Wen called it a breakthrough. Each time I crossed a realm, I drew it a little deeper into the mountain. Beneath my feet, a second heart tries to keep up.',
+      shattered
+        ? 'A thread of bronze runs from Min’s shadow into my wrist. In the shard I see him at nine, tying my sword knot. If I cut him loose, I will never hear his voice again.'
+        : 'A thread joins Min’s throat to my wrist. “If you take me home,” he says, “something else gets to use my voice.” He puts the edge of my sword against the thread.',
+      'Cut the thread',
+      'Silence two voices. The choir’s first attack falls from four hits to two.',
+      'Carry Min home',
+      'Start with an Opening and 2 extra Qi. Face all four voices.',
+    ],
+    ebb: [
+      map.thread === 'cut' ? 'The empty place' : 'Two sets of tracks',
+      map.thread === 'cut'
+        ? free
+          ? 'The ferry takes twelve children home. On the empty thirteenth seat someone has tied a perfect sword knot.'
+          : 'The envoy takes twelve children through the gate. I wait for the thirteenth until the river falls back into its bed.'
+        : free
+          ? 'Min runs up the pier to Qiu. Her daughters let go of the rope. It keeps climbing into the sky.'
+          : 'I trade the envoy’s seal for thirteen passages. Min takes my hand. His footprints point back towards the school.',
+      map.register === 'public'
+        ? 'Across the valley, every witness speaks through the same mouth. “Cheonma.” The mountain opens an eyelid. I recognise the scar on it. I put it there yesterday, practising my first cut.'
+        : 'The blank register fills with one name. Cheonma. My thirteen sword forms are the ribs of its new body. In the space where the heart should be, Wen has written my name.',
       'Close the chronicle',
-      'End of Chapter III · Your choices will be recorded in Run History.',
+      'End of Chapter IV · Record this expedition in Run History.',
     ],
   };
   const [title, line1, line2, primary, hint, secondary, hint2] = pages[map.story!];
   return (
-    <main className="chapter-paper" data-ward={map.chapter === 2} data-court={map.chapter === 3}>
+    <main
+      className="chapter-paper"
+      data-deep={map.chapter === 4}
+      data-ward={map.chapter === 2}
+      data-court={map.chapter === 3}
+    >
       <svg viewBox="0 0 800 900" aria-hidden="true">
         <circle cx="395" cy="400" r="292" fill="currentColor" opacity=".8" />
         {[300, 323].map((r) => (
@@ -138,7 +193,23 @@ export function ChapterPage({ map, onTurn }: { map: RunMapState; onTurn: (second
           />
         ))}
         <g fill="#0d1c22">
-          {map.chapter === 3 ? (
+          {map.chapter === 4 ? (
+            <g>
+              {Array.from({ length: 13 }, (_, i) => (
+                <g key={i} transform={'rotate(' + (i * 360) / 13 + ' 395 390)'}>
+                  <path d="M338 335 Q240 278 282 172 Q310 92 215 78 C360 64 270 239 400 252 L421 360Z" />
+                  <path d="M344 308 Q279 245 296 187" fill="none" stroke="currentColor" strokeWidth="3" />
+                  <circle cx="315" cy="242" r="6" fill="currentColor" />
+                </g>
+              ))}
+              <circle cx="395" cy="390" r="139" />
+              <path d="M261 377Q395 256 529 377Q401 505 261 377" fill="currentColor" />
+              <circle cx="395" cy="380" r="58" />
+              <ellipse cx="395" cy="380" rx="9" ry="44" fill="currentColor" />
+              <path d="M360 492Q229 605 268 685 L473 684 Q539 556 427 470Z" />
+              <path d="M322 583Q395 620 471 573L434 614H355Z" fill="currentColor" />
+            </g>
+          ) : map.chapter === 3 ? (
             <g>
               <path d="M24 274 Q233 336 396 180 Q558 336 770 274 L662 354 H131Z M125 376H666L619 411H161Z M177 401H234V620H177Z M556 401H613V620H556Z" />
               <path d="M282 492Q398 367 510 492 Q398 617 282 492Z" />
@@ -188,11 +259,13 @@ export function ChapterPage({ map, onTurn }: { map: RunMapState; onTurn: (second
       <article>
         <small>
           卷{' '}
-          {map.chapter === 3
-            ? '三　 /　III　 The Vermilion Court'
-            : map.chapter === 2
-              ? '二　 /　II　 The Hollow Bell'
-              : '一　 /　I　 Tidefall Harbor'}
+          {map.chapter === 4
+            ? '四　 /　IV　 The Drowned Register'
+            : map.chapter === 3
+              ? '三　 /　III　 The Vermilion Court'
+              : map.chapter === 2
+                ? '二　 /　II　 The Hollow Bell'
+                : '一　 /　I　 Tidefall Harbor'}
         </small>
         <h1>{title}</h1>
         <p>{line1}</p>

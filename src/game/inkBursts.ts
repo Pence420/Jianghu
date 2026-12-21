@@ -2,6 +2,7 @@ import type { MartialArtId } from './types';
 
 type Mark =
   | MartialArtId
+  | 'abyss'
   | 'breaker'
   | 'lantern'
   | 'trident'
@@ -29,6 +30,7 @@ const palette: Record<Mark, string> = {
   hollow_gong: '#e1aeff',
   cinder_fan: '#ff9841',
   solstice_thunder_arc: '#ffd061',
+  abyss: '#7bffe0',
   breaker: '#49f4e2',
   lantern: '#fa78e1',
   trident: '#88e6ff',
@@ -244,6 +246,16 @@ function paint(c: CanvasRenderingContext2D, id: Mark, t: number, angle: number) 
       );
       path('M11 -113 L54 -96 34 -95Z M83 -90 L73 -72 68 -91Z', '#ffe794', white, 2);
       path('M70 -89 Q162 -112 124 -145 M72 -91 Q173 -81 145 -44', '', white, 1.5);
+      break;
+    case 'abyss':
+      c.rotate(-t * 0.87);
+      for (let i = 0; i < 7; i++) {
+        c.rotate(tau / 7);
+        path('M-10 -10 Q-74 -84 12 -128 Q-42 -74 21 -12Z', '#542266ac', color, 1.7);
+        ray(0, -36, -1.2, 46, 3);
+      }
+      path('M-63 0Q0 -51 63 0Q0 51 -63 0Z', color, white, 2);
+      path('M0 -27Q25 0 0 27Q-25 0 0 -27', '#300c31');
       break;
     case 'reed_hook':
       c.rotate(-1.1 * t);

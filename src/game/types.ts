@@ -486,6 +486,10 @@ export type EnemyArchetypeId =
   | 'ink_oracle'
   | 'court_bailiff'
   | 'silk_witness'
+  | 'tide_acolyte'
+  | 'veil_sister'
+  | 'oath_diver'
+  | 'tutor_wen'
   | 'magistrate_yan'
   | 'crimson_empress';
 
@@ -543,6 +547,7 @@ export interface EnemyTemplate {
 
 export interface EnemyRuntime {
   opening?: boolean;
+  cutThread?: boolean;
   silencedBell?: boolean;
   exposedSeal?: boolean;
   uid: string;
@@ -606,9 +611,14 @@ export type StoryPage =
   | 'arraignment'
   | 'testimony'
   | 'sentence'
-  | 'verdict';
+  | 'verdict'
+  | 'descent'
+  | 'lesson'
+  | 'thread'
+  | 'ebb';
 export interface RunMapState {
-  chapter?: 1 | 2 | 3;
+  chapter?: 1 | 2 | 3 | 4;
+  thread?: 'cut' | 'carried';
   register?: 'public' | 'erased';
   story?: StoryPage;
   ferry?: 'freed' | 'seized';
@@ -792,6 +802,7 @@ export interface RunStats {
 export interface RunHistoryEntry {
   ferry?: RunMapState['ferry'];
   bell?: RunMapState['bell'];
+  thread?: RunMapState['thread'];
   register?: RunMapState['register'];
   id: string;
   timestamp: string;

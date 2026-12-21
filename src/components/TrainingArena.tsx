@@ -1,3 +1,4 @@
+import { forms, hasForm } from '../game/drowned';
 import { drawBout } from '../game/defense';
 import { BeatMeter } from './BeatMeter';
 import { ScrollCard } from './ScrollCard';
@@ -86,6 +87,7 @@ const BIOME_OPTIONS: { id: ArenaBiomeId; label: string }[] = [
   { id: 'crimson_pavilion', label: 'Crimson' },
   { id: 'silver_moon', label: 'Silver Moon' },
   { id: 'hollow_bell', label: 'The Hollow Bell' },
+  { id: 'drowned', label: 'The Drowned Register' },
   { id: 'vermilion', label: 'The Vermilion Court' },
   { id: 'tidefall', label: 'Tidefall Harbor' },
 ];
@@ -129,6 +131,8 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
     (p) => !p.chargeTurn && !p.grantsCounterStance,
   );
   const activePattern = patterns[selectedPatternIdx % Math.max(1, patterns.length)] ?? tpl.patterns[0];
+  const form = hasForm(selectedEnemyId) ? forms[selectedEnemyId] : null;
+  const changed = !!form && selectedPatternIdx >= tpl.patterns.length;
   const activeArt = ALL_MARTIAL_ARTS[selectedArtId] ?? ALL_MARTIAL_ARTS.basic_slash;
   const activeWeapon = EQUIPMENT[selectedWeaponId];
 
@@ -136,9 +140,14 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
     let sim = createInitialPlayerState();
     sim = equipGear(acquireEquipment(sim, selectedWeaponId), selectedWeaponId);
     const foe = buildEnemyRuntime(selectedEnemyId, 0, 'sim_foe', 0, 0);
+    if (changed && form) {
+      foe.phase = 2;
+      foe.weaknesses = [...form[1]];
+      foe.resistances = [...form[2]];
+    }
     foe.opening = stats.opening;
     return computeDamagePreview(sim, activeArt, foe, { isFirstAttack: true });
-  }, [activeArt, selectedEnemyId, selectedWeaponId, stats.opening]);
+  }, [activeArt, selectedEnemyId, selectedWeaponId, stats.opening, changed, form]);
 
   const [bout, setBout] = useState<{ picks: number[]; round: number; start: TrainingStats } | null>(null);
   const [repeat, setRepeat] = useState<'attack' | 'defense' | 'bout'>('attack');
@@ -271,8 +280,9 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
       {!busy && !playing && !view && !panel && (
         <DrillMarks
           enemy={selectedEnemyId}
+          phase2={changed}
           weapon={activeWeapon.name}
-          name={tpl.name}
+          name={changed && form ? form[0] : tpl.name}
           attack={activePattern.name + ' · ×' + activePattern.hits}
         />
       )}
@@ -359,11 +369,24 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                   >
                     {patterns.map((pat, i) => (
                       <option key={pat.id + i} value={i}>
+                        {form && (i >= tpl.patterns.length ? 'II · ' : 'I · ')}
                         {pat.name} ×{pat.hits}
                       </option>
                     ))}
                   </select>
                 </label>
+                {form && (
+                  <button
+                    type="button"
+                    className="w-full border border-[#79dacc]"
+                    onClick={() => {
+                      onChangePatternIdx(changed ? 0 : tpl.patterns.length);
+                      setPanel(null);
+                    }}
+                  >
+                    {changed ? 'Restore ' + tpl.name : 'Transform into ' + form[0]}
+                  </button>
+                )}
                 {panel === 'Arena' ? (
                   <>
                     <label>
@@ -412,7 +435,8 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                   <>
                     <p className="mb-2 text-sm text-[#e5ca87]">{activePattern.telegraphText}</p>
                     <p className="mb-3 text-xs text-[#92ffdc]">
-                      {activePattern.isUnparryable ? 'Dodge' : 'Parry'} to open this foe. Your next offensive art deals at least 12 extra posture.
+                      {activePattern.isUnparryable ? 'Dodge' : 'Parry'} to open this foe. Your next
+                      offensive art deals at least 12 extra posture.
                     </p>
                     <button className="w-full border border-[#e5ca87]" onClick={drill}>
                       Start drill · {activePattern.isUnparryable ? 'Dodge only' : 'E / Space'}
@@ -484,7 +508,9 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
               </div>
               {(stats.opening || stats.openingResult) && (
                 <div className="text-[#92ffdc]" title={openingRule}>
-                  {stats.opening ? '◆ Opening · Next offensive art +12 posture or more' : stats.openingResult}
+                  {stats.opening
+                    ? '◆ Opening · Next offensive art +12 posture or more'
+                    : stats.openingResult}
                 </div>
               )}
             </div>

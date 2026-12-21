@@ -138,6 +138,54 @@ export const cast = {
     '#fffae8',
     '#fff176',
   ),
+  tide_acolyte: costume(
+    'qiang',
+    1.07,
+    9,
+    2.8,
+    '#467f84',
+    '#182a48',
+    '#bb7253',
+    '#c2faeb',
+    '#233854',
+    '#74ffe2',
+  ),
+  veil_sister: costume(
+    'strings',
+    1.02,
+    -4,
+    3.7,
+    '#d7b6df',
+    '#4f3469',
+    '#8d4d81',
+    '#f7dbbd',
+    '#353458',
+    '#cf9fff',
+  ),
+  oath_diver: costume(
+    'greatsword',
+    1.16,
+    16,
+    3.11,
+    '#52364c',
+    '#161a35',
+    '#943443',
+    '#d39c60',
+    '#222239',
+    '#ff7284',
+  ),
+  tutor_wen: costume(
+    'jian',
+    1.19,
+    -5,
+    3.72,
+    '#e2d6b6',
+    '#3d4b62',
+    '#235965',
+    '#ffbe6d',
+    '#e6e4d0',
+    '#74ffe2',
+  ),
   hook_ferryman: costume(
     'staff',
     1.08,
@@ -476,6 +524,29 @@ export function samplePose(
       blade: (weapon === 'fan' ? 13 : -34) + swing * 7,
       palmY: -54 + b * 5,
       palmX: 52,
+    });
+  if (id === 'tide_acolyte')
+    Object.assign(p, { handX: 0, handY: -18 + 4 * b, blade: -14 + swing * 4, lean: 17 });
+  if (id === 'veil_sister')
+    Object.assign(p, {
+      y: -94 + 6 * b,
+      handY: -59 + 5 * b,
+      blade: 17 * swing,
+      palmX: 48,
+      palmY: -42,
+      wind: 20 + 8 * b,
+    });
+  if (id === 'oath_diver')
+    Object.assign(p, { handX: 32, handY: -29 + 4 * b, blade: 41 + 3 * swing, lean: 21, foot: 55 });
+  if (id === 'tutor_wen')
+    Object.assign(p, {
+      handX: -33,
+      handY: -6 + 3 * b,
+      blade: 163 + 5 * swing,
+      lean: -2,
+      palmX: 46,
+      palmY: -39 - 7 * b,
+      wind: 19 + 6 * b,
     });
   if (id === 'hook_ferryman')
     Object.assign(p, {
@@ -924,6 +995,45 @@ export function samplePose(
         p.x -= 8 * trailing;
         p.lean -= 14 * trailing;
         p.blade -= 6 * trailing;
+      } else if (id === 'tide_acolyte') {
+        blend(load, { x: -18, y: -56, handX: -33, handY: -14, blade: 21, lean: 15 });
+        blend(lunge, { x: 26, lean: 47, handX: 62, handY: -28, blade: -12 + 24 * trailing, foot: 79 });
+      } else if (id === 'veil_sister') {
+        blend(load, { lean: -24, handY: -91, blade: -56, palmY: -79 });
+        blend(lunge, { handX: 58, handY: -53, palmX: -25, lean: 16, lift: 32, wind: 56, glow: 1 });
+      } else if (id === 'oath_diver') {
+        blend(load, { handY: -91, handX: 11, blade: -121, lean: -13, lift: 22 });
+        blend(lunge, {
+          x: 22,
+          y: -56,
+          handX: 61,
+          handY: -49 + 49 * trailing,
+          blade: -36 + 71 * trailing,
+          foot: 69,
+          lean: 40,
+        });
+      } else if (id === 'tutor_wen') {
+        blend(load, {
+          x: -18,
+          lean: -14,
+          handX: -28,
+          handY: -67,
+          blade: -163,
+          palmX: 17,
+          palmY: -66,
+          lift: 26,
+        });
+        blend(lunge, {
+          x: 19,
+          lean: 26,
+          handX: 63,
+          handY: -49 + 17 * trailing,
+          blade: -34 + 56 * trailing,
+          foot: 58,
+          wind: 60,
+          palmX: 41,
+          glow: 1,
+        });
       } else if (id === 'hook_ferryman') {
         blend(load, { x: -18, handX: -23, handY: -11, blade: 28, lean: 18, y: -54 });
         blend(lunge, {

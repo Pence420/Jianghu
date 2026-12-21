@@ -1,3 +1,4 @@
+import { afterWound, echoPattern, hasForm } from './drowned';
 import { riverEnemies } from './riverSects';
 import { pathBonus, clearPathCharges } from './paths';
 import {
@@ -117,7 +118,7 @@ const NODE_LABELS: Record<MapNodeType, string> = {
   boss: 'Sword Saint',
 };
 
-export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon' | 'tidefall' | 'hollow_bell' | 'vermilion';
+export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon' | 'tidefall' | 'hollow_bell' | 'vermilion' | 'drowned';
 
 export interface ArenaBiomeMeta {
   id: ArenaBiomeId;
@@ -133,6 +134,8 @@ export function getArenaBiomeForLayer(
   totalLayers = 9,
   chapter?: RunMapState['chapter'],
 ): ArenaBiomeMeta {
+  if (chapter === 4)
+    return { id: 'drowned', name: 'The Drowned Register', chineseTitle: '沉名錄', accentHex: '#78eed8' };
   if (chapter === 3)
     return { id: 'vermilion', name: 'The Vermilion Court', chineseTitle: '朱砂庭', accentHex: '#ff9877' };
   if (chapter === 2)
@@ -715,6 +718,7 @@ export function computeDamagePreview(
   const estimate = (timing: number) => Math.max(6,
     Math.round((power * timing - effDef * 0.45) * skill.hits * totalMult) + (player.guardCounterBonus ?? 0)
   );
+  const protectedForm = enemy.archetypeId === 'tutor_wen' && enemy.phase === 1;
   const minDamage = estimate(1);
   const maxDamage = estimate(skill.qteCount === 0 ? 1.32 : 1.45 * 1.32 * (hasMeridian(player, 'arm_keen_wrist') ? 1.18 : 1));
   const postureDamage = Math.round(
@@ -722,6 +726,7 @@ export function computeDamagePreview(
       getPlayerPostureMultiplier(player) * getStatusPostureTakenMultiplier(enemy.statuses)
   );
   const notes: string[] = [];
+  if (protectedForm) notes.push('Wen must shed his first form');
   if (path.labels) notes.push(path.labels);
   if (weak.tag === 'weak') notes.push('Weakness +35%');
   if (weak.tag === 'resist') notes.push('Resisted -28%');
@@ -731,8 +736,8 @@ export function computeDamagePreview(
 
   return {
     label: skill.name,
-    minDamage,
-    maxDamage,
+    minDamage: protectedForm ? enemy.hp - afterWound(enemy, minDamage) : minDamage,
+    maxDamage: protectedForm ? enemy.hp - afterWound(enemy, maxDamage) : maxDamage,
     postureDamage,
     tag: weak.tag,
     canExecute: canExecuteEnemy(player, enemy),
@@ -1415,9 +1420,9 @@ export function getEnemyPatternById(enemy: EnemyRuntime, patternId?: string): En
         telegraphText: 'The broken bell cannot answer. One cut.',
       };
     }
-    if (found) return found;
+    if (found) return echoPattern(enemy, found);
   }
-  return pool[0];
+  return echoPattern(enemy, pool[0]);
 }
 
 export function pickNextEnemyPattern(
@@ -1447,7 +1452,7 @@ export function pickNextEnemyPattern(
   ) {
     const ult = pool.find((p) => p.isUltimate);
     if (ult && enemy.turnsActed % 3 === 1 &&
-        !(enemy.archetypeId === 'magistrate_yan' && enemy.nextPatternId === ult.id)) return ult;
+        (!(enemy.archetypeId === 'magistrate_yan' || enemy.archetypeId === 'tutor_wen') || enemy.nextPatternId !== ult.id)) return ult;
   }
 
   // Counter-stance elites/bosses activate counter periodically if not already active
@@ -1470,7 +1475,7 @@ export function pickNextEnemyPattern(
   const candidates = pool.filter(
     (p) => p.id !== 'cultist_abyss_burst' && (!p.grantsCounterStance || !enemy.counterStance)
   );
-  if (Object.hasOwn(riverEnemies, enemy.archetypeId) ||
+  if (hasForm(enemy.archetypeId) || Object.hasOwn(riverEnemies, enemy.archetypeId) ||
       ['reed_lancer', 'abbot_shen', 'bell_keeper', 'court_bailiff', 'silk_witness', 'magistrate_yan'].includes(enemy.archetypeId)) {
     const alternatives = candidates.filter((p) => p.id !== enemy.nextPatternId && !p.isUltimate);
     if (alternatives.length) return pickRandom(alternatives, rng);
@@ -2369,11 +2374,11 @@ export function loadSavedRun(): RunSaveState | null {
           nodes.some(n => !Object.hasOwn(NODE_LABELS,n.type) || !Array.isArray(n.nextIds) ||
             n.encounterEnemyIds?.some(id => !Object.hasOwn(ENEMY_TEMPLATES,id)))) return null;
       const { story, spoils, chapter } = parsed.map;
-      if (chapter !== undefined && chapter !== 1 && chapter !== 2 && chapter !== 3) return null;
+      if (chapter !== undefined && chapter !== 1 && chapter !== 2 && chapter !== 3 && chapter !== 4) return null;
       if (
         story &&
         !['arrival', 'ferry', 'orders', 'manifest', 'ward', 'echo', 'bell', 'aftermath',
-          'arraignment', 'testimony', 'sentence', 'verdict'].includes(story)
+          'arraignment', 'testimony', 'sentence', 'verdict', 'descent', 'lesson', 'thread', 'ebb'].includes(story)
       )
         return null;
       if (

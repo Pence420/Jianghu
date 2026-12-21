@@ -16,6 +16,7 @@ import {
 } from '../src/game/rogueliteEngine.ts';
 import { SkillEffects } from '../src/game/skillEffects.ts';
 
+import { drownedEnemies, afterWound, unfold, forms } from '../src/game/drowned.ts';
 import { riverEnemies, riverArts } from '../src/game/riverSects.ts';
 import { cast, samplePose, strikeBeats, timings } from '../src/game/spriteMotion.ts';
 import { beatSeconds, judgeBeat, timing } from '../src/game/skillTiming.ts';
@@ -23,7 +24,7 @@ import { heroLane, lane, laneZ } from '../src/game/inkStage.ts';
 
 // The sheet renderer must cover every encounter and keep the original damage beat.
 assert.deepEqual(Object.keys(cast).sort(), ['player', ...Object.keys(ENEMY_TEMPLATES)].sort());
-assert.deepEqual(Object.keys(cast).filter(id=>!roster[id]).sort(),['abbot_shen','bell_keeper','court_bailiff','lantern_wraith','magistrate_yan','reed_lancer','reef_sentinel','silk_witness','tide_sovereign', ...Object.keys(riverEnemies)].sort());
+assert.deepEqual(Object.keys(cast).filter(id=>!roster[id]).sort(),['abbot_shen','bell_keeper','court_bailiff','lantern_wraith','magistrate_yan','reed_lancer','reef_sentinel','silk_witness','tide_sovereign', ...Object.keys(riverEnemies), ...Object.keys(drownedEnemies)].sort());
 for (const art of Object.values(ALL_MARTIAL_ARTS)) {
   const beats = strikeBeats(art.animationClip);
   assert.equal(beats.length, art.hits, art.name);
@@ -621,4 +622,101 @@ for (const [id, {weapon}] of Object.entries(cast)) {
     }
   }
   console.log('Verified River Sects encounters, sprite arts, Opening triggers, single spend and Threefold stacking.');
+}
+
+{
+  const { turnPage, storyAfter, openingAid, chapterLoot } = await import('../src/game/chapters.ts');
+  const {
+    createNewRunSave,
+    getArenaBiomeForLayer,
+    getEnemyPatternById,
+    getReachableNodeIds,
+    loadSavedRun,
+    pickNextEnemyPattern,
+  } = await import('../src/game/rogueliteEngine.ts');
+  for (let bits = 0; bits < 16; bits++) {
+    const save = createNewRunSave(1 + bits * 37);
+    const ferry = bits & 1 ? 'freed' : 'seized';
+    const bell = bits & 2 ? 'broken' : 'entrusted';
+    const register = bits & 4 ? 'public' : 'erased';
+    const carried = Boolean(bits & 8);
+    let map = turnPage({ ...save.map, chapter: 3, story: 'verdict', ferry, bell, register });
+    assert.equal(map.chapter, 4);
+    assert.equal(map.story, 'descent');
+    assert.equal(getArenaBiomeForLayer(0, false, undefined, 7, map.chapter).id, 'drowned');
+    assert.equal(
+      map.nodes.find((n) => n.layer === 1 && n.type !== 'merchant').type,
+      ferry === 'freed' ? 'meditation' : 'treasure',
+    );
+    assert.equal(
+      map.nodes.find((n) => n.layer === 2 && n.type === 'combat').encounterEnemyIds.length,
+      ferry === 'freed' ? 1 : 2,
+    );
+    map = turnPage(map);
+    for (let layer = 0; layer < 7; layer++) {
+      const stops = map.nodes.filter((n) => n.layer === layer);
+      assert.equal(stops.length, layer === 6 ? 1 : 2);
+      assert.deepEqual(new Set(getReachableNodeIds(map)), new Set(stops.map((n) => n.id)));
+      const node = stops[0];
+      if (layer === 0) assert.equal(chapterLoot(map, node, save.player, 10).spoils.draft.length, 2);
+      if (layer === 6) {
+        assert.deepEqual(node.encounterEnemyIds, ['tutor_wen']);
+        assert.equal(map.thread, carried ? 'carried' : 'cut');
+        const aid = openingAid(map, node);
+        assert.equal(aid.qi, (bell === 'entrusted' ? 2 : 0) + (carried ? 2 : 0));
+        assert.equal(aid.shield, register === 'public' ? 0 : 28);
+        const wen = {
+          ...buildEnemyRuntime('tutor_wen', 0, 'wen'),
+          cutThread: map.thread === 'cut',
+          exposedSeal: aid.exposedSeal,
+          silencedBell: map.bell === 'broken',
+        };
+        assert.equal(getEnemyPatternById(wen, 'wen_echo').hits, bell === 'broken' ? 2 : 3);
+        wen.hp = afterWound(wen, 10000);
+        assert.equal(wen.hp, Math.ceil(wen.maxHp / 3));
+        assert(unfold(wen, 0.5));
+        const roll = getEnemyPatternById(wen, wen.nextPatternId);
+        assert.equal(roll.id, 'choir_roll');
+        assert.equal(roll.hits, carried ? 4 : 2);
+        assert.equal(roll.isUnparryable, register === 'erased');
+        assert.equal(roll.interruptible, register === 'public');
+        assert.equal(afterWound(wen, 10000), 0);
+        assert.equal(getEnemyPatternById(wen, 'choir_echo').hits, bell === 'broken' ? 2 : 3);
+      }
+      map = {
+        ...map,
+        currentNodeId: node.id,
+        completedNodeIds: [...map.completedNodeIds, node.id],
+        story: storyAfter(map, layer),
+      };
+      assert.equal(map.story, { 2: 'lesson', 4: 'thread', 6: 'ebb' }[layer]);
+      globalThis.window = { localStorage: { getItem: () => JSON.stringify({ ...save, map }) } };
+      try {
+        assert.deepEqual(loadSavedRun().map, JSON.parse(JSON.stringify(map)));
+      } finally {
+        delete globalThis.window;
+      }
+      if (map.story && layer !== 6) map = turnPage(map, carried);
+    }
+    assert.equal(map.story, 'ebb');
+  }
+  for (const id of Object.keys(drownedEnemies)) {
+    const foe = buildEnemyRuntime(id, 0, 'body');
+    foe.opening = true;
+    foe.posture = 28;
+    foe.statuses = [{ id: 'bleed', turns: 2, stacks: 1 }];
+    assert(!unfold(foe, 0.5));
+    foe.hp = Math.floor(foe.maxHp * (id === 'tutor_wen' ? 0.5 : 0.6));
+    assert(unfold(foe, 0.5));
+    assert.deepEqual([foe.name, foe.weaknesses, foe.resistances], forms[id]);
+    assert(foe.opening && foe.posture === 28 && foe.statuses.length === 1);
+    assert(!unfold(foe, 0.5));
+    const pool = drownedEnemies[id].phase2Patterns;
+    assert.equal(foe.nextPatternId, pool[0].id);
+    assert(pool.some((p) => p.id === pickNextEnemyPattern(foe, () => 0).id));
+    assert.notEqual(pickNextEnemyPattern(foe, () => 0).id, foe.nextPatternId);
+  }
+  console.log(
+    'Verified Chapter IV across 16 decision paths, saved story pages, 4 mutations and the boss phase boundary.',
+  );
 }

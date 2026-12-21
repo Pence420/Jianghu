@@ -1,5 +1,6 @@
 import { defenseTiming, getAnimSpeedScale } from './game/defense';
 import {ChapterPage} from './components/ChapterPage';
+import { afterWound, hasForm, unfold } from './game/drowned';
 import { campaignXp, chapterLoot, storyAfter, turnPage, openingAid } from './game/chapters';
 import { beatSeconds, judgeBeat, timing } from './game/skillTiming';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -172,7 +173,8 @@ const preview = new URLSearchParams(location.search).get('arena');
 const courtPreview = preview === 'court';
 const bellPreview = preview === 'bell';
 const sectPreview = preview === 'sects';
-const arenaPreview = sectPreview || courtPreview || bellPreview || preview === 'tidefall';
+const deepPreview = preview === 'deep';
+const arenaPreview = deepPreview || sectPreview || courtPreview || bellPreview || preview === 'tidefall';
 export default function App() {
   const [sceneError,setSceneError]=useState(false);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -215,14 +217,14 @@ export default function App() {
 
   // Isolated Training Arena state (never touches active run or meta progress)
   const [trainingEnemyId, setTrainingEnemyId] = useState<EnemyArchetypeId>(
-    sectPreview ? 'red_headsman' : courtPreview ? 'magistrate_yan' : bellPreview ? 'abbot_shen' : arenaPreview ? 'tide_sovereign' : 'bandit_swordsman',
+    deepPreview ? 'tutor_wen' : sectPreview ? 'red_headsman' : courtPreview ? 'magistrate_yan' : bellPreview ? 'abbot_shen' : arenaPreview ? 'tide_sovereign' : 'bandit_swordsman',
   );
-  const [trainingPatternIdx, setTrainingPatternIdx] = useState(0);
+  const [trainingPatternIdx, setTrainingPatternIdx] = useState(deepPreview ? ENEMY_TEMPLATES.tutor_wen.patterns.length : 0);
   const [trainingArtId, setTrainingArtId] = useState<MartialArtId>(sectPreview ? 'cinder_fan' : 'basic_slash');
   const [trainingWeaponId, setTrainingWeaponId] = useState<EquipmentId>('iron_jian');
   const [trainingParryBonus, setTrainingParryBonus] = useState(false);
   const [trainingBiome, setTrainingBiome] = useState<ArenaBiomeId>(
-    sectPreview || courtPreview ? 'vermilion' : bellPreview ? 'hollow_bell' : arenaPreview ? 'tidefall' : 'bamboo_mist',
+    deepPreview ? 'drowned' : sectPreview || courtPreview ? 'vermilion' : bellPreview ? 'hollow_bell' : arenaPreview ? 'tidefall' : 'bamboo_mist',
   );
   const [trainingStats, setTrainingStats] = useState<TrainingStats>(INITIAL_TRAINING_STATS);
   const [trainingQte, setTrainingQte] = useState<ActiveQTEState | null>(null);
@@ -497,7 +499,12 @@ export default function App() {
       eng.setCameraMode('title');
       soundEngine.setBattleMood('calm');
     } else if (screen === 'training') {
-      setBiome(trainingBiome, false);
+      const trainingTemplate = ENEMY_TEMPLATES[trainingEnemyId];
+      const transformed = hasForm(trainingEnemyId) &&
+        (trainingReaction?.active ? trainingTemplate.phase2Patterns?.some(p => p.name === trainingReaction.attackName)
+          : trainingPatternIdx >= trainingTemplate.patterns.length);
+      setBiome(trainingBiome, !!transformed);
+      eng.syncEnemyVisual('training_dummy', { alive:true, staggered:false, phase2:!!transformed, statuses:[] });
       eng.setCameraMode(trainingReaction ? 'combat_enemy' : 'combat_player', 'training_dummy');
       soundEngine.setBattleMood('calm');
     } else if (screen === 'combat') {
@@ -532,7 +539,7 @@ export default function App() {
       eng.setCameraMode('map');
       soundEngine.setBattleMood('calm');
     }
-  }, [screen, combatPhase, selectedTargetUid, paused, enemies, activeNode, mapState.completedNodeIds.length, mapState.totalLayers, mapState.chapter, mapState.bell, trainingBiome, Boolean(trainingReaction)]);
+  }, [screen, combatPhase, selectedTargetUid, paused, enemies, activeNode, mapState.completedNodeIds.length, mapState.totalLayers, mapState.chapter, mapState.bell, trainingBiome, trainingPatternIdx, trainingEnemyId, trainingReaction?.attackName]);
 
   const spawnPopup = useCallback(
     (
@@ -629,7 +636,7 @@ export default function App() {
       ascension: runAscensionRef.current,
       outcome: 'victory',
       ferry: mapRef.current.ferry,
-      bell: mapRef.current.bell, register: mapRef.current.register,
+      bell: mapRef.current.bell, register: mapRef.current.register, thread: mapRef.current.thread,
       encountersCleared: updatedStats.encountersCleared,
       enemiesDefeated: updatedStats.enemiesDefeated,
       bestParryChain: updatedStats.bestParryChain,
@@ -652,14 +659,14 @@ export default function App() {
     const map = mapRef.current;
     if (!map.story || map.spoils) return;
     soundEngine.playUiClick();
-    if (map.story === 'verdict') {
+    if (map.story === 'ebb') {
       finishChronicle(playerRef.current, statsRef.current);
       return;
     }
     if (map.story === 'manifest' || map.story === 'bell') soundEngine.playBell();
     const next = turnPage(map, second);
     const p = { ...playerRef.current };
-    if (map.story === 'manifest' || map.story === 'aftermath') p.hp = p.maxHp;
+    if (map.story === 'manifest' || map.story === 'aftermath' || map.story === 'verdict') p.hp = p.maxHp;
     if (map.story === 'orders') p.hp = Math.min(p.maxHp, p.hp + Math.ceil(0.45 * p.maxHp));
     playerRef.current = p;
     setPlayer(p);
@@ -777,6 +784,15 @@ export default function App() {
     [appendLog, scheduleCombatTimeout, spawnPopup, syncVisuals]
   );
 
+  const announceForm = useCallback((foe: EnemyRuntime) => {
+    if (foe.tier === 'boss') pendingPhase2Ref.current = true;
+    else soundEngine.playBell();
+    const note = 'Weak to ' + foe.weaknesses.join(' / ');
+    appendLog('enemy', ENEMY_TEMPLATES[foe.archetypeId].name + ' becomes ' + foe.name + '. ' + note + '.');
+    spawnPopup(foe.uid, foe.name, 'resonance', note);
+    engineRef.current?.spawnStatusBurst(foe.uid, foe.accentColor);
+  }, [appendLog, spawnPopup]);
+
   const startEnemyTurn = useCallback(
     (enemyUid: string, p: PlayerState, foes: EnemyRuntime[]) => {
       const attacker = foes.find((e) => e.uid === enemyUid);
@@ -793,7 +809,7 @@ export default function App() {
       if (nextEnemy.statuses.length > 0) {
         const stRes = processStatusesAtTurnStart(nextEnemy.statuses);
         dotTotal = stRes.burnDamage + stRes.bleedDamage + stRes.poisonDamage;
-        nextEnemy.hp = Math.max(0, nextEnemy.hp - dotTotal);
+        nextEnemy.hp = afterWound(nextEnemy, dotTotal);
         nextEnemy.statuses = stRes.nextStatuses;
         stEvents.push(...stRes.events);
       }
@@ -833,8 +849,10 @@ export default function App() {
         return;
       }
 
-      // Check Boss Phase 2 crossing via DoT (uses Ascension bossPhase2Ratio)
-      if (
+      // Afflictions can trigger the same transformation as a direct strike.
+      if (unfold(nextEnemy, asc.bossPhase2Ratio)) {
+        announceForm(nextEnemy);
+      } else if (
         nextEnemy.tier === 'boss' &&
         nextEnemy.phase === 1 &&
         nextEnemy.hp <= nextEnemy.maxHp * asc.bossPhase2Ratio
@@ -1005,7 +1023,7 @@ export default function App() {
       };
       setCombatPhase('enemy_reaction');
     },
-    [appendLog, scheduleCombatTimeout, spawnPopup, syncVisuals]
+    [announceForm, appendLog, scheduleCombatTimeout, spawnPopup, syncVisuals]
   );
 
   const advanceTurnOrder = useCallback(
@@ -1070,7 +1088,7 @@ export default function App() {
             finishChronicle(progressedPlayer, updatedStats);
             return;
           }
-          if (mapRef.current.chapter === 3 && node.type === 'boss') {
+          if ((mapRef.current.chapter ?? 0) >= 3 && node.type === 'boss') {
             markNodeCompleted(node.id, progressedPlayer, updatedStats);
             engineRef.current?.clearEncounterEnemies();
             setScreen('map');
@@ -1093,7 +1111,7 @@ export default function App() {
           ascension: runAscensionRef.current,
           outcome: 'defeat',
           ferry: mapRef.current.ferry,
-          bell: mapRef.current.bell, register: mapRef.current.register,
+          bell: mapRef.current.bell, register: mapRef.current.register, thread: mapRef.current.thread,
           encountersCleared: statsRef.current.encountersCleared,
           enemiesDefeated: statsRef.current.enemiesDefeated,
           bestParryChain: statsRef.current.bestParryChain,
@@ -1118,7 +1136,7 @@ export default function App() {
         pendingPhase2Ref.current = false;
         const p2Foes = nextFoes.map((e) =>
           e.alive && e.tier === 'boss' && e.phase === 2
-            ? { ...e, nextPatternId: e.archetypeId === 'magistrate_yan' ? 'yan_seal' : pickNextEnemyPattern(e).id }
+            ? { ...e, nextPatternId: e.archetypeId === 'tutor_wen' ? 'choir_roll' : e.archetypeId === 'magistrate_yan' ? 'yan_seal' : pickNextEnemyPattern(e).id }
             : e
         );
         enemiesRef.current = p2Foes;
@@ -1166,12 +1184,18 @@ export default function App() {
           id,
           idx,
           `enemy_${idx}_${id}`,
-          node.layer + (mapRef.current.chapter === 3 ? 7 : mapRef.current.chapter === 2 ? 5 : 0),
+          node.layer + (mapRef.current.chapter === 4 ? 9 : mapRef.current.chapter === 3 ? 7 : mapRef.current.chapter === 2 ? 5 : 0),
           runAscensionRef.current,
         ),
       );
 
       const aid = openingAid(mapRef.current, node);
+      if (mapRef.current.chapter === 4 && node.type === 'boss') {
+        foes.forEach(foe => {
+          foe.cutThread = mapRef.current.thread === 'cut';
+          foe.opening = mapRef.current.thread === 'carried';
+        });
+      }
       if (aid.exposedSeal) foes.forEach(foe => { foe.exposedSeal = true; });
       if (mapRef.current.bell === 'broken')
         foes.forEach((foe) => {
@@ -1354,7 +1378,7 @@ export default function App() {
           flatBonus
       );
       let finalDamage = baseDmg;
-      const tentativeHp = Math.max(0, target.hp - finalDamage);
+      const tentativeHp = afterWound(target, finalDamage);
       const tentativeAlive = tentativeHp > 0;
 
       if (resEval.healHp > 0) {
@@ -1394,7 +1418,8 @@ export default function App() {
         }
       }
 
-      const newHp = Math.max(0, target.hp - finalDamage);
+      const newHp = afterWound(target, finalDamage);
+      if (target.archetypeId === 'tutor_wen' && target.phase === 1) finalDamage = target.hp - newHp;
       const stillAlive = newHp > 0;
 
       if (opts.lifestealPct && opts.lifestealPct > 0) {
@@ -1405,7 +1430,7 @@ export default function App() {
 
       let nextPhase: 1 | 2 = target.phase;
       if (
-        stillAlive &&
+        stillAlive && !hasForm(target.archetypeId) &&
         target.tier === 'boss' &&
         target.phase === 1 &&
         newHp <= target.maxHp * asc.bossPhase2Ratio
@@ -1424,6 +1449,7 @@ export default function App() {
         phase: nextPhase,
         statuses: nextStatuses,
       };
+      if (unfold(updatedTarget, asc.bossPhase2Ratio)) announceForm(updatedTarget);
 
       statsRef.current = {
         ...statsRef.current,
@@ -1497,7 +1523,7 @@ export default function App() {
 
       return { nextPlayer, nextEnemies };
     },
-    [appendLog, recordMetaDiscovery, scheduleCombatTimeout, spawnPopup, syncVisuals]
+    [announceForm, appendLog, recordMetaDiscovery, scheduleCombatTimeout, spawnPopup, syncVisuals]
   );
 
   const resolveQteSession = useCallback(
@@ -3327,6 +3353,7 @@ export default function App() {
       {screen === 'summary' && (
         <RunSummaryScreen
           outcome={runOutcome}
+          thread={mapState.thread}
           register={mapState.register}
           player={player}
           stats={runStats}
@@ -3488,7 +3515,7 @@ export default function App() {
                   const hist = recordRunHistory(metaRef.current, {
                     seed: runSeedRef.current,
                     ascension: runAscensionRef.current,
-                    outcome: 'defeat', ferry:mapRef.current.ferry,bell:mapRef.current.bell, register: mapRef.current.register,
+                    outcome: 'defeat', ferry:mapRef.current.ferry,bell:mapRef.current.bell, register: mapRef.current.register, thread: mapRef.current.thread,
                     encountersCleared: statsRef.current.encountersCleared,
                     enemiesDefeated: statsRef.current.enemiesDefeated,
                     bestParryChain: statsRef.current.bestParryChain,

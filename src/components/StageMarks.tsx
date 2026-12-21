@@ -8,7 +8,9 @@ export function DrillMarks({
   name,
   attack,
   enemy,
+  phase2,
 }: {
+  phase2?: boolean;
   enemy: EnemyArchetypeId;
   weapon: string;
   name: string;
@@ -23,7 +25,7 @@ export function DrillMarks({
         <span>{weapon}</span>
       </div>
       <div className="stage-mark foe" style={{ left: lane(0, 1) * 100 + '%' }}>
-        <FighterPortrait id={enemy} />
+        <FighterPortrait id={enemy} phase2={phase2} />
         <strong>{name}</strong>
         <div className="seal-rule" />
         <span>{attack}</span>

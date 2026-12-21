@@ -1,3 +1,5 @@
+import { hasForm } from './drowned';
+import { drawUnfolding } from './drownedArt';
 import { cast, rad, type Fighter, type Armament, type samplePose } from './spriteMotion';
 
 type Point = [number, number];
@@ -25,6 +27,7 @@ export function drawFighter(
   p: Pose,
   time: number,
   phase2: boolean,
+  growth = phase2 ? 1 : 0,
 ) {
   const { cloth, shade, sash, trim, hair, light } = cast[id];
   const saint = id === 'nameless_sword_saint',
@@ -168,7 +171,7 @@ export function drawFighter(
     strings: 36,
   }[w];
   c.lineCap = c.lineJoin = 'round';
-  if (phase2 || sovereign || demon || saint || empress) {
+  if ((phase2 && !hasForm(id)) || sovereign || demon || saint || empress) {
     aura(shoulder, 95, light, 0.32);
     local(shoulder, time * 13, () => {
       for (let i = 0; i < (phase2 ? 9 : 5); i++)
@@ -179,6 +182,8 @@ export function drawFighter(
         });
     });
   }
+  const reach = Math.max(0, Math.min(1,(p.handX - 36)/25));
+  drawUnfolding(c,id,shoulder,time,growth,reach,false);
   function leg(foot: Point, near: boolean) {
     const top: Point = [hip[0] + (near ? 10 : -9), hip[1]];
     const knee = joint(top, foot, 48, -1);
@@ -778,6 +783,7 @@ export function drawFighter(
     path('M-13 -13 L6 -6 14 -9', '', trim, 1.3);
   });
   arm(grip, true);
+  drawUnfolding(c,id,head,time,growth,reach,true);
   if (hero && w === 'jian') {
     const knot = polar(grip, -24, p.blade);
     const end = polar(knot, 31, 113 + p.wind * 0.6 + 9 * flick);
