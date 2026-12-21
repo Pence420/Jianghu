@@ -12,9 +12,23 @@
   pointer-events: auto;
   overflow: auto;
   display: grid;
-  color: #ffeec9;
-  background: radial-gradient(ellipse at 50% 30%, #142a2ec9, #040a10f7 82%);
-  backdrop-filter: blur(6px);
+  color: #2b1910;
+  --landscape: url('/assets/ink-trail.webp');
+  background:
+    radial-gradient(ellipse at center, #ffefd9f2 18%, #ffeacec9 49%, transparent 80%),
+    var(--landscape) center/cover,
+    #f2ddbe;
+  box-shadow: inset 0 0 75px #61341160;
+}
+.victory-screen[data-chapter='2'] {
+  --landscape: url('/assets/ink-bell.webp');
+}
+.victory-screen[data-chapter='3'] {
+  --landscape: url('/assets/ink-court.webp');
+}
+.victory-screen button:focus-visible {
+  outline: 2px solid #972413;
+  outline-offset: 4px;
 }
 .reward-page {
   width: min(96vw, 1050px);
@@ -36,7 +50,8 @@
   text-transform: uppercase;
 }
 .victory-rule {
-  color: #f1ce8b;
+  color: #8d2917;
+  font-size: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -47,7 +62,7 @@
   content: '';
   width: 68px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #caae77);
+  background: linear-gradient(90deg, transparent, #8d2917);
 }
 .victory-rule:after {
   rotate: 180deg;
@@ -60,16 +75,39 @@
   rotate: 45deg;
   background: currentColor;
 }
+
+.reward-page header {
+  text-shadow:
+    0 1px 4px #ffedcc,
+    0 0 14px #ffe8c4;
+}
 .reward-page h1 {
-  font: 600 clamp(32px, 5.6vh, 56px) / 1.05 var(--font-display);
-  margin: 10px 0;
+  outline: none;
+  font:
+    400 clamp(34px, min(4.55vw, 7.3vh), 78px) / 1.15 Georgia,
+    serif;
+  margin: 0.16em 0;
+  letter-spacing: -0.04em;
+}
+.reward-page h1 span {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 0 0.33em 0.7em;
+  font: 0.52em/1 serif;
+  color: #a32d1b;
+  border: 2px solid currentColor;
+  padding: 0.12em;
+  rotate: 6deg;
 }
 .reward-page header p {
-  color: #d0c5ac;
-  font-size: 13px;
+  color: #51331f;
+  font:
+    italic clamp(15px, 1.38vw, 21px) / 1.4 Georgia,
+    serif;
 }
 .scroll-choice,
 .swap-scroll {
+  flex-wrap: wrap;
   display: flex;
   gap: clamp(12px, 2vw, 30px);
   justify-content: center;
@@ -209,71 +247,188 @@
   padding: 1px 6px;
   font: 12px/1.4 monospace;
 }
+
+.reward-page .scripture {
+  width: min(31vw, 36vh, 375px);
+  min-width: min(265px, 90vw);
+  box-shadow:
+    0 13px 19px #51230344,
+    0 3px 6px #210d0552;
+  animation: hang-scroll 0.45s backwards;
+}
+.reward-page .scripture:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.reward-page .scripture:nth-child(3) {
+  animation-delay: 0.14s;
+}
+.reward-page .scripture:before {
+  border: 1px solid #b9925e;
+  inset: -4px 1px;
+  border-inline: 0;
+}
+.reward-page .scripture .learn {
+  background: #261912;
+  color: #ffe1a9;
+  font-size: 12px;
+}
+.reward-page .scripture:is(:hover, :focus-visible) .learn {
+  background: #9f2e1c;
+  color: #fff1cd;
+}
+.reward-page .scripture-body {
+  padding: 1em 1.18em;
+}
+.reward-page .scripture-body strong {
+  font:
+    500 clamp(22px, 2vw, 32px) / 1.08 Georgia,
+    serif;
+}
+.reward-page .scripture-body p {
+  font: clamp(13px, 1vw, 16px) / 1.42 var(--font-sans);
+}
+.current-arts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em;
+  justify-content: center;
+  align-items: center;
+  font:
+    1em Georgia,
+    serif;
+  margin-bottom: 1em;
+  text-shadow:
+    0 0 4px #ffead0,
+    0 0 8px #ffead0;
+}
+.current-arts b {
+  color: #882912;
+}
+.current-arts span + span {
+  padding-left: 1em;
+  border-left: 1px solid #96684d;
+}
 .skip-scroll {
-  font: 15px Georgia;
-  color: #d6c3a4;
+  font:
+    clamp(16px, 1.33vw, 22px) Georgia,
+    serif;
+  color: #fff0d7;
+  background: url('/assets/vermilion-stroke.svg') center/100% 100% no-repeat;
   cursor: pointer;
-  padding: 8px 16px;
-  border-bottom: 1px solid #c19f6666;
+  padding: 0.9em 2.5em;
+  text-shadow: 0 1px 3px #681402;
+}
+.skip-scroll[data-primary='false'] {
+  background-image: url('/assets/ink-band.svg');
+  text-shadow: 0 1px 4px #000;
 }
 .skip-scroll:hover {
-  color: white;
+  filter: brightness(1.25);
+  background-image: url('/assets/vermilion-stroke.svg');
+}
+@media (max-height: 710px) {
+  .reward-page {
+    padding-block: 1.5vh;
+  }
+  .reward-page .scripture-body {
+    padding: 0.7em 0.9em;
+  }
+  .reward-page .scroll-choice,
+  .reward-page .swap-scroll {
+    margin: 2.8vh 0;
+  }
+  .reward-page .print-frame {
+    max-height: 21vh;
+  }
+  .current-arts {
+    font-size: 14px;
+    margin-bottom: 0.7em;
+  }
 }
 .swap-scroll > div,
 .loot-list {
-  align-self: center;
   display: grid;
-  width: min(43vw, 380px);
-  gap: 8px;
+  align-self: center;
+  width: min(44vw, 400px);
+  gap: 9px;
 }
 .swap-scroll h2 {
-  font: 600 24px var(--font-display);
+  font:
+    1.7em Georgia,
+    serif;
   text-align: left;
+}
+.loot-list {
+  margin: 3.5vh auto;
+  width: min(92vw, 675px);
 }
 .swap-scroll > div button,
 .loot-list button {
   display: flex;
   align-items: center;
+  gap: 1em;
   text-align: left;
-  gap: 13px;
-  background: linear-gradient(100deg, #1c2b32, #0d161e);
-  border: 1px solid #87734a8a;
-  padding: 14px;
+  border: 1px solid #93552f88;
+  padding: 1em;
+  background: #ffedd1ed;
   cursor: pointer;
-  font: 17px Georgia;
-}
-.swap-scroll small,
-.loot-list small {
-  color: #e6c687;
-  letter-spacing: 0.08em;
-  margin-left: auto;
-}
-.loot-list {
-  margin: 24px auto;
-  width: min(90vw, 620px);
+  font:
+    1.14em Georgia,
+    serif;
+  box-shadow: 0 4px 9px #40200d22;
 }
 .loot-list button {
-  padding: 16px 22px;
-  gap: 20px;
+  padding: 1em 1.45em;
 }
-.loot-list button strong {
+.loot-list small,
+.swap-scroll small {
+  color: #882912;
+  font-size: 11px;
+}
+.loot-list strong {
   display: block;
-  font: 600 22px var(--font-display);
+  font:
+    1.35em/1.22 Georgia,
+    serif;
+  margin: 0.16em 0;
 }
 .loot-list p {
-  font: 13px/1.4 system-ui;
-  color: #c2c6c4;
+  font: 14px/1.44 var(--font-sans);
 }
-.loot-list svg {
-  flex-shrink: 0;
+.loot-list button > svg {
+  flex: none;
 }
-.loot-list button span {
+.swap-scroll small,
+.loot-list kbd {
   margin-left: auto;
 }
-.swap-scroll > div button:hover,
-.loot-list button:hover {
-  border-color: #e5c687;
-  background: #24363b;
+.swap-scroll kbd,
+.loot-list kbd {
+  font:
+    14px/1.5 Georgia,
+    serif;
+  background: #361e14;
+  color: #ffe6ba;
+  padding: 1px 8px;
+}
+.loot-list button:is(:hover, :focus-visible),
+.swap-scroll > div button:is(:hover, :focus-visible) {
+  background: #fff3df;
+  border-color: #a2311a;
+  box-shadow: inset 5px 0 #a2311a;
+}
+@keyframes hang-scroll {
+  from {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reward-page,
+  .reward-page * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 .dojo .duel-panel[aria-label='Skills'] {
   display: grid;

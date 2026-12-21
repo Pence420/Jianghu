@@ -92,7 +92,7 @@ export function BreakthroughModal({ player, onChoose }: BreakthroughModalProps) 
       }}
     >
       <div className="ascend-sky" aria-hidden="true">
-        <div className="halo" />
+        {sealed && <div className="awaken-seal">{path.seal}</div>}
         {Array.from({ length: 54 }, (_, i) => (
           <i
             key={i}
@@ -106,7 +106,7 @@ export function BreakthroughModal({ player, onChoose }: BreakthroughModalProps) 
       </div>
       <div className="ascend-body">
         <header>
-          <div className="ascend-kicker">“Teacher Lin, I can hear you.”　·　Breakthrough</div>
+          <div className="ascend-kicker">Cultivation Breakthrough</div>
           <h2 id="new-rank">
             {rank.name}
             <small>{rank.chineseTitle}</small>
@@ -135,11 +135,16 @@ export function BreakthroughModal({ player, onChoose }: BreakthroughModalProps) 
                 style={{ '--ink': mark.color, '--delay': i * 80 + 'ms' } as CSSProperties}
               >
                 <ScrollArt id={prints[c.id]} />
+                {i === index && (
+                  <span className="chosen-path" aria-hidden="true">
+                    Selected
+                  </span>
+                )}
                 <kbd>{i + 1}</kbd>
                 <em>{mark.seal}</em>
                 <div className="edict-copy">
                   <small>
-                    {c.subtitle} · {['I', 'II', 'III', 'IV'][level - 1]}
+                    {c.subtitle} · {['I', 'II', 'III', 'IV', 'V'][level - 1] ?? level}
                   </small>
                   <strong>{mark.name}</strong>
                   <p>{mark.effect(level)}</p>
@@ -158,7 +163,7 @@ export function BreakthroughModal({ player, onChoose }: BreakthroughModalProps) 
             {sealed ? 'Path sealed' : (pathRank(player, choice.id) ? 'Deepen ' : 'Embrace ') + path.name}{' '}
             <kbd>↵</kbd>
           </button>
-          <div>Choose one path this rank. Mix paths or deepen one for the rest of this run.</div>
+          <div>Choose with 1–4 or ← →　·　Deepen a path or start a new one this run.</div>
         </footer>
       </div>
     </dialog>

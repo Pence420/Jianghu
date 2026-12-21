@@ -1,0 +1,553 @@
+.folio[open] {
+  --ink: #291c13;
+  --rust: #952c1a;
+  --line: #81492152;
+  --gilt: #e5bc7b;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(93vw, 1460px, 175vh);
+  height: min(90vh, 940px);
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  background: #17110e;
+  color: var(--ink);
+  border: 1px solid #d3ab68;
+  box-shadow: 0 20px 80px #0009;
+  font: clamp(13px, 1vw, 17px) / 1.46 var(--font-sans);
+  pointer-events: auto;
+  animation: unfold 0.32s ease-out;
+}
+.folio::backdrop {
+  background: #100c09ce;
+  backdrop-filter: blur(5px);
+}
+.folio button:enabled,
+.folio summary {
+  cursor: pointer;
+}
+.folio button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.folio > :is(aside, section),
+.folio-pages {
+  min-height: 0;
+}
+.folio aside {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: linear-gradient(165deg, #211710, #110e0b);
+  color: #f7e8d1;
+  scrollbar-width: thin;
+  border-right: 2px solid #ba904f;
+}
+.folio-print {
+  flex: 1 0 155px;
+  background:
+    linear-gradient(transparent 60%, #1e150f66 79%, #19120e),
+    url('/assets/ink-swordsman.webp') center 29% / cover;
+}
+.merchant .folio-print {
+  background-image: linear-gradient(transparent 70%, #19120e), url('/assets/ink-peddler.webp');
+  background-position: center 40%;
+}
+.folio-bio {
+  padding: 0 8% 7%;
+  margin-top: -1em;
+  position: relative;
+  text-shadow: 0 2px 3px #000;
+}
+.folio small,
+.folio h2 span {
+  color: #8b321e;
+  font: 650 0.78em/1.45 var(--font-sans);
+  letter-spacing: 0.105em;
+  text-transform: uppercase;
+}
+.folio-bio small {
+  color: var(--gilt);
+  letter-spacing: 0.21em;
+}
+.folio h1 {
+  font:
+    400 clamp(32px, min(3.5vw, 6vh), 64px) / 1.1 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 0.16em 0 0.35em;
+}
+.merchant h1 {
+  font-size: clamp(24px, min(2.55vw, 4.6vh), 48px);
+}
+.folio blockquote {
+  font:
+    italic 1.21em/1.42 Georgia,
+    serif;
+  color: #ead7b9;
+}
+.rank-name,
+.folio-purse,
+.folio-purse span,
+.folio dl div,
+.folio-sheet > header,
+.folio nav,
+.folio .restock,
+.folio-close,
+.folio h2,
+.folio-entry,
+.folio .locked,
+.trade-price span,
+.ink-action {
+  display: flex;
+  align-items: center;
+}
+.rank-name,
+.folio dl div,
+.folio-purse,
+.folio-sheet > header {
+  justify-content: space-between;
+  gap: 0.6em;
+}
+.rank-name {
+  color: #ffdfa7;
+}
+.rank-name span {
+  font-size: 0.9em;
+  color: #e9dbc4;
+  white-space: nowrap;
+}
+.folio-xp {
+  height: 5px;
+  background: #87674969;
+  margin: 0.7em 0 1.2em;
+}
+.folio-xp i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ab351f, #f6cd7d);
+}
+.folio dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 9%;
+  row-gap: 0.48em;
+  color: #d5b790;
+}
+.folio dd {
+  color: #fff2d8;
+  font:
+    1.28em Georgia,
+    serif;
+}
+.folio-build,
+.folio-purse {
+  border-top: 1px solid #caa36260;
+  margin-top: 1.16em;
+  padding-top: 1.12em;
+  color: #ffd993;
+}
+.folio-purse {
+  font:
+    1.42em Georgia,
+    serif;
+}
+.folio-purse span {
+  gap: 0.5em;
+}
+.folio-purse svg {
+  width: 1.1em;
+}
+.folio-purse span + span {
+  color: #afdbc0;
+}
+.receipt {
+  min-height: 2.6em;
+  padding-top: 0.8em;
+  font-size: 0.96em;
+  color: #f9ead2;
+}
+.ink-action {
+  justify-content: center;
+  gap: 1em;
+  cursor: pointer;
+  color: #fff2d4;
+  font:
+    1.42em Georgia,
+    serif;
+  padding: 0.76em 2em;
+  background: url('/assets/vermilion-stroke.svg') center/100% 100% no-repeat;
+}
+.ink-action {
+  margin: 0.6em 0 0 -0.8em;
+}
+.ink-action:hover {
+  filter: brightness(1.22);
+}
+.folio-sheet {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  position: relative;
+  background:
+    linear-gradient(180deg, #f9e7cda6, #ffedcee8 13%, #fff0d9e8 79%, #edceaaca),
+    url('/assets/ink-trail.webp') center/cover;
+  box-shadow: inset 6px 0 32px #64391142;
+}
+.folio-sheet > header {
+  padding: 1.3em 4% 1em;
+  border-bottom: 1px solid var(--line);
+  background: #f7e6c499;
+}
+.folio nav {
+  flex-wrap: wrap;
+  gap: 0.15em;
+}
+.folio nav button,
+.restock,
+.folio-close {
+  padding: 0.55em 0.85em;
+  line-height: 1.35;
+}
+.folio nav button {
+  font:
+    1.28em/1.35 Georgia,
+    serif;
+  padding: 0.55em 0.82em;
+}
+.folio nav button[aria-pressed='true'] {
+  text-shadow:
+    0 1px 3px #4d0d00,
+    0 0 5px #600000;
+  color: #fff0cf;
+  background: url('/assets/vermilion-stroke.svg') center/100% 100% no-repeat;
+}
+.folio nav button[aria-pressed='false']:hover,
+.restock:hover:enabled,
+.folio-close:hover {
+  color: var(--rust);
+  background: #a3351512;
+}
+.folio nav b {
+  font-size: 0.85em;
+}
+.folio-close {
+  padding: 0.45em;
+}
+.restock {
+  gap: 0.65em;
+  border: 1px solid var(--line);
+  color: var(--rust);
+  font-weight: 600;
+}
+.restock:disabled {
+  color: #756250;
+}
+.folio-pages {
+  padding: 0 5% 3em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #936237 #c1955521;
+  scrollbar-width: thin;
+}
+.folio-entry {
+  gap: 1.35em;
+  border-bottom: 1px solid var(--line);
+  padding: 1.08em 0;
+}
+.folio-entry > div:first-of-type {
+  flex: 1;
+}
+.folio-entry h3,
+.folio h2,
+.gear-set h3 {
+  font:
+    600 1.47em/1.2 Georgia,
+    serif;
+  letter-spacing: -0.02em;
+  margin: 0.13em 0;
+}
+.folio h2 {
+  gap: 0.5em;
+  flex-wrap: wrap;
+  font-weight: 400;
+  font-size: 1.85em;
+  margin: 1em 0 0.42em;
+}
+.folio h2 span {
+  font-size: 0.43em;
+  letter-spacing: 0.06em;
+  margin-left: auto;
+}
+.folio-pages p {
+  color: #543b29;
+}
+.folio-pages p.warning {
+  color: #9d291f;
+  font-weight: 600;
+}
+.folio-entry[data-sold='true'] {
+  opacity: 0.66;
+}
+.item-stamp {
+  position: relative;
+  flex: none;
+  width: 3.36em;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: #ffe4a9;
+  border: 1px solid #593a22;
+  outline: 1px solid #f6cf84;
+  outline-offset: -4px;
+  border-radius: 47% 52% 49% 51%;
+  background: #47291a;
+}
+.item-stamp[data-kind='consumable'] {
+  background: #244840;
+}
+.item-stamp[data-kind='relic'] {
+  background: #6a4132;
+}
+.item-stamp[data-kind='martial_art'],
+.item-stamp[data-kind='passive'] {
+  background: #8f271a;
+}
+.item-stamp svg {
+  width: 51%;
+  height: 51%;
+}
+.trade-price {
+  min-width: 7.75em;
+  display: grid;
+  gap: 0.36em;
+  justify-items: center;
+}
+.trade-price span {
+  gap: 0.42em;
+  color: #6c390e;
+  font:
+    600 1.34em Georgia,
+    serif;
+}
+.seal-btn {
+  min-width: 7em;
+  min-height: 2.6em;
+  padding: 0.45em 1.05em;
+  color: #fff0d4;
+  background: #281c14;
+  font:
+    500 1.07em Georgia,
+    serif;
+  border: 1px solid #5a3118;
+  outline: 1px solid #f9cf834f;
+  outline-offset: -4px;
+}
+.folio .seal-btn:enabled:focus-visible {
+  outline-color: var(--rust);
+}
+.seal-btn:enabled:hover,
+.seal-btn[aria-pressed='true'] {
+  background: #982e1b;
+}
+.seal-btn:disabled {
+  background: #a0633310;
+  color: #77543b;
+  border-color: #9462355c;
+}
+.folio .scroll-print {
+  width: 19%;
+  height: auto;
+  aspect-ratio: 1.64;
+  flex: none;
+  box-shadow: 0 2px 4px #59320f44;
+}
+.art-line[data-owned='false'] canvas {
+  filter: sepia(0.68) saturate(0.5);
+}
+.folio .locked {
+  color: #704e32;
+  gap: 0.45em;
+  letter-spacing: 0.055em;
+}
+.locked svg {
+  width: 1.25em;
+}
+.folio-note {
+  padding: 1em 0;
+  border-bottom: 1px solid var(--line);
+}
+.folio-note b {
+  color: var(--rust);
+  margin-right: 0.5em;
+}
+.folio em {
+  font: 400 0.75em serif;
+  color: var(--rust);
+}
+.gear-set {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1em;
+}
+.gear-set > div {
+  border-left: 2px solid #913b24;
+  padding-left: 0.85em;
+}
+.gear-set h3 {
+  font-size: 1.16em;
+}
+.tier {
+  width: 2em;
+  height: 2em;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #ecd3b1;
+  border-radius: 50%;
+  border: 1px solid #815939;
+  color: #795129;
+  font:
+    1.2em Georgia,
+    serif;
+}
+.meridian-branch article {
+  position: relative;
+  padding: 0.9em 0;
+}
+.meridian-branch article + article:before {
+  content: '';
+  position: absolute;
+  bottom: calc(50% + 1.2em);
+  height: calc(100% - 2.4em + 1px);
+  left: 1.2em;
+  border-left: 1px solid #86512e;
+}
+.meridian-branch [data-open='true'] .tier {
+  background: #942818;
+  color: #ffe9bc;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (max-width: 1180px) {
+  .folio[open] {
+    width: 97vw;
+    height: 94vh;
+  }
+  .folio nav button {
+    font-size: 1.18em;
+    padding-inline: 0.65em;
+  }
+  .folio-entry {
+    gap: 0.85em;
+  }
+  .folio-bio {
+    padding-inline: 6%;
+  }
+}
+@media (max-width: 900px) {
+  .folio[open] {
+    grid-template-columns: 30% minmax(0, 1fr);
+  }
+  .folio h1 {
+    font-size: 2em;
+  }
+  .folio nav button {
+    font-size: 1.1em;
+    padding-inline: 0.55em;
+  }
+  .rank-name,
+  .folio-purse {
+    flex-wrap: wrap;
+  }
+  .folio dl {
+    column-gap: 6%;
+  }
+  .folio dd {
+    font-size: 1.1em;
+  }
+  .folio-entry h3 {
+    font-size: 1.28em;
+  }
+  .folio .art-line canvas {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .folio[open] {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: 100vw;
+    height: 100dvh;
+  }
+  .folio aside {
+    flex-direction: row;
+    max-height: 32dvh;
+  }
+  .folio-print {
+    flex: 0 0 24%;
+    min-height: 120px;
+  }
+  .folio-bio {
+    flex: 1;
+    margin: 0;
+    padding: 1em;
+  }
+  .folio h1 {
+    font-size: 1.6em;
+  }
+  .folio-bio small,
+  .folio blockquote,
+  .folio .item-stamp,
+  .folio .scroll-print {
+    display: none;
+  }
+  .folio dl {
+    grid-template-columns: repeat(3, 1fr);
+    font-size: 0.88em;
+  }
+  .folio-build,
+  .folio-purse,
+  .ink-action,
+  .folio-xp {
+    margin: 0.4em 0;
+    padding: 0;
+    border: 0;
+  }
+  .ink-action {
+    padding: 0.45em 1em;
+  }
+  .receipt {
+    min-height: 0;
+  }
+  .folio-sheet > header {
+    padding: 5px 2%;
+    flex-wrap: wrap;
+  }
+  .folio nav {
+    flex: 1;
+  }
+  .folio .locked {
+    font-size: 0;
+  }
+  .locked svg {
+    width: 16px;
+  }
+  .folio h2 span {
+    margin-left: 0;
+  }
+  .seal-btn {
+    min-width: 5em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folio[open] {
+    animation: none;
+  }
+}

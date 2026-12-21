@@ -515,10 +515,14 @@ export function sellEquipment(player: PlayerState, eqId: EquipmentId): { nextPla
   return { nextPlayer, goldEarned };
 }
 
+export function getRelicSellValue(rid: RelicId): number {
+  const { rarity } = RELICS[rid];
+  return rarity === 'cursed' ? 24 : rarity === 'rare' ? 38 : 26;
+}
+
 export function sellRelic(player: PlayerState, rid: RelicId): { nextPlayer: PlayerState; goldEarned: number } {
-  const relic = RELICS[rid];
-  if (!relic || !player.relics.includes(rid)) return { nextPlayer: player, goldEarned: 0 };
-  const goldEarned = relic.rarity === 'cursed' ? 24 : relic.rarity === 'rare' ? 38 : 26;
+  if (!RELICS[rid] || !player.relics.includes(rid)) return { nextPlayer: player, goldEarned: 0 };
+  const goldEarned = getRelicSellValue(rid);
   const nextPlayer = recomputePlayerStats({
     ...player,
     relics: player.relics.filter((id) => id !== rid),

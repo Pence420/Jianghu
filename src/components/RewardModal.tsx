@@ -1,11 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import type { PlayerState, RewardOption, MartialArtId } from '../game/types';
 import type { ScrollId } from '../game/rogueliteEngine';
 import { ALL_MARTIAL_ARTS } from '../game/data';
 import { ScrollCard } from './ScrollCard';
-import { Coins, Shield, FlaskRound, Scroll, Flame, Swords, Gem } from 'lucide-react';
+import { ItemStamp } from './Folio';
+import { Coins, ArrowRight } from 'lucide-react';
 
 interface RewardModalProps {
+  chapter?: number;
   goldEarned: number;
   player: PlayerState;
   draft: ScrollId[];
@@ -14,16 +16,8 @@ interface RewardModalProps {
   onPickReward: (reward: RewardOption) => void;
   onSkip: () => void;
 }
-const symbols = {
-  relic: Gem,
-  equipment: Swords,
-  attribute: Shield,
-  consumable: FlaskRound,
-  passive: Flame,
-  martial_art: Scroll,
-};
-
 export function RewardModal({
+  chapter,
   goldEarned,
   player,
   draft,
@@ -33,6 +27,10 @@ export function RewardModal({
   onSkip,
 }: RewardModalProps) {
   const [pending, setPending] = useState<ScrollId>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [pending]);
   const slots = player.equippedMartialArts;
   const full = slots.length >= 4;
   function learn(id: ScrollId) {
@@ -45,7 +43,7 @@ export function RewardModal({
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.repeat || e.defaultPrevented || !draft.length) return;
+      if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Escape' && pending) {
         setPending(undefined);
         return;
@@ -55,19 +53,33 @@ export function RewardModal({
       if (pending) {
         if (slots[index]) commit(slots[index]);
       } else if (draft[index]) learn(draft[index]);
+      else if (!draft.length && rewards[index]) onPickReward(rewards[index]);
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   });
   return (
-    <section className="victory-screen" role="dialog" aria-labelledby="reward-title">
+    <section className="victory-screen" data-chapter={chapter} role="dialog" aria-labelledby="reward-title">
       <div className="reward-page" key={pending ?? (draft.length ? 'draft' : 'loot')}>
         <header>
           <div className="victory-rule">
-            {goldEarned ? <>Encounter cleared <i /> <Coins size={15} /> +{goldEarned} gold</> : 'Sect teachings'}
+            {goldEarned ? (
+              <>
+                Encounter cleared <i /> <Coins size={15} /> +{goldEarned} gold
+              </>
+            ) : (
+              'Sect teachings'
+            )}
           </div>
-          <h1 id="reward-title">
-            {pending ? 'Choose a slot' : draft.length ? 'Learn a technique' : rewards.length?'Claim your spoils':'The road is clear'}
+          <h1 id="reward-title" tabIndex={-1} ref={heading}>
+            {pending
+              ? 'Choose a slot'
+              : draft.length
+                ? 'Learn a technique'
+                : rewards.length
+                  ? 'Claim your spoils'
+                  : 'The road is clear'}
+            <span aria-hidden="true">{goldEarned ? '勝' : '武'}</span>
           </h1>
           <p>
             {pending
@@ -75,8 +87,10 @@ export function RewardModal({
               : draft.length
                 ? full
                   ? 'Swap an active technique or keep the new scroll for later.'
-                  : `Choose one scroll to equip this run.   ${slots.length} / 4 slots filled`
-                : rewards.length ? 'Take one reward before continuing your journey.' : 'You collect the coin and clean your blade.'}
+                  : `Choose one scroll to equip.　${slots.length} / 4 slots filled`
+                : rewards.length
+                  ? 'Take one reward before continuing your journey.'
+                  : 'You collect the coin and clean your blade.'}
           </p>
         </header>
         {pending ? (
@@ -107,27 +121,42 @@ export function RewardModal({
           </div>
         ) : (
           <div className="loot-list">
-            {rewards.map((rew) => {
-              const Icon = symbols[rew.category];
+            {rewards.map((rew, i) => {
               return (
                 <button key={rew.uid} onClick={() => onPickReward(rew)}>
-                  <Icon size={30} strokeWidth={1.4} color={rew.accentHex} />
+                  <ItemStamp kind={rew.category} />
                   <div>
                     <small>{rew.subtitle}</small>
                     <strong>{rew.title}</strong>
                     <p>{rew.description}</p>
                   </div>
-                  <span>↗</span>
+                  <kbd>{i + 1}</kbd>
+                  <ArrowRight size={19} />
                 </button>
               );
             })}
           </div>
         )}
+        {!pending && draft.length > 0 && slots.length > 0 && (
+          <div className="current-arts">
+            <b>Equipped</b>
+            {slots.map((id) => (
+              <span key={id}>{ALL_MARTIAL_ARTS[id].name}</span>
+            ))}
+          </div>
+        )}
         <button
           className="skip-scroll"
+          data-primary={!draft.length && !rewards.length}
           onClick={() => (pending ? setPending(undefined) : draft.length ? onDraft() : onSkip())}
         >
-          {pending ? '← Back to scrolls' : draft.length ? 'Sell scrolls · +10 gold →' : rewards.length ? 'Leave spoils →' : 'Continue →'}
+          {pending
+            ? '← Back to scrolls'
+            : draft.length
+              ? 'Sell scrolls · +10 gold →'
+              : rewards.length
+                ? 'Leave spoils →'
+                : 'Continue →'}
         </button>
       </div>
     </section>

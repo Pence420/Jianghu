@@ -3088,6 +3088,7 @@ export default function App() {
 
       {screen === 'rewards' && mapState.spoils && (
         <RewardModal
+          chapter={mapState.chapter}
           goldEarned={mapState.spoils.gold}
           player={player}
           draft={mapState.spoils.draft}
