@@ -1,3 +1,4 @@
+import { endings } from './lastHeaven';
 import { afterWound, echoPattern, hasForm } from './drowned';
 import { riverEnemies } from './riverSects';
 import { pathBonus, clearPathCharges } from './paths';
@@ -118,7 +119,7 @@ const NODE_LABELS: Record<MapNodeType, string> = {
   boss: 'Sword Saint',
 };
 
-export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon' | 'tidefall' | 'hollow_bell' | 'vermilion' | 'drowned';
+export type ArenaBiomeId = 'bamboo_mist' | 'amber_shrine' | 'crimson_pavilion' | 'silver_moon' | 'tidefall' | 'hollow_bell' | 'vermilion' | 'drowned' | 'eclipse';
 
 export interface ArenaBiomeMeta {
   id: ArenaBiomeId;
@@ -134,6 +135,7 @@ export function getArenaBiomeForLayer(
   totalLayers = 9,
   chapter?: RunMapState['chapter'],
 ): ArenaBiomeMeta {
+  if (chapter === 5) return {id:'eclipse',name:'Heaven Has Teeth', chineseTitle:'天噬',accentHex:'#ff7764'};
   if (chapter === 4)
     return { id: 'drowned', name: 'The Drowned Register', chineseTitle: '沉名錄', accentHex: '#78eed8' };
   if (chapter === 3)
@@ -627,6 +629,7 @@ export function getExecutionThreshold(player: PlayerState, enemy: EnemyRuntime):
 
 export function canExecuteEnemy(player: PlayerState, enemy: EnemyRuntime | null | undefined): boolean {
   if (!enemy || !enemy.alive || enemy.staggeredTurns <= 0) return false;
+  if (enemy.archetypeId==='cheonma' && enemy.phase<3) return false;
   return enemy.hp / enemy.maxHp <= getExecutionThreshold(player, enemy);
 }
 
@@ -718,7 +721,7 @@ export function computeDamagePreview(
   const estimate = (timing: number) => Math.max(6,
     Math.round((power * timing - effDef * 0.45) * skill.hits * totalMult) + (player.guardCounterBonus ?? 0)
   );
-  const protectedForm = enemy.archetypeId === 'tutor_wen' && enemy.phase === 1;
+  const protectedForm = (enemy.archetypeId === 'tutor_wen' && enemy.phase === 1) || (enemy.archetypeId==='cheonma' && enemy.phase<3);
   const minDamage = estimate(1);
   const maxDamage = estimate(skill.qteCount === 0 ? 1.32 : 1.45 * 1.32 * (hasMeridian(player, 'arm_keen_wrist') ? 1.18 : 1));
   const postureDamage = Math.round(
@@ -726,7 +729,7 @@ export function computeDamagePreview(
       getPlayerPostureMultiplier(player) * getStatusPostureTakenMultiplier(enemy.statuses)
   );
   const notes: string[] = [];
-  if (protectedForm) notes.push('Wen must shed his first form');
+  if (protectedForm) notes.push(enemy.archetypeId==='cheonma'?'Cheonma must shed this form':'Wen must shed his first form');
   if (path.labels) notes.push(path.labels);
   if (weak.tag === 'weak') notes.push('Weakness +35%');
   if (weak.tag === 'resist') notes.push('Resisted -28%');
@@ -1398,12 +1401,13 @@ export function processStatusesAtTurnStart(statuses: ActiveStatusEffect[]): {
 export function getEnemyPatternById(enemy: EnemyRuntime, patternId?: string): EnemyAttackPattern {
   const tpl = ENEMY_TEMPLATES[enemy.archetypeId];
   const pool =
+    enemy.phase === 3 && tpl.phase3Patterns?.length ? tpl.phase3Patterns :
     enemy.phase === 2 && tpl.phase2Patterns?.length ? tpl.phase2Patterns : tpl.patterns;
   if (patternId) {
     const found =
       pool.find((p) => p.id === patternId) ??
       tpl.patterns.find((p) => p.id === patternId) ??
-      tpl.phase2Patterns?.find((p) => p.id === patternId);
+      tpl.phase2Patterns?.find((p) => p.id === patternId) ?? tpl.phase3Patterns?.find(p=>p.id===patternId);
     if (found?.id === 'yan_seal' && enemy.exposedSeal) {
       return {
         ...found,
@@ -1431,6 +1435,7 @@ export function pickNextEnemyPattern(
 ): EnemyAttackPattern {
   const tpl = ENEMY_TEMPLATES[enemy.archetypeId];
   const pool =
+    enemy.phase === 3 && tpl.phase3Patterns?.length ? tpl.phase3Patterns :
     enemy.phase === 2 && tpl.phase2Patterns?.length ? tpl.phase2Patterns : tpl.patterns;
 
   // Demonic Cultivator unleashes charged eruption immediately after charge turn
@@ -1448,11 +1453,11 @@ export function pickNextEnemyPattern(
   // Final Bosses Phase 2 unleash signature ultimate every 3rd turn
   if (
     enemy.tier === 'boss' &&
-    enemy.phase === 2
+    enemy.phase >= 2
   ) {
     const ult = pool.find((p) => p.isUltimate);
     if (ult && enemy.turnsActed % 3 === 1 &&
-        (!(enemy.archetypeId === 'magistrate_yan' || enemy.archetypeId === 'tutor_wen') || enemy.nextPatternId !== ult.id)) return ult;
+        (!(enemy.archetypeId === 'magistrate_yan' || enemy.archetypeId === 'tutor_wen' || enemy.archetypeId === 'cheonma') || enemy.nextPatternId !== ult.id)) return ult;
   }
 
   // Counter-stance elites/bosses activate counter periodically if not already active
@@ -1475,7 +1480,7 @@ export function pickNextEnemyPattern(
   const candidates = pool.filter(
     (p) => p.id !== 'cultist_abyss_burst' && (!p.grantsCounterStance || !enemy.counterStance)
   );
-  if (hasForm(enemy.archetypeId) || Object.hasOwn(riverEnemies, enemy.archetypeId) ||
+  if (['cheonma','bone_pilgrim','mirror_abbess'].includes(enemy.archetypeId) || hasForm(enemy.archetypeId) || Object.hasOwn(riverEnemies, enemy.archetypeId) ||
       ['reed_lancer', 'abbot_shen', 'bell_keeper', 'court_bailiff', 'silk_witness', 'magistrate_yan'].includes(enemy.archetypeId)) {
     const alternatives = candidates.filter((p) => p.id !== enemy.nextPatternId && !p.isUltimate);
     if (alternatives.length) return pickRandom(alternatives, rng);
@@ -1545,7 +1550,7 @@ export function simulateTurnTimeline(
         uid: e.uid,
         kind: 'enemy' as const,
         name: e.name,
-        spd: e.spd + (e.phase === 2 ? 3 : 0),
+        spd: e.spd + (e.phase >= 2 ? 3 : 0),
       })),
   ];
 
@@ -2374,11 +2379,11 @@ export function loadSavedRun(): RunSaveState | null {
           nodes.some(n => !Object.hasOwn(NODE_LABELS,n.type) || !Array.isArray(n.nextIds) ||
             n.encounterEnemyIds?.some(id => !Object.hasOwn(ENEMY_TEMPLATES,id)))) return null;
       const { story, spoils, chapter } = parsed.map;
-      if (chapter !== undefined && chapter !== 1 && chapter !== 2 && chapter !== 3 && chapter !== 4) return null;
+      if (chapter !== undefined && chapter !== 1 && chapter !== 2 && chapter !== 3 && chapter !== 4 && chapter !== 5) return null;
       if (
         story &&
         !['arrival', 'ferry', 'orders', 'manifest', 'ward', 'echo', 'bell', 'aftermath',
-          'arraignment', 'testimony', 'sentence', 'verdict', 'descent', 'lesson', 'thread', 'ebb'].includes(story)
+          'arraignment', 'testimony', 'sentence', 'verdict', 'descent', 'lesson', 'thread', 'ebb','summit','memory','fourteenth','epilogue'].includes(story)
       )
         return null;
       if (
@@ -2470,6 +2475,7 @@ export function clearRunSave() {
 
 export function createInitialCodex(): CodexState {
   return {
+    endings: [],
     martialArts: ['basic_slash'],
     relics: [],
     equipment: ['iron_jian', 'cloth_traveller_robe'],
@@ -2496,12 +2502,16 @@ export function loadMetaProgress(): MetaProgressState {
     if (!raw) return createInitialMetaProgress();
     const parsed = JSON.parse(raw) as Partial<MetaProgressState>;
     const defaults = createInitialMetaProgress();
+    const history = Array.isArray(parsed.history) ? parsed.history.slice(0, 30) : [];
+    const unlocked = new Set(Array.isArray(parsed.codex?.endings) ? parsed.codex.endings : []);
+    for (const run of history) if (run?.outcome === 'victory' && run.ending) unlocked.add(run.ending);
     return {
       ascensionUnlocked: Math.max(0, Math.min(3, parsed.ascensionUnlocked ?? 0)),
       victories: Math.max(0, parsed.victories ?? 0),
       totalRuns: Math.max(0, parsed.totalRuns ?? 0),
-      history: Array.isArray(parsed.history) ? parsed.history.slice(0, 30) : [],
+      history,
       codex: {
+        endings: [...unlocked].filter(id => Object.hasOwn(endings, id)),
         martialArts: Array.isArray(parsed.codex?.martialArts) ? parsed.codex!.martialArts : defaults.codex.martialArts,
         relics: Array.isArray(parsed.codex?.relics) ? parsed.codex!.relics : [],
         equipment: Array.isArray(parsed.codex?.equipment) ? parsed.codex!.equipment : defaults.codex.equipment,
@@ -2537,6 +2547,7 @@ export function addCodexDiscovery(
 ): MetaProgressState {
   const c = meta.codex;
   const nextCodex: CodexState = {
+    endings: c.endings,
     martialArts: patch.martialArt && !c.martialArts.includes(patch.martialArt) ? [...c.martialArts, patch.martialArt] : c.martialArts,
     relics: patch.relic && !c.relics.includes(patch.relic) ? [...c.relics, patch.relic] : c.relics,
     equipment: patch.equipment && !c.equipment.includes(patch.equipment) ? [...c.equipment, patch.equipment] : c.equipment,
@@ -2577,6 +2588,9 @@ export function recordRunHistory(
     victories: meta.victories + (isVictory ? 1 : 0),
     totalRuns: meta.totalRuns + 1,
     history: [record, ...meta.history].slice(0, 30),
+    codex: isVictory && entry.ending && !meta.codex.endings.includes(entry.ending)
+      ? { ...meta.codex, endings: [...meta.codex.endings, entry.ending] }
+      : meta.codex,
   };
   saveMetaProgress(nextMeta);
   return {

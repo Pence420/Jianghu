@@ -1,3 +1,4 @@
+import {endings, type EndingId} from '../game/lastHeaven';
 import React from 'react';
 import { ALL_MARTIAL_ARTS, BASIC_EVOLUTIONS, EQUIPMENT, RELICS } from '../game/data';
 import { getCultivationRankDef } from '../game/rogueliteEngine';
@@ -6,6 +7,7 @@ import { CornerOrnaments, HairlineDivider } from './ClairFrame';
 
 interface RunSummaryScreenProps {
   outcome: 'victory' | 'defeat';
+  ending?: EndingId;
   thread?: RunMapState['thread'];
   register?: RunMapState['register'];
   player: PlayerState;
@@ -19,6 +21,7 @@ interface RunSummaryScreenProps {
 
 export const RunSummaryScreen: React.FC<RunSummaryScreenProps> = ({
   outcome,
+  ending,
   thread,
   register,
   player,
@@ -51,10 +54,10 @@ export const RunSummaryScreen: React.FC<RunSummaryScreenProps> = ({
           {isVictory ? 'Expedition Complete' : 'Fallen Upon the Mountain'} · Seed #{seed} · A{ascensionLevel}
         </p>
         <h2 className="font-display text-4xl font-bold text-[#f2ece1] mt-1">
-          {isVictory ? (thread ? 'The Drowned Register' : register ? 'The Last Warrant' : 'The Expedition Triumphant') : 'Run Ended'}
+          {ending ? endings[ending].title : isVictory ? (thread ? 'The Drowned Register' : register ? 'The Last Warrant' : 'The Expedition Triumphant') : 'Run Ended'}
         </h2>
         <p className="mt-2 text-sm text-[#b4ab9d]">
-          {isVictory
+          {ending ? 'Ending ' + endings[ending].number + ' · ' + endings[ending].line : isVictory
             ? thread === 'cut' ? 'The school lies silent. Beyond the pass, thirteen empty scabbards turn towards the mountain.'
               : thread === 'carried' ? 'Min walks beside you. At the mountain pass, his shadow bows to something inside the rock.'
               : register === 'public'

@@ -17,6 +17,7 @@ interface Appearance {
   chargeTurns: number;
   flowingWater: boolean;
   phase2: boolean;
+  phase3?: boolean;
 }
 
 // A dynamic transparent sheet per fighter. Keep the existing action clock for
@@ -88,7 +89,7 @@ export function createSpriteRig(
     Object.entries(timings).map(([name, duration]) => new THREE.AnimationClip(name, duration, [])),
   );
   const offset = Array.from(uid).reduce((v, ch) => (v * 31 + ch.charCodeAt(0)) % 997, 0) / 127;
-  let growth = 0;
+  let growth = 0, sky = 0;
   let last = -1,
     previous = '',
     lastWeapon = '';
@@ -134,13 +135,14 @@ export function createSpriteRig(
     lastWeapon = weapon;
     const step = last < 0 ? 1 : Math.min(1, Math.max(0,time-last)*1.8);
     growth = m.phase2 ? Math.min(1, growth+step) : Math.max(0,growth-step);
+    sky = m.phase3 ? Math.min(1, sky+step) : Math.max(0,sky-step);
     last = time;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height * 0.875);
     const s = 1.5 * scale;
     ctx.scale(hero && !m.reverse ? s : -s, s);
-    const { base, tip } = drawFighter(ctx, archetype, weapon, frame, time + offset, m.phase2, growth);
+    const { base, tip } = drawFighter(ctx, archetype, weapon, frame, time + offset, m.phase2, growth,sky);
     if (m.phase === 'windup' && m.glint) {
       ctx.save();
       ctx.translate(tip[0], tip[1]);

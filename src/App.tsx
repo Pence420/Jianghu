@@ -1,5 +1,6 @@
 import { defenseTiming, getAnimSpeedScale } from './game/defense';
 import {ChapterPage} from './components/ChapterPage';
+import { endingFor, practicePatterns, practicePhase } from './game/lastHeaven';
 import { afterWound, hasForm, unfold } from './game/drowned';
 import { campaignXp, chapterLoot, storyAfter, turnPage, openingAid } from './game/chapters';
 import { beatSeconds, judgeBeat, timing } from './game/skillTiming';
@@ -174,7 +175,8 @@ const courtPreview = preview === 'court';
 const bellPreview = preview === 'bell';
 const sectPreview = preview === 'sects';
 const deepPreview = preview === 'deep';
-const arenaPreview = deepPreview || sectPreview || courtPreview || bellPreview || preview === 'tidefall';
+const finalPreview = preview === 'cheonma';
+const arenaPreview = finalPreview || deepPreview || sectPreview || courtPreview || bellPreview || preview === 'tidefall';
 export default function App() {
   const [sceneError,setSceneError]=useState(false);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -217,14 +219,16 @@ export default function App() {
 
   // Isolated Training Arena state (never touches active run or meta progress)
   const [trainingEnemyId, setTrainingEnemyId] = useState<EnemyArchetypeId>(
-    deepPreview ? 'tutor_wen' : sectPreview ? 'red_headsman' : courtPreview ? 'magistrate_yan' : bellPreview ? 'abbot_shen' : arenaPreview ? 'tide_sovereign' : 'bandit_swordsman',
+    finalPreview ? 'cheonma' : deepPreview ? 'tutor_wen' : sectPreview ? 'red_headsman' : courtPreview ? 'magistrate_yan' : bellPreview ? 'abbot_shen' : arenaPreview ? 'tide_sovereign' : 'bandit_swordsman',
   );
-  const [trainingPatternIdx, setTrainingPatternIdx] = useState(deepPreview ? ENEMY_TEMPLATES.tutor_wen.patterns.length : 0);
+  const [trainingPatternIdx, setTrainingPatternIdx] = useState(
+    finalPreview ? ENEMY_TEMPLATES.cheonma.patterns.length + (ENEMY_TEMPLATES.cheonma.phase2Patterns?.length ?? 0)
+    : deepPreview ? ENEMY_TEMPLATES.tutor_wen.patterns.length : 0);
   const [trainingArtId, setTrainingArtId] = useState<MartialArtId>(sectPreview ? 'cinder_fan' : 'basic_slash');
   const [trainingWeaponId, setTrainingWeaponId] = useState<EquipmentId>('iron_jian');
   const [trainingParryBonus, setTrainingParryBonus] = useState(false);
   const [trainingBiome, setTrainingBiome] = useState<ArenaBiomeId>(
-    deepPreview ? 'drowned' : sectPreview || courtPreview ? 'vermilion' : bellPreview ? 'hollow_bell' : arenaPreview ? 'tidefall' : 'bamboo_mist',
+    finalPreview ? 'eclipse' : deepPreview ? 'drowned' : sectPreview || courtPreview ? 'vermilion' : bellPreview ? 'hollow_bell' : arenaPreview ? 'tidefall' : 'bamboo_mist',
   );
   const [trainingStats, setTrainingStats] = useState<TrainingStats>(INITIAL_TRAINING_STATS);
   const [trainingQte, setTrainingQte] = useState<ActiveQTEState | null>(null);
@@ -489,9 +493,9 @@ export default function App() {
     const eng = engineRef.current;
     if (!eng) return;
 
-    const setBiome = (id: ArenaBiomeId, phase2 = false) => {
+    const setBiome = (id: ArenaBiomeId, phase2 = false, sky = 1) => {
       soundEngine.setBiomeAmbient(id, phase2);
-      eng.setArenaBiome(id, phase2, screen === 'combat' && mapState.bell === 'broken');
+      eng.setArenaBiome(id, phase2, screen === 'combat' && mapState.bell === 'broken', sky);
     };
     eng.titleCovered = screen === 'title';
     if (screen === 'title' || screen === 'summary') {
@@ -500,11 +504,11 @@ export default function App() {
       soundEngine.setBattleMood('calm');
     } else if (screen === 'training') {
       const trainingTemplate = ENEMY_TEMPLATES[trainingEnemyId];
-      const transformed = hasForm(trainingEnemyId) &&
-        (trainingReaction?.active ? trainingTemplate.phase2Patterns?.some(p => p.name === trainingReaction.attackName)
-          : trainingPatternIdx >= trainingTemplate.patterns.length);
-      setBiome(trainingBiome, !!transformed);
-      eng.syncEnemyVisual('training_dummy', { alive:true, staggered:false, phase2:!!transformed, statuses:[] });
+      const drillPhase = practicePhase(trainingTemplate,
+        trainingReaction?.attackName ?? practicePatterns(trainingTemplate)[trainingPatternIdx]?.name);
+      const transformed = (trainingEnemyId === 'cheonma' || hasForm(trainingEnemyId)) && drillPhase >= 2;
+      setBiome(trainingBiome, transformed, trainingEnemyId === 'cheonma' ? drillPhase : 1);
+      eng.syncEnemyVisual('training_dummy', { alive:true, staggered:false, phase2:transformed, phase3: drillPhase===3, statuses:[] });
       eng.setCameraMode(trainingReaction ? 'combat_enemy' : 'combat_player', 'training_dummy');
       soundEngine.setBattleMood('calm');
     } else if (screen === 'combat') {
@@ -516,8 +520,8 @@ export default function App() {
         mapState.totalLayers,
         mapState.chapter,
       );
-      const hasBossPhase2 = enemies.some((e) => e.alive && e.phase === 2);
-      setBiome(biome.id, hasBossPhase2 || combatPhase === 'boss_phase2');
+      const hasBossPhase2 = enemies.some((e) => e.alive && e.phase >= 2);
+      setBiome(biome.id, hasBossPhase2 || combatPhase === 'boss_phase2', enemies.find(e=>e.archetypeId==='cheonma')?.phase);
 
       if (combatPhase === 'boss_phase2') {
         eng.setCameraMode('combat_boss_phase2');
@@ -579,7 +583,8 @@ export default function App() {
       eng.syncEnemyVisual(f.uid, {
         alive: f.alive,
         staggered: f.staggeredTurns > 0,
-        phase2: f.phase === 2,
+        phase2: f.phase >= 2,
+        phase3: f.phase === 3,
         chargeTurns: f.chargeTurns,
         counterStance: f.counterStance,
         statuses: f.statuses.map((s) => s.id),
@@ -635,6 +640,7 @@ export default function App() {
       seed: runSeedRef.current,
       ascension: runAscensionRef.current,
       outcome: 'victory',
+      ending: mapRef.current.chapter===5 ? endingFor(mapRef.current) : undefined,
       ferry: mapRef.current.ferry,
       bell: mapRef.current.bell, register: mapRef.current.register, thread: mapRef.current.thread,
       encountersCleared: updatedStats.encountersCleared,
@@ -659,14 +665,14 @@ export default function App() {
     const map = mapRef.current;
     if (!map.story || map.spoils) return;
     soundEngine.playUiClick();
-    if (map.story === 'ebb') {
+    if (map.story === 'epilogue') {
       finishChronicle(playerRef.current, statsRef.current);
       return;
     }
     if (map.story === 'manifest' || map.story === 'bell') soundEngine.playBell();
     const next = turnPage(map, second);
     const p = { ...playerRef.current };
-    if (map.story === 'manifest' || map.story === 'aftermath' || map.story === 'verdict') p.hp = p.maxHp;
+    if (map.story === 'manifest' || map.story === 'aftermath' || map.story === 'verdict' || map.story === 'ebb') p.hp = p.maxHp;
     if (map.story === 'orders') p.hp = Math.min(p.maxHp, p.hp + Math.ceil(0.45 * p.maxHp));
     playerRef.current = p;
     setPlayer(p);
@@ -854,6 +860,7 @@ export default function App() {
         announceForm(nextEnemy);
       } else if (
         nextEnemy.tier === 'boss' &&
+        nextEnemy.archetypeId !== 'cheonma' &&
         nextEnemy.phase === 1 &&
         nextEnemy.hp <= nextEnemy.maxHp * asc.bossPhase2Ratio
       ) {
@@ -990,7 +997,7 @@ export default function App() {
       const dmgPerHit = Math.max(
         8,
         Math.round(
-          activeEnemy.atk * pattern.damageMultiplier * (activeEnemy.phase === 2 ? 1.15 : 1.0) * enragedMult,
+          activeEnemy.atk * pattern.damageMultiplier * (activeEnemy.phase >= 2 ? 1.15 : 1.0) * enragedMult,
         ),
       );
       reactionSessionRef.current = {
@@ -1135,7 +1142,7 @@ export default function App() {
       if (pendingPhase2Ref.current) {
         pendingPhase2Ref.current = false;
         const p2Foes = nextFoes.map((e) =>
-          e.alive && e.tier === 'boss' && e.phase === 2
+          e.alive && e.tier === 'boss' && e.phase === 2 && e.archetypeId !== 'cheonma'
             ? { ...e, nextPatternId: e.archetypeId === 'tutor_wen' ? 'choir_roll' : e.archetypeId === 'magistrate_yan' ? 'yan_seal' : pickNextEnemyPattern(e).id }
             : e
         );
@@ -1184,13 +1191,13 @@ export default function App() {
           id,
           idx,
           `enemy_${idx}_${id}`,
-          node.layer + (mapRef.current.chapter === 4 ? 9 : mapRef.current.chapter === 3 ? 7 : mapRef.current.chapter === 2 ? 5 : 0),
+          node.layer + (mapRef.current.chapter === 5 ? 11 : mapRef.current.chapter === 4 ? 9 : mapRef.current.chapter === 3 ? 7 : mapRef.current.chapter === 2 ? 5 : 0),
           runAscensionRef.current,
         ),
       );
 
       const aid = openingAid(mapRef.current, node);
-      if (mapRef.current.chapter === 4 && node.type === 'boss') {
+      if ((mapRef.current.chapter ?? 0) >= 4 && node.type === 'boss') {
         foes.forEach(foe => {
           foe.cutThread = mapRef.current.thread === 'cut';
           foe.opening = mapRef.current.thread === 'carried';
@@ -1419,7 +1426,7 @@ export default function App() {
       }
 
       const newHp = afterWound(target, finalDamage);
-      if (target.archetypeId === 'tutor_wen' && target.phase === 1) finalDamage = target.hp - newHp;
+      if ((target.archetypeId === 'tutor_wen' && target.phase === 1) || (target.archetypeId === 'cheonma' && target.phase < 3)) finalDamage = target.hp - newHp;
       const stillAlive = newHp > 0;
 
       if (opts.lifestealPct && opts.lifestealPct > 0) {
@@ -1428,9 +1435,9 @@ export default function App() {
         spawnPopup('player', `+${drain} HP`, 'heal', 'Blood Drain');
       }
 
-      let nextPhase: 1 | 2 = target.phase;
+      let nextPhase: EnemyRuntime['phase'] = target.phase;
       if (
-        stillAlive && !hasForm(target.archetypeId) &&
+        stillAlive && target.archetypeId !== 'cheonma' && !hasForm(target.archetypeId) &&
         target.tier === 'boss' &&
         target.phase === 1 &&
         newHp <= target.maxHp * asc.bossPhase2Ratio
@@ -2767,9 +2774,7 @@ export default function App() {
     soundEngine.unlockAndStartAmbient();
     soundEngine.playTelegraphPing();
     const tpl = ENEMY_TEMPLATES[trainingEnemyIdRef.current];
-    const patterns = [...tpl.patterns, ...(tpl.phase2Patterns ?? [])].filter(
-      (p) => !p.chargeTurn && !p.grantsCounterStance,
-    );
+    const patterns = practicePatterns(tpl);
     const pat = patterns[(index ?? trainingPatternIdxRef.current) % Math.max(1, patterns.length)] ?? tpl.patterns[0];
     const weapon = EQUIPMENT[trainingWeaponRef.current];
     const expand =
@@ -3353,6 +3358,7 @@ export default function App() {
       {screen === 'summary' && (
         <RunSummaryScreen
           outcome={runOutcome}
+          ending={runOutcome === 'victory' && mapState.chapter === 5 ? endingFor(mapState) : undefined}
           thread={mapState.thread}
           register={mapState.register}
           player={player}

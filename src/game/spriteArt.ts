@@ -1,3 +1,4 @@
+import { drawSummit } from './skyArt';
 import { hasForm } from './drowned';
 import { drawUnfolding } from './drownedArt';
 import { cast, rad, type Fighter, type Armament, type samplePose } from './spriteMotion';
@@ -28,6 +29,7 @@ export function drawFighter(
   time: number,
   phase2: boolean,
   growth = phase2 ? 1 : 0,
+  sky = 0,
 ) {
   const { cloth, shade, sash, trim, hair, light } = cast[id];
   const saint = id === 'nameless_sword_saint',
@@ -171,7 +173,7 @@ export function drawFighter(
     strings: 36,
   }[w];
   c.lineCap = c.lineJoin = 'round';
-  if ((phase2 && !hasForm(id)) || sovereign || demon || saint || empress) {
+  if ((phase2 && id !== 'cheonma' && !hasForm(id)) || sovereign || demon || saint || empress) {
     aura(shoulder, 95, light, 0.32);
     local(shoulder, time * 13, () => {
       for (let i = 0; i < (phase2 ? 9 : 5); i++)
@@ -183,6 +185,7 @@ export function drawFighter(
     });
   }
   const reach = Math.max(0, Math.min(1,(p.handX - 36)/25));
+  drawSummit(c,id,head,time,growth,sky,reach,false);
   drawUnfolding(c,id,shoulder,time,growth,reach,false);
   function leg(foot: Point, near: boolean) {
     const top: Point = [hip[0] + (near ? 10 : -9), hip[1]];
@@ -461,7 +464,7 @@ export function drawFighter(
       }
     });
   }
-  leg(rear, false);
+  if (sky < 0.93) leg(rear, false);
   const skirt = Math.min(1, Math.max(0.16, (-p.y - 14) / 86));
   local(
     hip,
@@ -484,7 +487,7 @@ export function drawFighter(
     1,
     skirt,
   );
-  leg(front, true);
+  if (sky < 0.93) leg(front, true);
   arm(palm, false);
   if (assassin) weapon(palm, -16 + 5 * flick);
   glove(palm, -12, !assassin && w !== 'qiang' && w !== 'staff');
@@ -795,6 +798,7 @@ export function drawFighter(
   }
   weapon(grip, p.blade);
   glove(grip, p.blade);
+  drawSummit(c,id,head,time,growth,sky,reach,true);
   if (p.glow > 0) aura(grip, 27, light, p.glow * 0.65);
   return { base: polar(grip, w === 'qiang' ? 98 : 12, p.blade), tip: polar(grip, bladeLength, p.blade) };
 }

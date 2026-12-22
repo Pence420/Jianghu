@@ -103,13 +103,46 @@ export function drownedRegister(old: RunMapState): RunMapState {
   ]);
 }
 
-function buildChapter(old: RunMapState, chapter: 2 | 3 | 4, layers: Stop[][]): RunMapState {
+export function lastHeaven(old: RunMapState): RunMapState {
+  const rescued = old.ferry === 'freed';
+  return buildChapter(old, 5, [
+    [
+      ['White Road', 'combat', 'bone_pilgrim'],
+      ['Silk Nest', 'combat', 'veil_sister', 'salt_cutthroat'],
+    ],
+    [rescued ? ['Ferry Camp', 'meditation'] : ['Imperial Cache', 'treasure'], ['Ash Market', 'merchant']],
+    [
+      ['Glass Gate', 'elite', 'mirror_abbess'],
+      ['Pilgrim Line', 'combat', 'bone_pilgrim', 'tide_acolyte'],
+    ],
+    [
+      ['Shrine', 'meditation'],
+      ['Old Bones', 'treasure'],
+    ],
+    [
+      old.register === 'public'
+        ? ['Witnesses', 'combat', 'bone_pilgrim', 'silk_witness']
+        : ['No Names', 'combat', 'bone_pilgrim', 'ink_oracle'],
+      ['Black Mirror', 'elite', 'mirror_abbess', 'veil_sister'],
+    ],
+    [
+      ['Last Fire', 'meditation'],
+      ['Last Coin', 'merchant'],
+    ],
+    [['Cheonma', 'boss', 'cheonma']],
+  ]);
+}
+
+function buildChapter(old: RunMapState, chapter: 2 | 3 | 4 | 5, layers: Stop[][]): RunMapState {
   // Swap lanes, never the contents of the route promised by the ferry decision.
   layers.forEach((row, i) => {
     if ((old.seed >> i) & 1) row.reverse();
   });
   const id = (layer: number, index: number) =>
-    (chapter === 2 ? 'bell_' : chapter === 3 ? 'court_' : 'deep_') + layer + '_' + index;
+    (chapter === 2 ? 'bell_' : chapter === 3 ? 'court_' : chapter === 4 ? 'deep_' : 'sky_') +
+    layer +
+    '_' +
+    index;
   const nodes = layers.flatMap((row, layer) =>
     row.map(([label, type, ...encounterEnemyIds], index) => ({
       id: id(layer, index),
@@ -127,8 +160,9 @@ function buildChapter(old: RunMapState, chapter: 2 | 3 | 4, layers: Stop[][]): R
   return {
     seed: old.seed,
     chapter,
-    story: chapter === 2 ? 'ward' : chapter === 3 ? 'arraignment' : 'descent',
-    ...(chapter === 4 ? { register: old.register } : {}),
+    story: chapter === 2 ? 'ward' : chapter === 3 ? 'arraignment' : chapter === 4 ? 'descent' : 'summit',
+    ...(chapter >= 4 ? { register: old.register } : {}),
+    ...(chapter === 5 ? { thread: old.thread } : {}),
     ...(old.bell ? { bell: old.bell } : {}),
     ferry: old.ferry,
     dryOffers: old.dryOffers ?? 0,
@@ -140,6 +174,7 @@ function buildChapter(old: RunMapState, chapter: 2 | 3 | 4, layers: Stop[][]): R
 }
 
 export function storyAfter(map: RunMapState, layer: number) {
+  if (map.chapter === 5) return ({ 2: 'memory', 4: 'fourteenth', 6: 'epilogue' } as const)[layer];
   if (map.chapter === 4) return ({ 2: 'lesson', 4: 'thread', 6: 'ebb' } as const)[layer];
   if (map.chapter === 3) return ({ 2: 'testimony', 4: 'sentence', 6: 'verdict' } as const)[layer];
   if (map.chapter === 1) return ({ 5: 'ferry', 8: 'orders', 9: 'manifest' } as const)[layer];
@@ -149,6 +184,8 @@ export function storyAfter(map: RunMapState, layer: number) {
 export function turnPage(map: RunMapState, alternative = false): RunMapState {
   const next = { ...map, story: undefined };
   switch (map.story) {
+    case 'ebb':
+      return lastHeaven(map);
     case 'verdict':
       return drownedRegister(map);
     case 'thread':
@@ -283,21 +320,23 @@ export function chapterLoot(
     );
     const pool = node.type === 'elite' || common.length < 2 ? available : common;
     const school: ScrollId[] =
-      map.chapter === 4
-        ? ['hollow_gong', 'cinder_fan', 'moon_pin', 'reed_hook']
-        : map.chapter === 3
-          ? ['shadow_blade', 'blood_moon_flurry', 'venom_mist_palm', 'hollow_gong']
-          : map.chapter === 2
-            ? ['heavenly_gale_thrust', 'solstice_thunder_arc', 'thunder_palm', 'moon_pin', 'cinder_fan']
-            : node.layer === 6
-              ? ['flowing_water', 'jade_frost_needle']
-              : [
-                  'crescent_sword_qi',
-                  'crimson_lotus',
-                  'iron_mountain_shoulder',
-                  'shadow_blade',
-                  'reed_hook',
-                ];
+      map.chapter === 5
+        ? ['flowing_water', 'blood_moon_flurry', 'hollow_gong', 'jade_frost_needle', 'thunder_palm']
+        : map.chapter === 4
+          ? ['hollow_gong', 'cinder_fan', 'moon_pin', 'reed_hook']
+          : map.chapter === 3
+            ? ['shadow_blade', 'blood_moon_flurry', 'venom_mist_palm', 'hollow_gong']
+            : map.chapter === 2
+              ? ['heavenly_gale_thrust', 'solstice_thunder_arc', 'thunder_palm', 'moon_pin', 'cinder_fan']
+              : node.layer === 6
+                ? ['flowing_water', 'jade_frost_needle']
+                : [
+                    'crescent_sword_qi',
+                    'crimson_lotus',
+                    'iron_mountain_shoulder',
+                    'shadow_blade',
+                    'reed_hook',
+                  ];
     const first = pool.find((id) => school.includes(id)) ?? pool[0];
     if (first) draft.push(first);
     const second =
@@ -322,6 +361,14 @@ export function chapterLoot(
 
 // Only the active chapter may apply its opening bonuses.
 export function openingAid(map: RunMapState, node: RunMapNode) {
+  if (map.chapter === 5) {
+    const boss = node.type === 'boss';
+    return {
+      qi: (map.bell === 'entrusted' ? 2 : 0) + (boss && map.thread === 'carried' ? 2 : 0),
+      shield: (map.ferry === 'freed' ? 10 : 0) + (boss && map.register === 'erased' ? 30 : 0),
+      exposedSeal: boss && map.register === 'public',
+    };
+  }
   if (map.chapter === 4) {
     const boss = node.type === 'boss';
     return {

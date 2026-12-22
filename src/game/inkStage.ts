@@ -12,6 +12,7 @@ const colors = {
   bamboo_mist: ['#092734', '#568a81', '#ffdda2', '#163e44', '#122f31', '#cf4332'],
   amber_shrine: ['#532e48', '#df8961', '#ffe9aa', '#773e48', '#3f2537', '#ffad39'],
   crimson_pavilion: ['#250f28', '#aa4054', '#ffab74', '#511d33', '#2e152a', '#db2848'],
+  eclipse: ['#0f0816', '#dc4a31', '#ffedb1', '#562035', '#250f20', '#f62626'],
   drowned: ['#080e21', '#317c83', '#9effe7', '#162b42', '#0d1d33', '#c54b75'],
   vermilion: ['#130f25', '#c34a50', '#ffcd7c', '#56223c', '#361527', '#ab1f32'],
   hollow_bell: ['#221728', '#c67d6c', '#ffe2b1', '#643449', '#301e31', '#c52222'],
@@ -19,7 +20,13 @@ const colors = {
   silver_moon: ['#101b3c', '#5975a3', '#e2fbff', '#243760', '#172645', '#dfa2bd'],
 };
 
-function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId, brokenBell: boolean) {
+function paint(
+  canvas: HTMLCanvasElement,
+  layer: number,
+  biome: ArenaBiomeId,
+  brokenBell: boolean,
+  skyPhase = 1,
+) {
   const c = canvas.getContext('2d')!;
   const [night, haze, light, peak, base, red] = colors[biome];
   let seed = 551 + layer;
@@ -122,6 +129,110 @@ function paint(canvas: HTMLCanvasElement, layer: number, biome: ArenaBiomeId, br
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.save();
   c.scale(canvas.width / 2048, canvas.height / 1080);
+  if (biome === 'eclipse' && layer < 3) {
+    if (layer === 0) {
+      rect(
+        0,
+        0,
+        2048,
+        1080,
+        grad(0, 720, night, '#4c142f', skyPhase === 3 ? '#ff211b' : '#b63633', '#ffb353', peak),
+      );
+      glow(1024, 326, 545, '#ff4717db');
+      for (let i = 0; i < 910; i++) oval(r(0, 2048), r(0, 650), r(0.25, 2), r(0.3, 1.8), light + 'b5');
+      c.save();
+      c.translate(1024, 320);
+      for (let i = 0; i < 460; i++) {
+        c.rotate(2.39996);
+        oval(0, -182, r(0.31, 2.7), r(28, 246), light + '27');
+      }
+      for (let i = 0; i < 10; i++) {
+        c.rotate(0.125);
+        c.strokeStyle = light + '6b';
+        c.lineWidth = i === 0 ? 3 : 1;
+        c.beginPath();
+        c.ellipse(0, 0, 220 + i * 9, 166 + i * 5, 0.48, 0, Math.PI * 2);
+        c.stroke();
+      }
+      glow(0, 0, 289, '#ffeb97ff');
+      for (let i = 0; i < 40; i++) {
+        const x = r(-142, 142),
+          y = Math.sqrt(142 ** 2 - x ** 2);
+        rect(x, y, r(1, 4), r(39, 301), '#730e23aa');
+      }
+      oval(0, 0, 153, 153, '#ff9336');
+      oval(0, 0, 148, 148, light);
+      oval(0, -3, 144, 144, '#090615');
+      if (skyPhase === 3) {
+        for (let j = 0; j < 3; j++) {
+          for (let i = 0; i < 42; i++) {
+            c.rotate(Math.PI / 21);
+            shape('M-12 -144L11 -143Q-7 -131 2 -96Z', j === 0 ? light : haze);
+          }
+          c.scale(0.69, 0.69);
+          c.rotate(0.27);
+        }
+        glow(0, 0, 234, '#ff1919ce');
+        oval(0, 0, 65, 112, red);
+        oval(0, 0, 16, 92, night);
+      }
+      c.restore();
+      for (let j = 0; j < 2; j++)
+        for (let i = 0; i < 16; i++) {
+          let h = r(110, 370) * (0.27 + Math.abs(8 - i) * 0.15);
+          ridge(i * 139, 667, r(180, 427), h, grad(270, 664, j ? base : peak, j ? '#872330' : '#cc4538'));
+          pagoda(i * 139, 632 - h * 0.45, r(0.22, 0.57), peak);
+        }
+      for (let i = 0; i < 106; i++)
+        oval(r(0, 2048), r(410, 657), r(62, 370), r(1, 8), light + '16', -0.034);
+      rect(0, 581, 2048, 101, grad(581, 681, '#ff340300', '#ff773f', base));
+    } else if (layer === 1) {
+      for (const side of [-1, 1]) {
+        c.save();
+        if (side < 0) {
+          c.translate(2048, 0);
+          c.scale(-1, 1);
+        }
+        ridge(120, 700, 663, 480, night);
+        pagoda(313, 604, 1.19, base);
+        pagoda(153, 467, 1.33, night);
+        if (skyPhase >= 2)
+          for (let j = 0; j < 5; j++) {
+            c.save();
+            c.translate(j * 117, 0);
+            c.scale(1 - j * 0.1, 1);
+            shape('M-231 704Q-76 194 606 91Q-30 277 7 704Z', night);
+            shape('M-183 668Q-8 195 606 91Q4 247 -183 668Z', j % 2 ? light : haze);
+            shape('M11 704Q-9 324 365 189Q8 371 35 704Z', base);
+            c.restore();
+          }
+        if (skyPhase === 3) {
+          for (let j = 0; j < 15; j++) {
+            c.save();
+            c.translate(22 + j * 69, 16 + 114 * Math.sin(j * 0.22));
+            c.rotate(-0.24);
+            c.scale(1, r(0.48, 1.6));
+            shape('M-47 -58L47 -91Q18 65 49 154Q-12 133 -47 -58Z', '#ffae65');
+            shape('M-47 -58L19 -90Q-3 75 49 154Q-12 133 -47 -58Z', peak);
+            c.restore();
+          }
+          shape('M0 0H1025V135Q639 219 0 110Z', night);
+        }
+        c.restore();
+      }
+    } else {
+      rect(0, 655, 2048, 425, grad(655, 960, '#721429', '#2f1324', '#0d0917'));
+      for (let i = 0; i < 920; i++) {
+        const y = r(657, 994),
+          x = r(0, 2048);
+        oval(x, y, r(2, 124), r(0.4, 3.1), Math.abs(x - 1024) < r(18, 314) ? light + '75' : night + '6b');
+      }
+      for (let i = 0; i < 13; i++) rect(0, 654 + 2 ** (i * 0.76), 2048, 1.7, night);
+      for (let i = -9; i <= 9; i++) shape('M' + (1024 + i * 154) + ' 656l' + i * 191 + ' 424', night, 2);
+    }
+    c.restore();
+    return;
+  }
   if (biome === 'drowned' && layer < 3) {
     if (layer === 0) {
       rect(0, 0, 2048, 1080, grad(0, 720, '#040616', '#131339', '#205064', '#49b7ad', '#121930'));
@@ -675,6 +786,7 @@ export class InkStage extends THREE.Group {
   }
   private biome?: ArenaBiomeId;
   private brokenBell = false;
+  private skyPhase = 1;
   private readonly motes = new THREE.InstancedMesh(
     new THREE.OctahedronGeometry(1),
     new THREE.MeshBasicMaterial({ color: 0xffcf76, toneMapped: false, fog: false }),
@@ -756,12 +868,14 @@ export class InkStage extends THREE.Group {
     inspectZ?: number,
     follow = 0,
     brokenBell = false,
+    skyPhase = 1,
   ) {
-    if (this.biome !== biome || brokenBell !== this.brokenBell) {
+    if (this.biome !== biome || brokenBell !== this.brokenBell || this.skyPhase !== skyPhase) {
+      this.skyPhase = skyPhase;
       this.brokenBell = brokenBell;
       this.biome = biome;
       this.sheets.forEach(({ material }, i) => {
-        paint(material.map!.image as HTMLCanvasElement, i, biome, brokenBell);
+        paint(material.map!.image as HTMLCanvasElement, i, biome, brokenBell, skyPhase);
         material.map!.needsUpdate = true;
       });
     }

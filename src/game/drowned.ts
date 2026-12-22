@@ -1,3 +1,4 @@
+import { shedHeaven, finalVoice } from './lastHeaven';
 import { move } from './tidefall';
 import type { DamageType, EnemyAttackPattern, EnemyRuntime, EnemyTemplate } from './types';
 
@@ -329,11 +330,17 @@ export function hasForm(id: string): id is keyof typeof forms {
 // Regular foes can be finished before they shed. Wen retains one third of
 // his life on a huge hit, so a burst build still earns a shorter second act.
 export function afterWound(foe: EnemyRuntime, damage: number) {
+  if (foe.archetypeId==='cheonma') {
+    // Let burst damage carry past each threshold, never past a whole form.
+    const reserve = Math.ceil(foe.maxHp * (foe.phase===1 ? .50 : foe.phase===2 ? .2 : 0));
+    return Math.max(Math.min(reserve,foe.hp),foe.hp-damage);
+  }
   const floor = foe.archetypeId === 'tutor_wen' && foe.phase === 1 ? Math.ceil(foe.maxHp / 3) : 0;
   return Math.max(Math.min(floor, foe.hp), foe.hp - damage);
 }
 
 export function unfold(foe: EnemyRuntime, bossRatio: number) {
+  if(foe.archetypeId==='cheonma')return shedHeaven(foe);
   const id = foe.archetypeId;
   if (
     !hasForm(id) ||
@@ -352,6 +359,7 @@ export function unfold(foe: EnemyRuntime, bossRatio: number) {
 }
 
 export function echoPattern(foe: EnemyRuntime, pat: EnemyAttackPattern): EnemyAttackPattern {
+  if (foe.archetypeId==='cheonma') return finalVoice(foe,pat);
   if (pat.id === 'choir_roll') {
     const hits = foe.cutThread ? 2 : 4;
     return {

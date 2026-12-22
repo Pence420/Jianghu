@@ -489,6 +489,9 @@ export type EnemyArchetypeId =
   | 'tide_acolyte'
   | 'veil_sister'
   | 'oath_diver'
+  | 'bone_pilgrim'
+  | 'mirror_abbess'
+  | 'cheonma'
   | 'tutor_wen'
   | 'magistrate_yan'
   | 'crimson_empress';
@@ -543,6 +546,7 @@ export interface EnemyTemplate {
   description: string;
   patterns: EnemyAttackPattern[];
   phase2Patterns?: EnemyAttackPattern[];
+  phase3Patterns?: EnemyAttackPattern[];
 }
 
 export interface EnemyRuntime {
@@ -564,7 +568,7 @@ export interface EnemyRuntime {
   atk: number;
   def: number;
   spd: number;
-  phase: 1 | 2;
+  phase: 1 | 2 | 3;
   alive: boolean;
   statuses: ActiveStatusEffect[];
   accentColor: string;
@@ -615,9 +619,13 @@ export type StoryPage =
   | 'descent'
   | 'lesson'
   | 'thread'
-  | 'ebb';
+  | 'ebb'
+  | 'summit'
+  | 'memory'
+  | 'fourteenth'
+  | 'epilogue';
 export interface RunMapState {
-  chapter?: 1 | 2 | 3 | 4;
+  chapter?: 1 | 2 | 3 | 4 | 5;
   thread?: 'cut' | 'carried';
   register?: 'public' | 'erased';
   story?: StoryPage;
@@ -802,6 +810,7 @@ export interface RunStats {
 export interface RunHistoryEntry {
   ferry?: RunMapState['ferry'];
   bell?: RunMapState['bell'];
+  ending?: import('./lastHeaven').EndingId;
   thread?: RunMapState['thread'];
   register?: RunMapState['register'];
   id: string;
@@ -820,6 +829,7 @@ export interface RunHistoryEntry {
 }
 
 export interface CodexState {
+  endings: import('./lastHeaven').EndingId[];
   martialArts: MartialArtId[];
   relics: RelicId[];
   equipment: EquipmentId[];

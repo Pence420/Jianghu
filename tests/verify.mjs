@@ -16,6 +16,7 @@ import {
 } from '../src/game/rogueliteEngine.ts';
 import { SkillEffects } from '../src/game/skillEffects.ts';
 
+import { summitEnemies, maForms, endings, endingFor, aftermath, practicePatterns, practicePhase } from '../src/game/lastHeaven.ts';
 import { drownedEnemies, afterWound, unfold, forms } from '../src/game/drowned.ts';
 import { riverEnemies, riverArts } from '../src/game/riverSects.ts';
 import { cast, samplePose, strikeBeats, timings } from '../src/game/spriteMotion.ts';
@@ -24,7 +25,7 @@ import { heroLane, lane, laneZ } from '../src/game/inkStage.ts';
 
 // The sheet renderer must cover every encounter and keep the original damage beat.
 assert.deepEqual(Object.keys(cast).sort(), ['player', ...Object.keys(ENEMY_TEMPLATES)].sort());
-assert.deepEqual(Object.keys(cast).filter(id=>!roster[id]).sort(),['abbot_shen','bell_keeper','court_bailiff','lantern_wraith','magistrate_yan','reed_lancer','reef_sentinel','silk_witness','tide_sovereign', ...Object.keys(riverEnemies), ...Object.keys(drownedEnemies)].sort());
+assert.deepEqual(Object.keys(cast).filter(id=>!roster[id]).sort(),['abbot_shen','bell_keeper','court_bailiff','lantern_wraith','magistrate_yan','reed_lancer','reef_sentinel','silk_witness','tide_sovereign', ...Object.keys(riverEnemies), ...Object.keys(drownedEnemies), ...Object.keys(summitEnemies)].sort());
 for (const art of Object.values(ALL_MARTIAL_ARTS)) {
   const beats = strikeBeats(art.animationClip);
   assert.equal(beats.length, art.hits, art.name);
@@ -457,7 +458,7 @@ for (const [id, {weapon}] of Object.entries(cast)) {
   } = await import('../src/game/rogueliteEngine.ts');
 
   for (const actor of Object.values(ENEMY_TEMPLATES)) {
-    const pool = [...actor.patterns, ...(actor.phase2Patterns ?? [])].filter(
+    const pool = [...actor.patterns, ...(actor.phase2Patterns ?? []), ...(actor.phase3Patterns ?? [])].filter(
       (p) => !p.chargeTurn && !p.grantsCounterStance,
     );
     const bout = drawBout(pool, () => 0);
@@ -634,6 +635,7 @@ for (const [id, {weapon}] of Object.entries(cast)) {
     loadSavedRun,
     pickNextEnemyPattern,
   } = await import('../src/game/rogueliteEngine.ts');
+  const discovered = new Set(), stories = new Set();
   for (let bits = 0; bits < 16; bits++) {
     const save = createNewRunSave(1 + bits * 37);
     const ferry = bits & 1 ? 'freed' : 'seized';
@@ -699,7 +701,68 @@ for (const [id, {weapon}] of Object.entries(cast)) {
       if (map.story && layer !== 6) map = turnPage(map, carried);
     }
     assert.equal(map.story, 'ebb');
+
+    map = turnPage(map);
+    assert.equal(map.chapter, 5);
+    assert.equal(map.story, 'summit');
+    assert.deepEqual([map.ferry, map.bell, map.register, map.thread], [ferry, bell, register, carried ? 'carried' : 'cut']);
+    assert.equal(getArenaBiomeForLayer(0,false,undefined,7,map.chapter).id, 'eclipse');
+    assert(map.nodes.some(n => n.label === (ferry === 'freed' ? 'Ferry Camp' : 'Imperial Cache')));
+    assert(map.nodes.some(n => n.label === (register === 'public' ? 'Witnesses' : 'No Names')));
+    for (let layer = 0; layer < 7; layer++) {
+      if (map.story) map = turnPage(map);
+      const stops = map.nodes.filter(n => n.layer === layer);
+      assert.equal(stops.length, layer === 6 ? 1 : 2);
+      assert.deepEqual(new Set(getReachableNodeIds(map)), new Set(stops.map(n => n.id)));
+      for (const stop of stops) for (const enemy of stop.encounterEnemyIds) assert(ENEMY_TEMPLATES[enemy]);
+      const node = stops[bits % stops.length];
+      map = {...map, currentNodeId: node.id, completedNodeIds: [...map.completedNodeIds, node.id], story: storyAfter(map, layer)};
+      assert.equal(map.story, {2: 'memory', 4: 'fourteenth', 6: 'epilogue'}[layer]);
+      globalThis.window = { localStorage: { getItem: () => JSON.stringify({ ...save, map }) } };
+      try {
+        assert.deepEqual(loadSavedRun().map, JSON.parse(JSON.stringify(map)));
+      } finally { delete globalThis.window; }
+      if (layer !== 6) continue;
+      assert.deepEqual(node.encounterEnemyIds, ['cheonma']);
+      const aid = openingAid(map,node);
+      assert.equal(aid.qi, (carried ? 2 : 0) + (bell === 'broken' ? 0 : 2));
+      assert.equal(aid.shield, (ferry === 'freed' ? 10 : 0) + (register === 'erased' ? 30 : 0));
+      const ma = {...buildEnemyRuntime('cheonma', 0, 'ma',17), exposedSeal: aid.exposedSeal,
+        cutThread: !carried, silencedBell: bell === 'broken'};
+      for (const phase of [2,3]) {
+        const limit = Math.floor(ma.maxHp * (phase === 2 ? .7 : .35));
+        const check = {...ma, hp: limit+1};
+        assert(!unfold(check,.5));
+        check.hp--;
+        assert(unfold(check,.5));
+        ma.hp = afterWound(ma, 100000);
+        assert.equal(ma.hp, Math.ceil(ma.maxHp * (phase === 2 ? .5 : .2)));
+        assert(unfold(ma, .5));
+        assert.equal(ma.phase, phase);
+        assert.deepEqual([ma.name, ma.weaknesses, ma.resistances], maForms[phase]);
+        assert(!unfold(ma,.5));
+        const first = getEnemyPatternById(ma, ma.nextPatternId);
+        const pool = summitEnemies.cheonma['phase'+phase+'Patterns'];
+        assert.equal(first.id, pool[0].id);
+        assert(pool.some(p => p.id === pickNextEnemyPattern(ma, () => 0).id));
+        if (phase === 2) assert.equal(first.hits, bell === 'broken' ? 3 : 4);
+        else {
+          assert.equal(first.hits, carried ? 5 : 3);
+          assert.equal(first.interruptible, register === 'public');
+          assert.equal(first.isUnparryable, register === 'erased');
+        }
+      }
+      assert.equal(afterWound(ma,100000),0);
+    }
+    discovered.add(endingFor(map));
+    stories.add(aftermath(map));
+    assert.equal(endingFor(map), ['court','ferry','court','ferry','teacher','teacher','teacher','teacher','host','host','twins','twins','host','spring','twins','twins'][bits]);
   }
+  assert.deepEqual(discovered, new Set(Object.keys(endings)));
+  assert.equal(stories.size,16);
+  assert.deepEqual(practicePatterns(summitEnemies.cheonma).map(p=>practicePhase(summitEnemies.cheonma,p.name)),
+    [1,1,1,2,2,2,3,3,3,3]);
+  console.log('Verified Chapter V, all 16 epilogues, six endings and three Cheonma forms.');
   for (const id of Object.keys(drownedEnemies)) {
     const foe = buildEnemyRuntime(id, 0, 'body');
     foe.opening = true;
@@ -719,4 +782,26 @@ for (const [id, {weapon}] of Object.entries(cast)) {
   console.log(
     'Verified Chapter IV across 16 decision paths, saved story pages, 4 mutations and the boss phase boundary.',
   );
+}
+
+{
+  const { createInitialMetaProgress, recordRunHistory, loadMetaProgress, addCodexDiscovery } =
+    await import('../src/game/rogueliteEngine.ts');
+  let stored;
+  globalThis.window = { localStorage: { setItem: (_, value) => { stored = value; }, getItem: () => stored } };
+  try {
+    let meta = createInitialMetaProgress();
+    for (const ending of [...Object.keys(endings), 'spring']) {
+      meta = recordRunHistory(meta, { outcome: 'victory', ascension: 0, ending }).nextMeta;
+    }
+    for (let i = 0; i < 31; i++) {
+      meta = recordRunHistory(meta, { outcome: 'defeat', ascension: 0 }).nextMeta;
+    }
+    addCodexDiscovery(meta, { enemy: 'bone_pilgrim' });
+    assert.equal(loadMetaProgress().history.length, 30);
+    assert.deepEqual(loadMetaProgress().codex.endings, Object.keys(endings));
+    stored = JSON.stringify({ history: [{ outcome: 'victory', ending: 'court' }] });
+    assert.deepEqual(loadMetaProgress().codex.endings, ['court']);
+    console.log('Verified ending collection across reload, duplicate victories and history rollover.');
+  } finally { delete globalThis.window; }
 }

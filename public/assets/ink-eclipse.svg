@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="wash" x2="0" y2="1">
+      <stop stop-color="#a92b20" stop-opacity=".6"/>
+      <stop offset=".36" stop-color="#ffb966" stop-opacity=".2"/>
+      <stop offset=".63" stop-color="#ffe5bc" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#64141f" stop-opacity=".75"/>
+    </linearGradient>
+    <radialGradient id="glare">
+      <stop stop-color="#ff4526"/>
+      <stop offset=".52" stop-color="#ff4a23" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#f23015" stop-opacity="0"/>
+    </radialGradient>
+    <path id="tooth" d="M-20-101L22-104Q5-53 20-23Q-15-57-20-101Z"/>
+    <g id="set">
+      <use href="#tooth"/><use href="#tooth" transform="rotate(22.5)"/>
+      <use href="#tooth" transform="rotate(45)"/><use href="#tooth" transform="rotate(67.5)"/>
+    </g>
+    <g id="jaw">
+      <use href="#set"/><use href="#set" transform="rotate(90)"/>
+      <use href="#set" transform="rotate(180)"/><use href="#set" transform="rotate(270)"/>
+    </g>
+    <g id="rib" fill="#391623">
+      <path d="M-18 941C10 641 205 654 311 457C271 644 37 742 74 941Z"/>
+      <path d="M58 927Q43 737 281 570Q77 750 87 917Z"/>
+      <path d="M45 905Q169 636 463 675Q264 650 162 931Z"/>
+      <path d="M116 934Q213 696 485 680Q225 732 202 934Z"/>
+      <path d="M155 930Q317 729 647 767Q397 745 317 913Z"/>
+      <path d="M246 981Q513 753 809 831Q587 782 460 927Z"/>
+    </g>
+  </defs>
+  <path fill="url(#wash)" d="M0 0H1600V900H0Z"/>
+  <g transform="translate(1330 110)">
+    <circle r="300" fill="url(#glare)"/>
+    <circle r="107" fill="#ffba68"/>
+    <circle r="101" fill="#a22421"/>
+    <use href="#jaw" fill="#22121c"/>
+    <use href="#jaw" transform="rotate(35) scale(.64)" fill="#501122"/>
+    <ellipse rx="16" ry="44" fill="#ffac49"/>
+    <ellipse rx="5" ry="37" fill="#210912"/>
+    <g stroke="#541123" fill="none">
+      <ellipse rx="136" ry="124"/>
+      <ellipse rx="173" ry="135" transform="rotate(-25)"/>
+      <path d="M-56 80V154M-52 86V120M-24 90V188M9 100V162M62 76V146M66 72V102"/>
+    </g>
+  </g>
+  <use href="#rib" opacity=".88"/>
+  <use href="#rib" transform="translate(1600 0) scale(-1 1)" opacity=".88"/>
+</svg>

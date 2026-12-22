@@ -87,6 +87,10 @@ const BIOME_PALETTES: Record<ArenaBiomeId, BiomePalette> = {
     lanternInt: 3.3,
     enrage: 0.45,
   },
+  eclipse: {
+    bg:0x180812,fogDensity:.019,hemiSky:0xff903f,hemiGround:0x280918,hemiInt:.8,
+    keyColor:0xffc27e,keyInt:1.3,rimColor:0xe72241,rimInt:2.1,lanternColor:0xff7051,lanternInt:2.9,enrage:.23,
+  },
   drowned: {
     bg:0x070e21,fogDensity:0.024,hemiSky:0x50dcc7,hemiGround:0x0d0820,hemiInt:0.85,
     keyColor:0x8df6dd,keyInt:1.4,rimColor:0xba4194,rimInt:1.9,lanternColor:0x72ffe3,lanternInt:2.8,enrage:0.12,
@@ -232,6 +236,7 @@ interface ActorMotionState {
   alive: boolean;
   staggered: boolean;
   phase2: boolean;
+  phase3?: boolean;
   shield: number;
   flowingWater: boolean;
   chargeTurns: number;
@@ -345,6 +350,7 @@ export class SceneEngine {
   private fastMode = false;
   private animationSpeed: AnimationSpeed = 1;
   private brokenBell = false;
+  private skyPhase = 1;
   private activeBiome: ArenaBiomeId = 'bamboo_mist';
   private biomePhase2Override = false;
   private tmpColor = new THREE.Color();
@@ -872,7 +878,8 @@ export class SceneEngine {
     }
   }
 
-  public setArenaBiome(biome: ArenaBiomeId, phase2Enrage = false, brokenBell = false) {
+  public setArenaBiome(biome: ArenaBiomeId, phase2Enrage = false, brokenBell = false, skyPhase=1) {
+    this.skyPhase=skyPhase;
     this.brokenBell = brokenBell;
     this.activeBiome = biome;
     this.biomePhase2Override = phase2Enrage;
@@ -973,6 +980,7 @@ export class SceneEngine {
       alive: boolean;
       staggered: boolean;
       phase2: boolean;
+      phase3?: boolean;
       chargeTurns?: number;
       counterStance?: boolean;
       statuses: StatusEffectId[];
@@ -989,6 +997,7 @@ export class SceneEngine {
     m.alive = state.alive;
     m.staggered = state.staggered;
     m.phase2 = state.phase2;
+    m.phase3 = state.phase3;
     m.chargeTurns = state.chargeTurns ?? 0;
     m.counterStance = state.counterStance ?? false;
     m.statuses = state.statuses;
@@ -1233,6 +1242,9 @@ export class SceneEngine {
     }
     if (t >= 1) {
       const motif =
+        rig.archetype === 'cheonma' ? (motion.phase3 ? 'devour' : motion.phase2 ? 'abyss' : 'blood_moon_flurry') :
+        rig.archetype === 'mirror_abbess' ? 'silk' :
+        rig.archetype === 'bone_pilgrim' ? 'toll' :
         rig.archetype === 'tutor_wen' && motion.phase2 ? 'abyss' :
         rig.archetype === 'tutor_wen' ? 'warrant' :
         rig.archetype === 'tide_acolyte' ? 'trident' :
@@ -1605,6 +1617,7 @@ export class SceneEngine {
             : undefined,
         follow,
         this.brokenBell,
+        this.skyPhase,
       );
     } else this.world.update(this.elapsed, dt);
     this.skills.tick(dt);

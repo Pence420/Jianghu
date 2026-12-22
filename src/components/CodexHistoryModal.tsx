@@ -1,3 +1,4 @@
+import { endings, type EndingId } from '../game/lastHeaven';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -70,6 +71,13 @@ const shelves = [
     'Encounter a status effect in battle to learn how it works.',
   ],
   [
+    'endings',
+    'Endings',
+    Trophy,
+    Object.keys(endings).length,
+    'Defeat Cheonma to write the last page of your expedition.',
+  ],
+  [
     'history',
     'Run History',
     History,
@@ -83,6 +91,9 @@ function Chronicle({ run }: { run: RunHistoryEntry }) {
   const decisions = [
     run.ferry && (run.ferry === 'freed' ? 'Ferry freed' : 'Envoy seized'),
     run.bell && (run.bell === 'broken' ? 'Bell shattered' : 'Bell entrusted'),
+    run.ending &&
+      endings[run.ending] &&
+      'Ending ' + endings[run.ending].number + ' · ' + endings[run.ending].title,
     run.thread && (run.thread === 'cut' ? 'Thread severed' : 'Min carried home'),
     run.register && (run.register === 'public' ? 'Names published' : 'Names erased'),
   ].filter(Boolean);
@@ -179,6 +190,28 @@ export const CodexHistoryModal: React.FC<CodexHistoryModalProps> = ({ meta, onCl
                     {total > 0 && ' of ' + total + ' discovered'}
                   </small>
                 </div>
+                {key === 'endings' &&
+                  (Object.keys(endings) as EndingId[]).map((id) => {
+                    const unlocked = log.endings.includes(id);
+                    const tale = endings[id];
+                    return (
+                      <article key={id}>
+                        <span className="ending-stamp" data-locked={!unlocked} aria-hidden="true">
+                          {unlocked ? tale.seal : tale.number}
+                        </span>
+                        <div>
+                          <small>Ending {tale.number}</small>
+                          <h3>{unlocked ? tale.title : 'Sealed'}</h3>
+                          {unlocked && (
+                            <>
+                              <em>{tale.line}</em>
+                              <p>{tale.text}</p>
+                            </>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
                 {key === 'history' && meta.history.map((run) => <Chronicle key={run.id} run={run} />)}
                 {key === 'enemies' &&
                   log.enemies.map((id) => {

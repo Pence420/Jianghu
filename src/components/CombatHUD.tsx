@@ -346,7 +346,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 aria-label={t.name}
                 aria-current={idx === 0 ? 'step' : undefined}
               >
-                <FighterPortrait id={foe?.archetypeId ?? 'player'} phase2={foe?.phase === 2} />
+                <FighterPortrait id={foe?.archetypeId ?? 'player'} phase2={foe?.phase !== 1 && !!foe} phase3={foe?.phase===3} />
               </span>
             );
           })}
@@ -410,13 +410,13 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                     width: enemies.length === 1 ? '21vw' : enemies.length === 2 ? '16vw' : '13vw',
                   }}
                 >
-                  <FighterPortrait id={enemy.archetypeId} phase2={enemy.phase === 2} />
+                  <FighterPortrait id={enemy.archetypeId} phase2={enemy.phase >= 2} phase3={enemy.phase===3} />
                   <strong>{enemy.name}</strong>
                   <div className="plate-type">
                     {enemy.opening && enemy.alive
                       ? <span className="opening-seal" title={openingRule}>◆ Opening</span>
                       : enemy.tier}
-                    {enemy.phase === 2 ? ' · Phase II' : ''}
+                    {enemy.phase === 3 ? ' · Phase III' : enemy.phase === 2 ? ' · Phase II' : ''}
                   </div>
                   <div className="life-track">
                     <i style={{ width: hpPct + '%' }} />
@@ -720,11 +720,16 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         {combatPhase === 'boss_phase2' && (
           <div className="awakening pointer-events-auto relative border border-[#cbb06a] bg-[#090b10]/96 px-8 py-6 max-w-lg text-center shadow-[0_18px_50px_rgba(0,0,0,0.8)]">
             <CornerOrnaments tone="brass" size={14} />
-            <div className="text-xs tracking-[0.2em] text-[#c94954] mb-1">Phase II Awakening</div>
-            <h3 className="font-display text-3xl font-bold text-[#f2ece1]">{boss?.name} · Phase II</h3>
+            <div className="text-xs tracking-[0.2em] text-[#c94954] mb-1">Phase {boss?.phase===3?'III':'II'} Awakening</div>
+            <h3 className="font-display text-3xl font-bold text-[#f2ece1]">{boss?.name} · Phase {boss?.phase===3?'III':'II'}</h3>
             <HairlineDivider tone="brass" className="my-3" />
             <p className="text-sm text-[#c4bcb0]">
-              {boss?.archetypeId === 'tutor_wen'
+              {boss?.archetypeId === 'cheonma'
+                ? boss.phase===3 ? 'You are standing inside the sky. Weak to Qi and Frost. ' +
+                  (boss.cutThread?'Three voices. ':'Five voices. ') + (boss.exposedSeal?'Parry to silence them.':'Dodge every voice.')
+                  : 'The mountain opens along your old sword cuts. Weak to Fire and Pierce. ' +
+                    (boss.silencedBell?'Three pulses. The bell is broken.':'Four pulses. Wait for the echo.')
+                : boss?.archetypeId === 'tutor_wen'
                 ? 'Wen splits along the spine. Thirteen mouths sing with your voice. Weak to Fire and Qi. ' +
                   (boss.cutThread ? 'Two voices remain. ' : 'Four voices remain. ') +
                   (boss.exposedSeal ? 'Parry to silence them.' : 'Dodge each voice.')
@@ -741,7 +746,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               onClick={onContinuePhase2}
               className="mt-5 border border-[#cbb06a] bg-[#cbb06a] px-6 py-2.5 font-display text-lg font-bold text-[#0a0d12] hover:bg-[#e5ca87] cursor-pointer"
             >
-              Face Phase II (Space)
+              Face Phase {boss?.phase===3?'III':'II'} (Space)
             </button>
           </div>
         )}

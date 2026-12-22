@@ -1,9 +1,11 @@
+import { aftermath, endings, endingFor } from '../game/lastHeaven';
 import type { RunMapState, StoryPage } from '../game/types';
 import './chapter.css';
 
 export function ChapterPage({ map, onTurn }: { map: RunMapState; onTurn: (second: boolean) => void }) {
   const free = map.ferry === 'freed',
     shattered = map.bell === 'broken';
+  const ending = endings[endingFor(map)];
   const pages: Record<StoryPage, [string, string, string, string, string?, string?, string?]> = {
     arrival: [
       'The missing class',
@@ -167,14 +169,60 @@ export function ChapterPage({ map, onTurn }: { map: RunMapState; onTurn: (second
       map.register === 'public'
         ? 'Across the valley, every witness speaks through the same mouth. “Cheonma.” The mountain opens an eyelid. I recognise the scar on it. I put it there yesterday, practising my first cut.'
         : 'The blank register fills with one name. Cheonma. My thirteen sword forms are the ribs of its new body. In the space where the heart should be, Wen has written my name.',
+      'Climb the mountain',
+      'Chapter V · Restore all HP. Take your techniques and your choices to the summit.',
+    ],
+    summit: [
+      'Heaven has teeth',
+      free
+        ? 'The children on the ferry have grown old overnight. Qiu’s daughters bind my ribs. Through the cloth I can feel them counting the wrong number of bones.'
+        : 'The envoy opens the last imperial cache. Inside are a thousand copies of my sword. Every one of them is warm. From the sealed gate far below I hear the scrape of oars.',
+      'Snow falls upward. A row of white peaks folds over the sun. When they lift again, the villages on the far side are gone. The pilgrims kneel and pick splinters of roof tile from the snow.',
+      'Enter the white road',
+      free
+        ? 'The ferry families grant 10 shield at the start of every fight.'
+        : 'The envoy opens a treasure route at the second stop.',
+    ],
+    memory: [
+      'The shape of a prayer',
+      shattered
+        ? 'I put a shard of bronze to my ear. Three heartbeats. Then a space the exact length of a fourth. Something is waiting for the bell to finish the prayer.'
+        : 'The bell tolls four times from inside the mountain. On the last note I feel my lungs fill with the breath of everyone Qiu saved.',
+      map.register === 'public'
+        ? 'The names we read in court travel up the pass from mouth to mouth. Each name makes the thing above me flinch. The families have followed us all this way.'
+        : 'I look for the names I washed away. The blank paper has hardened against my chest. No one in the valley will know when to answer the final roll call.',
+      'Cross the teeth',
+      shattered
+        ? 'Bronze Lungs loses its fourth pulse.'
+        : 'The bell grants 2 starting Qi. Watch for a fourth pulse.',
+    ],
+    fourteenth: [
+      'The pupil at the gate',
+      map.thread === 'carried'
+        ? 'Min slips his hand into mine. Across the courtyard, a man in my robes makes the same gesture. A hundred pale hands push through his sleeve, each holding a smaller hand.'
+        : 'I feel the little knot come loose. Across the courtyard a man kneels before thirteen empty desks. He is wearing my old teaching robes. Two of his voices are missing.',
+      '“You left before the last lesson,” he says. He turns my practice sword over. On the hilt, beneath my name, a child has carved CHEONMA. I finally remember which side of the desk I sat on.',
+      'Draw the first sword',
+      (map.thread === 'carried'
+        ? 'Start with an Opening and 2 extra Qi. Five voices. '
+        : 'Three voices. ') +
+        (map.register === 'public'
+          ? 'Parry to interrupt the final roll call.'
+          : 'Gain 30 shield. Dodge every voice.'),
+    ],
+    epilogue: [
+      ending.title,
+      aftermath(map),
+      ending.text,
       'Close the chronicle',
-      'End of Chapter IV · Record this expedition in Run History.',
+      'Ending ' + ending.number + ' / VI · Record this ending in Run History.',
     ],
   };
   const [title, line1, line2, primary, hint, secondary, hint2] = pages[map.story!];
   return (
     <main
       className="chapter-paper"
+      data-sky={map.chapter === 5}
       data-deep={map.chapter === 4}
       data-ward={map.chapter === 2}
       data-court={map.chapter === 3}
@@ -193,7 +241,30 @@ export function ChapterPage({ map, onTurn }: { map: RunMapState; onTurn: (second
           />
         ))}
         <g fill="#0d1c22">
-          {map.chapter === 4 ? (
+          {map.chapter === 5 ? (
+            <g>
+              <circle cx="395" cy="398" r="212" />
+              {Array.from({ length: 26 }, (_, i) => (
+                <g key={i} transform={'rotate(' + (360 * i) / 26 + ' 395 398)'}>
+                  <path d="M367 204Q265 96 340 42 Q311 126 419 199Z" />
+                  <path d="M378 206 Q372 242 399 283 L412 210Z" fill="currentColor" />
+                </g>
+              ))}
+              {map.story === 'epilogue' ? (
+                <text x="395" y="450" fill="currentColor" fontSize="144" textAnchor="middle">
+                  {ending.seal}
+                </text>
+              ) : (
+                <g fill="currentColor">
+                  <path d="M311 423L329 321 367 355 395 286 419 358 466 314 476 428 397 502Z" />
+                  <path
+                    fill="#0d1c22"
+                    d="M332 383L390 404 363 414Z M451 383L398 404 424 414Z M364 434L429 432 395 475Z"
+                  />
+                </g>
+              )}
+            </g>
+          ) : map.chapter === 4 ? (
             <g>
               {Array.from({ length: 13 }, (_, i) => (
                 <g key={i} transform={'rotate(' + (i * 360) / 13 + ' 395 390)'}>
@@ -259,13 +330,17 @@ export function ChapterPage({ map, onTurn }: { map: RunMapState; onTurn: (second
       <article>
         <small>
           卷{' '}
-          {map.chapter === 4
-            ? '四　 /　IV　 The Drowned Register'
-            : map.chapter === 3
-              ? '三　 /　III　 The Vermilion Court'
-              : map.chapter === 2
-                ? '二　 /　II　 The Hollow Bell'
-                : '一　 /　I　 Tidefall Harbor'}
+          {map.chapter === 5
+            ? map.story === 'epilogue'
+              ? '終　 /　Ending ' + ending.number + '　 ·　 VI'
+              : '五　 /　V　 Heaven Has Teeth'
+            : map.chapter === 4
+              ? '四　 /　IV　 The Drowned Register'
+              : map.chapter === 3
+                ? '三　 /　III　 The Vermilion Court'
+                : map.chapter === 2
+                  ? '二　 /　II　 The Hollow Bell'
+                  : '一　 /　I　 Tidefall Harbor'}
         </small>
         <h1>{title}</h1>
         <p>{line1}</p>

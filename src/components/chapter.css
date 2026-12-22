@@ -88,3 +88,8 @@
   background: radial-gradient(ellipse at 76% 48%, #265760, #15142d 52%, #060a12);
 }
 .chapter-paper[data-deep='true'] svg { filter: drop-shadow(0 0 28px #2ef7dc37); }
+.chapter-paper[data-sky='true'] {
+  --moon: #ff6751;
+  background: radial-gradient(ellipse at 76% 47%, #842436, #230f1c 48%, #09070b);
+}
+.chapter-paper[data-sky='true'] svg { filter: drop-shadow(0 0 27px #ff372737); }

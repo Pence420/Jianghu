@@ -198,3 +198,20 @@
     padding: 1em;
   }
 }
+.ink-archive .ending-stamp {
+  display: grid;
+  place-items: center;
+  width: 1.85em;
+  height: 1.85em;
+  flex: none;
+  font: 1.85em var(--font-display);
+  color: #ffae88;
+  border: 3px double currentColor;
+  background: #632118;
+  transform: rotate(-5deg);
+}
+.ink-archive .ending-stamp[data-locked='true'] {
+  background: transparent;
+  color: #a88e6c;
+  transform: none;
+}

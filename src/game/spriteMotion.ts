@@ -138,6 +138,31 @@ export const cast = {
     '#fffae8',
     '#fff176',
   ),
+  bone_pilgrim: costume(
+    'staff',
+    1.08,
+    13,
+    2.45,
+    '#ac7446',
+    '#482532',
+    '#952033',
+    '#f5d7a2',
+    '#251627',
+    '#ffd991',
+  ),
+  mirror_abbess: costume(
+    'fan',
+    1.09,
+    0,
+    2.79,
+    '#997cba',
+    '#3a244a',
+    '#631847',
+    '#ffdfab',
+    '#e1cdc8',
+    '#eeaaff',
+  ),
+  cheonma: costume('jian', 1.16, 1, 2.04, '#4b2131', '#140d1c', '#d21423', '#ffbb59', '#fff1df', '#ff3235'),
   tide_acolyte: costume(
     'qiang',
     1.07,
@@ -524,6 +549,34 @@ export function samplePose(
       blade: (weapon === 'fan' ? 13 : -34) + swing * 7,
       palmY: -54 + b * 5,
       palmX: 52,
+    });
+  if (id === 'bone_pilgrim')
+    Object.assign(p, {
+      lean: 23 + 4 * b,
+      handX: 47,
+      handY: -42 + 6 * b,
+      blade: -69 + 4 * swing,
+      palmY: -16,
+    });
+  if (id === 'mirror_abbess')
+    Object.assign(p, {
+      y: -91 + 5 * b,
+      handX: 38 + 5 * swing,
+      handY: -65 + 4 * b,
+      blade: -27 + 6 * b,
+      palmY: -46,
+      palmX: 54,
+    });
+  if (id === 'cheonma')
+    Object.assign(p, {
+      y: -97 + 4 * b,
+      lean: -4 + 3 * swing,
+      handX: 31 + 4 * swing,
+      handY: -18 + 5 * b,
+      blade: 35 + 6 * swing,
+      palmY: -64 + 6 * b,
+      palmX: 43,
+      wind: 32 + 12 * b,
     });
   if (id === 'tide_acolyte')
     Object.assign(p, { handX: 0, handY: -18 + 4 * b, blade: -14 + swing * 4, lean: 17 });
@@ -995,6 +1048,34 @@ export function samplePose(
         p.x -= 8 * trailing;
         p.lean -= 14 * trailing;
         p.blade -= 6 * trailing;
+      } else if (id === 'bone_pilgrim') {
+        blend(load, { x: -14, lean: -27, blade: -127, handY: -83 });
+        blend(lunge, { x: 24, lean: 43, blade: 21 - 27 * trailing, handX: 64, handY: -40, foot: 66 });
+      } else if (id === 'mirror_abbess') {
+        blend(load, { lean: -22, handY: -80, palmY: -33, blade: -82 });
+        blend(lunge, {
+          lean: 24,
+          handX: 63,
+          handY: -49,
+          blade: 34 - 60 * trailing,
+          palmY: -91,
+          wind: 52,
+          lift: 20,
+        });
+      } else if (id === 'cheonma') {
+        blend(load, { lean: -28, y: -111, blade: -115, handX: -19, handY: -84, palmY: -100, wind: 55 });
+        blend(lunge, {
+          lean: 34,
+          x: 20,
+          y: -74,
+          handX: 66,
+          handY: -41,
+          blade: -21 + 55 * trailing,
+          palmY: -16,
+          wind: 80,
+          glow: 1,
+          foot: 69,
+        });
       } else if (id === 'tide_acolyte') {
         blend(load, { x: -18, y: -56, handX: -33, handY: -14, blade: 21, lean: 15 });
         blend(lunge, { x: 26, lean: 47, handX: 62, handY: -28, blade: -12 + 24 * trailing, foot: 79 });

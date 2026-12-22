@@ -1,3 +1,4 @@
+import { maForms, practicePhase, practicePatterns } from '../game/lastHeaven';
 import { forms, hasForm } from '../game/drowned';
 import { drawBout } from '../game/defense';
 import { BeatMeter } from './BeatMeter';
@@ -87,6 +88,7 @@ const BIOME_OPTIONS: { id: ArenaBiomeId; label: string }[] = [
   { id: 'crimson_pavilion', label: 'Crimson' },
   { id: 'silver_moon', label: 'Silver Moon' },
   { id: 'hollow_bell', label: 'The Hollow Bell' },
+  { id: 'eclipse', label: 'Heaven Has Teeth' },
   { id: 'drowned', label: 'The Drowned Register' },
   { id: 'vermilion', label: 'The Vermilion Court' },
   { id: 'tidefall', label: 'Tidefall Harbor' },
@@ -127,11 +129,15 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
   const [panel, setPanel] = useState<'Skills' | 'Weapons' | 'Arena' | 'Defense' | null>(null);
   const [inspectedArt, setInspectedArt] = useState(selectedArtId);
   const tpl = ENEMY_TEMPLATES[selectedEnemyId];
-  const patterns = [...tpl.patterns, ...(tpl.phase2Patterns ?? [])].filter(
-    (p) => !p.chargeTurn && !p.grantsCounterStance,
-  );
+  const patterns = practicePatterns(tpl);
   const activePattern = patterns[selectedPatternIdx % Math.max(1, patterns.length)] ?? tpl.patterns[0];
-  const form = hasForm(selectedEnemyId) ? forms[selectedEnemyId] : null;
+  const phase = practicePhase(tpl, activePattern.name);
+  const finalBoss = selectedEnemyId === 'cheonma';
+  const form = finalBoss
+    ? maForms[phase === 3 ? 3 : 2]
+    : hasForm(selectedEnemyId)
+      ? forms[selectedEnemyId]
+      : null;
   const changed = !!form && selectedPatternIdx >= tpl.patterns.length;
   const activeArt = ALL_MARTIAL_ARTS[selectedArtId] ?? ALL_MARTIAL_ARTS.basic_slash;
   const activeWeapon = EQUIPMENT[selectedWeaponId];
@@ -141,13 +147,13 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
     sim = equipGear(acquireEquipment(sim, selectedWeaponId), selectedWeaponId);
     const foe = buildEnemyRuntime(selectedEnemyId, 0, 'sim_foe', 0, 0);
     if (changed && form) {
-      foe.phase = 2;
+      foe.phase = phase;
       foe.weaknesses = [...form[1]];
       foe.resistances = [...form[2]];
     }
     foe.opening = stats.opening;
     return computeDamagePreview(sim, activeArt, foe, { isFirstAttack: true });
-  }, [activeArt, selectedEnemyId, selectedWeaponId, stats.opening, changed, form]);
+  }, [activeArt, selectedEnemyId, selectedWeaponId, stats.opening, changed, form, phase]);
 
   const [bout, setBout] = useState<{ picks: number[]; round: number; start: TrainingStats } | null>(null);
   const [repeat, setRepeat] = useState<'attack' | 'defense' | 'bout'>('attack');
@@ -281,6 +287,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
         <DrillMarks
           enemy={selectedEnemyId}
           phase2={changed}
+          phase3={phase === 3}
           weapon={activeWeapon.name}
           name={changed && form ? form[0] : tpl.name}
           attack={activePattern.name + ' · ×' + activePattern.hits}
@@ -369,7 +376,7 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                   >
                     {patterns.map((pat, i) => (
                       <option key={pat.id + i} value={i}>
-                        {form && (i >= tpl.patterns.length ? 'II · ' : 'I · ')}
+                        {form && ['', 'I · ', 'II · ', 'III · '][practicePhase(tpl, pat.name)]}
                         {pat.name} ×{pat.hits}
                       </option>
                     ))}
@@ -380,11 +387,21 @@ export const TrainingArena: React.FC<TrainingArenaProps> = ({
                     type="button"
                     className="w-full border border-[#79dacc]"
                     onClick={() => {
-                      onChangePatternIdx(changed ? 0 : tpl.patterns.length);
+                      onChangePatternIdx(
+                        finalBoss && phase === 2
+                          ? tpl.patterns.length + (tpl.phase2Patterns?.length ?? 0)
+                          : changed
+                            ? 0
+                            : tpl.patterns.length,
+                      );
                       setPanel(null);
                     }}
                   >
-                    {changed ? 'Restore ' + tpl.name : 'Transform into ' + form[0]}
+                    {finalBoss && phase === 2
+                      ? 'Transform into ' + maForms[3][0]
+                      : changed
+                        ? 'Restore ' + tpl.name
+                        : 'Transform into ' + form[0]}
                   </button>
                 )}
                 {panel === 'Arena' ? (

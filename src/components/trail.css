@@ -505,3 +505,6 @@
 .ink-trail[data-chapter='4'] .trail-paper {
   background-image: url('/assets/ink-drowned.svg');
 }
+.ink-trail[data-chapter='5'] .trail-paper {
+  background-image: url('/assets/ink-eclipse.svg'), url('/assets/ink-trail.webp');
+}
