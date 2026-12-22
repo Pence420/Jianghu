@@ -228,9 +228,11 @@ export const offersScroll = (map: RunMapState, node: RunMapNode) =>
 
 export function campaignXp(map: RunMapState, node: RunMapNode | null, xp: number) {
   if (!map.chapter) return xp;
-  // Keep the last two breakthroughs in reach into the second chapter.
-  if (node?.type === 'boss') return map.chapter === 1 ? 34 : 0;
-  return Math.round(xp * (map.chapter === 1 ? 0.48 : 0.86));
+  // Keep the opening lesson at full pace. Groups and the two harbor bosses
+  // previously paid enough for most of a five-chapter build in Tidefall.
+  if (node?.type === 'boss') return map.chapter === 5 ? 0 : 12;
+  const rate = map.chapter === 1 ? (node?.layer === 0 ? 0.48 : 0.36) : 0.3;
+  return Math.round(xp * rate);
 }
 
 export function chapterLoot(

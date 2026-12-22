@@ -66,6 +66,9 @@ import {
   getGuardShieldAmount,
   getWeaponClassDef,
   getPlayerParryWindowBonus,
+  artPower,
+  settleWound,
+  strikeDamage,
   getPlayerPostureMultiplier,
   getPlayerResonanceBonusPct,
   getPlayerStartApBonus,
@@ -721,8 +724,8 @@ export default function App() {
   const advanceTurnOrderRef = useRef<(p: PlayerState, foes: EnemyRuntime[]) => void>(() => {});
 
   const startPlayerTurn = useCallback(
-    (p: PlayerState, foes: EnemyRuntime[]) => {
-      turnNumberRef.current += 1;
+    (p: PlayerState, foes: EnemyRuntime[], firstAction = false) => {
+      if (!firstAction) turnNumberRef.current += 1;
       statsRef.current = { ...statsRef.current, turnsTaken: statsRef.current.turnsTaken + 1 };
       setRunStats(statsRef.current);
 
@@ -816,6 +819,10 @@ export default function App() {
         const stRes = processStatusesAtTurnStart(nextEnemy.statuses);
         dotTotal = stRes.burnDamage + stRes.bleedDamage + stRes.poisonDamage;
         nextEnemy.hp = afterWound(nextEnemy, dotTotal);
+        statsRef.current = {
+          ...statsRef.current,
+          totalDamageDealt: statsRef.current.totalDamageDealt + attacker.hp - nextEnemy.hp,
+        };
         nextEnemy.statuses = stRes.nextStatuses;
         stEvents.push(...stRes.events);
       }
@@ -1278,15 +1285,15 @@ export default function App() {
 
       const first = timeline.queue[0];
       if (first?.kind === 'player') {
-        setCombatPhase('player_select');
-        soundEngine.playTurnChime(false);
+        // Fast builds still get their first turn, including passive and relic hooks.
+        startPlayerTurn(combatPlayer, foes, true);
       } else if (first) {
         setCombatPhase('enemy_telegraph');
         soundEngine.playTurnChime(true);
         scheduleCombatTimeout(() => startEnemyTurn(first.uid, combatPlayer, foes), 780);
       }
     },
-    [clearCombatTimers, recordMetaDiscovery, scheduleCombatTimeout, startEnemyTurn, syncVisuals]
+    [clearCombatTimers, recordMetaDiscovery, scheduleCombatTimeout, startEnemyTurn, startPlayerTurn, syncVisuals]
   );
 
   const applyDamageToEnemy = useCallback(
@@ -1300,7 +1307,7 @@ export default function App() {
       statusApps: { id: StatusEffectId; stacks: number; turns: number }[] = [],
       labelOverride?: string,
       damageType: DamageType = 'slash',
-      opts: { opening?: boolean; isPostureSkill?: boolean; lifestealPct?: number; isExecute?: boolean; isFirstAttack?: boolean; item?: boolean; hits?: number } = {}
+      opts: { parry?: boolean; opening?: boolean; isPostureSkill?: boolean; lifestealPct?: number; isExecute?: boolean; isFirstAttack?: boolean; item?: boolean; hits?: number } = {}
     ): { nextPlayer: PlayerState; nextEnemies: EnemyRuntime[] } => {
       const curFoes = enemiesRef.current;
       const target = curFoes.find((e) => e.uid === targetUid && e.alive);
@@ -1308,15 +1315,13 @@ export default function App() {
 
       let nextPlayer = { ...p };
       const weakInfo = computeWeaknessMultiplier(damageType, target);
-      const statusMult = getStatusDamageTakenMultiplier(target.statuses);
-      const staggerBonus = target.staggeredTurns > 0 ? 1.4 : 1.0;
       const asc = getAscensionDef(runAscensionRef.current);
 
       // Relic hook: on_hit
       const hitRelic = runRelicTriggerBus(nextPlayer, {
         type: 'on_hit',
         targetUid: target.uid,
-        targetStatuses: target.statuses,
+        targetStatuses: opts.parry ? [] : target.statuses,
         isPostureSkill: Boolean(opts.isPostureSkill),
       });
       nextPlayer = hitRelic.player;
@@ -1335,11 +1340,11 @@ export default function App() {
       const resEval = evaluateResonances({
         kind: 'attack',
         damageType,
-        targetStatuses: nextStatuses,
+        targetStatuses: opts.parry ? [] : nextStatuses,
         swordIntent: nextPlayer.swordIntent,
         resonanceBonusPct: resBonusPct,
       });
-      nextStatuses = resEval.nextStatuses;
+      if (!opts.parry) nextStatuses = resEval.nextStatuses;
 
       if (resEval.triggered.length > 0) {
         resEval.triggered.forEach((r) => recordMetaDiscovery({ resonance: r.id }));
@@ -1348,43 +1353,17 @@ export default function App() {
         }
       }
 
-      // Equipment & Meridian situational damage modifiers
-      const ignore = Math.max(getWeaponClassDef(nextPlayer).defenseIgnorePct,
-        nextPlayer.equippedGear?.weapon === 'dragon_spine_qiang' ? .4 : 0);
-      const effectiveDef = target.def * (1 - ignore);
-      const cleaverMult =
-        nextPlayer.equippedGear?.weapon === 'crimson_cleaver_dao' && target.staggeredTurns > 0
-          ? 1.2
-          : 1.0;
-      const firstStrikeMult =
-        opts.isFirstAttack && nextPlayer.equippedGear?.weapon === 'gale_piercer_qiang' ? 1.2 : 1.0;
-      const execMult = opts.isExecute
-        ? 1.0 +
-          (hasMeridian(nextPlayer, 'arm_severing_edge') ? 0.3 : 0) +
-          (nextPlayer.equippedGear?.weapon === 'mountain_breaker_dao' ? 0.25 : 0)
-        : 1.0;
-
-      const guardBonus = nextPlayer.guardCounterBonus ?? 0;
-      if (guardBonus > 0 && !opts.item) {
+      const flatBonus = hitRelic.bonusFlatDamage + resEval.totalBonusDamage;
+      let finalDamage = 0;
+      if (opts.item) {
+        finalDamage = rawDamage + flatBonus;
+      } else if (!opts.parry) {
+        const guard = nextPlayer.guardCounterBonus ?? 0;
         nextPlayer.guardCounterBonus = 0;
+        finalDamage = strikeDamage(
+          nextPlayer, target, rawDamage, weakInfo.mult, opts.hits, opts.isFirstAttack, flatBonus + guard,
+        );
       }
-
-      const flatBonus = hitRelic.bonusFlatDamage + guardBonus;
-      const baseDmg = opts.item ? rawDamage + resEval.totalBonusDamage + hitRelic.bonusFlatDamage : Math.max(
-        6,
-        Math.round(
-          (rawDamage - effectiveDef * 0.45 * (opts.hits ?? 1)) *
-            statusMult *
-            staggerBonus *
-            weakInfo.mult *
-            cleaverMult *
-            firstStrikeMult *
-            execMult
-        ) +
-          resEval.totalBonusDamage +
-          flatBonus
-      );
-      let finalDamage = baseDmg;
       const tentativeHp = afterWound(target, finalDamage);
       const tentativeAlive = tentativeHp > 0;
 
@@ -1399,7 +1378,7 @@ export default function App() {
           (opts.item ? 1 : getPlayerPostureMultiplier(nextPlayer)) *
           postureTakenMult
       );
-      let nextPosture = target.posture + effPostureGain;
+      let nextPosture = Math.min(target.maxPosture, target.posture + effPostureGain);
       let nextStagger = target.staggeredTurns;
       let triggeredBreak = false;
 
@@ -1425,14 +1404,13 @@ export default function App() {
         }
       }
 
-      const newHp = afterWound(target, finalDamage);
-      if ((target.archetypeId === 'tutor_wen' && target.phase === 1) || (target.archetypeId === 'cheonma' && target.phase < 3)) finalDamage = target.hp - newHp;
+      const wound = settleWound(nextPlayer, target, finalDamage, opts.lifestealPct, opts.isExecute);
+      const newHp = wound.hp;
+      finalDamage = wound.dealt;
       const stillAlive = newHp > 0;
-
-      if (opts.lifestealPct && opts.lifestealPct > 0) {
-        const drain = Math.max(2, Math.round(finalDamage * opts.lifestealPct));
-        nextPlayer.hp = Math.min(nextPlayer.maxHp, nextPlayer.hp + drain);
-        spawnPopup('player', `+${drain} HP`, 'heal', 'Blood Drain');
+      if (wound.healed > 0) {
+        nextPlayer.hp += wound.healed;
+        spawnPopup('player', `+${wound.healed} HP`, 'heal', 'Blood Drain');
       }
 
       let nextPhase: EnemyRuntime['phase'] = target.phase;
@@ -1467,7 +1445,7 @@ export default function App() {
       };
       setRunStats(statsRef.current);
 
-      appendLog(
+      if (!opts.parry) appendLog(
         opts.isExecute ? 'execute' : 'player',
         `${labelOverride ?? (isCrit ? 'Critical hit' : 'Strike')} hits ${target.name} for ${finalDamage}${effPostureGain > 0 ? ` (+${effPostureGain} posture)` : ''}${!stillAlive ? ' — defeated!' : ''}`
       );
@@ -1497,9 +1475,9 @@ export default function App() {
       if (triggeredBreak) {
         engineRef.current?.triggerEnemyAction(target.uid, 'break', { accentHex, isCrit: true });
         soundEngine.playBreakShatter();
-        spawnPopup(target.uid, `${finalDamage}`, 'stagger', 'POSTURE BROKEN!');
+        spawnPopup(target.uid, finalDamage ? String(finalDamage) : 'PARRY', 'stagger', 'POSTURE BROKEN!');
         appendLog('system', `${target.name}'s posture shatters — STAGGERED!`);
-      } else {
+      } else if (!opts.parry) {
         engineRef.current?.triggerEnemyAction(target.uid, 'hit', { accentHex, isCrit });
         if (!opts.item) soundEngine.playWeaponAttack(getWeaponClassDef(nextPlayer).id, isCrit);
         spawnPopup(
@@ -1547,7 +1525,7 @@ export default function App() {
       const perfRatio = sess.totalHits ? sess.perfectHits / sess.totalHits : 0;
       const goodRatio = sess.totalHits ? sess.goodHits / sess.totalHits : 0;
       const isPerfect = perfRatio >= 1;
-      const isCrit = isPerfect || Math.random() * 100 < curP.critChance;
+      const isCrit = Math.random() * 100 < curP.critChance;
       const isFirstAttack = !firstAttackUsedInBattleRef.current;
       firstAttackUsedInBattleRef.current = true;
 
@@ -1604,24 +1582,13 @@ export default function App() {
       });
       nextPlayer = dmgRelic.player;
 
-      const keenWristDmg = isPerfect && hasMeridian(nextPlayer, 'arm_keen_wrist') ? 1.18 : 1.0;
       const keenWristPosture = isPerfect && hasMeridian(nextPlayer, 'arm_keen_wrist') ? 8 : 0;
-      const momentumMult = momentumSurge ? 1.35 : 1.0;
       const momentumPosture = momentumSurge ? 20 : 0;
-
-      const qteMult = 1 + perfRatio * 0.45 + goodRatio * 0.18;
-      const critMult = isCrit ? 1.32 : 1.0;
-      const rawDmg =
-        nextPlayer.atk *
-        sk.powerMultiplier * sk.hits * (1 + path.power / 100) *
-        (sk.damageType === 'slash' || sk.id === 'basic_slash' ? weapon.slashDamageMult : 1) *
-        upgradeMult *
-        qteMult *
-        critMult *
-        keenWristDmg *
-        momentumMult *
-        atkRelic.damageMultiplier *
-        dmgRelic.damageMultiplier;
+      const rawDmg = artPower(curP, sk, path.power, atkRelic.damageMultiplier * dmgRelic.damageMultiplier, {
+        perfect: perfRatio,
+        good: goodRatio,
+        critical: isCrit,
+      });
       const postureDmg =
         Math.round(sk.postureDamage * upgradeMult * (1 + perfRatio * 0.3)) +
         path.posture + keenWristPosture +
@@ -1795,7 +1762,6 @@ export default function App() {
     soundEngine.playCounterattack();
     setCombatPhase('resolving');
     setCombatBanner('EXECUTION!');
-
     const speedMult = getAnimSpeedScale(animSpeedRef.current);
     engineRef.current?.setCameraMode('combat_counter', target.uid);
     engineRef.current?.triggerPlayerAction('counter', {
@@ -1804,12 +1770,12 @@ export default function App() {
       isCrit: true,
     });
 
-    const rawExec = Math.round(curP.atk * 3.1 + target.maxHp * 0.25);
+
     scheduleCombatTimeout(() => {
       const { nextPlayer: pAfter, nextEnemies } = applyDamageToEnemy(
         playerRef.current,
         target.uid,
-        rawExec,
+        target.hp,
         0,
         true,
         '#c94954',
@@ -2067,6 +2033,7 @@ export default function App() {
             })
           : null;
         if (parryRes && parryRes.triggered.length > 0) {
+          nextP.swordIntent -= parryRes.intentSpent;
           parryRes.triggered.forEach((r) => recordMetaDiscovery({ resonance: r.id }));
           nextP.ap = Math.min(nextP.maxAp, nextP.ap + parryRes.apRestore);
           nextP.qi = Math.min(
@@ -2078,7 +2045,7 @@ export default function App() {
             resonancesTriggered: statsRef.current.resonancesTriggered + parryRes.triggered.length,
           };
           setRunStats(statsRef.current);
-          spawnPopup('player', parryRes.triggered[0].name, 'resonance', `+${parryRes.totalBonusDamage} Dmg`);
+          spawnPopup('player', parryRes.triggered[0].name, 'resonance', `−${parryRes.intentSpent} Intent`);
           const resHit = applyDamageToEnemy(
             nextP,
             sess.attackerUid,
@@ -2101,36 +2068,19 @@ export default function App() {
           'player',
           isPerfect ? `PERFECT PARRY ×${nextChain}` : `PARRY ×${nextChain}`,
           'parry',
-          parryRelic.banners[0] ?? '+1 AP · +1 Intent'
+          parryRelic.banners[0] ?? `+1 AP · ${nextP.swordIntent} Intent`
         );
         setReactionState((prev) =>
           prev.active ? { ...prev, feedback: isPerfect ? 'PERFECT PARRY!' : 'PARRIED!', feedbackTone: 'parry' } : prev
         );
 
-        // Posture damage to attacker from parry (only if still alive after Heavenly Counter)
-        const attacker = enemiesRef.current.find((e) => e.uid === sess.attackerUid && e.alive);
-        if (attacker) {
-          const postureGain = Math.round((isPerfect ? 18 : 12) * getPlayerPostureMultiplier(nextP));
-          let nextPosture = attacker.posture + postureGain;
-          let nextStagger = attacker.staggeredTurns;
-          let nextStatuses = attacker.statuses;
-          if (nextPosture >= attacker.maxPosture && nextStagger === 0) {
-            nextPosture = attacker.maxPosture;
-            nextStagger = 1;
-            nextStatuses = applyStatusToList(nextStatuses, 'stun', 1, 1, nextP.name);
-            engineRef.current?.triggerEnemyAction(attacker.uid, 'break', { isCrit: true });
-            soundEngine.playBreakShatter();
-            spawnPopup(attacker.uid, 'POSTURE BROKEN!', 'stagger');
-            appendLog('system', `${attacker.name} is staggered by the parry!`);
-          }
-          const updatedFoes = enemiesRef.current.map((e) =>
-            e.uid === attacker.uid
-              ? { ...e, posture: nextPosture, staggeredTurns: nextStagger, statuses: nextStatuses }
-              : e
-          );
-          enemiesRef.current = updatedFoes;
-          setEnemies(updatedFoes);
-        }
+        // Share posture, break rewards, and kill accounting with strikes.
+        // A parry itself must not spend Guard or detonate status pairs.
+        const posture = applyDamageToEnemy(
+          nextP, sess.attackerUid, 0, isPerfect ? 18 : 12, false, '#e5ca87',
+          [], undefined, 'slash', { parry: true },
+        );
+        nextP = posture.nextPlayer;
 
         // Thunder Seal Lightning Bolt! (preserve returned state)
         if (parryRelic.lightningStrike) {
@@ -2384,9 +2334,9 @@ export default function App() {
                 const jianCounterMult =
                   curP.equippedGear?.weapon === 'heaven_splitting_jian' ? 1.1 : 1.0;
                 const counterDmg =
-                  curP.atk * 1.8 * counterRelic.damageMultiplier * fwCounterMult * jianCounterMult +
+                  curP.atk * 1.2 * counterRelic.damageMultiplier * fwCounterMult * jianCounterMult +
                   counterRelic.bonusFlatDamage;
-                const counterPosture = 26 + counterRelic.bonusCounterPosture;
+                const counterPosture = 18 + counterRelic.bonusCounterPosture;
 
                 playerRef.current = curP;
                 setPlayer(curP);

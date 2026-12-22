@@ -1,5 +1,5 @@
 import { endings } from './lastHeaven';
-import { afterWound, echoPattern, hasForm } from './drowned';
+import { afterWound, echoPattern, hasForm, protectedForm } from './drowned';
 import { riverEnemies } from './riverSects';
 import { pathBonus, clearPathCharges } from './paths';
 import {
@@ -624,13 +624,21 @@ export function getPlayerResonanceBonusPct(player: PlayerState): number {
 export function getExecutionThreshold(player: PlayerState, enemy: EnemyRuntime): number {
   let threshold = enemy.tier === 'boss' ? 0.3 : 0.45;
   if (hasMeridian(player, 'arm_severing_edge')) threshold += 0.15;
+  if (player.equippedGear?.weapon === 'mountain_breaker_dao') threshold += 0.05;
   return Math.min(0.7, threshold);
 }
 
 export function canExecuteEnemy(player: PlayerState, enemy: EnemyRuntime | null | undefined): boolean {
   if (!enemy || !enemy.alive || enemy.staggeredTurns <= 0) return false;
-  if (enemy.archetypeId==='cheonma' && enemy.phase<3) return false;
+  if (protectedForm(enemy)) return false;
   return enemy.hp / enemy.maxHp <= getExecutionThreshold(player, enemy);
+}
+
+export function settleWound(player: PlayerState, enemy: EnemyRuntime, damage: number, drain = 0, execute = false) {
+  const hp = execute && canExecuteEnemy(player, enemy) ? 0 : afterWound(enemy, damage);
+  const dealt = enemy.hp - hp;
+  const healed = Math.min(player.maxHp - player.hp, Math.round(dealt * drain));
+  return { hp, dealt, healed };
 }
 
 export function stanceShield(player: PlayerState, skill: MartialArtDef): number {
@@ -645,6 +653,44 @@ export function stanceShield(player: PlayerState, skill: MartialArtDef): number 
   return Math.round((skill.grantShield ?? 0) * upgrade);
 }
 
+// Keep build bonuses additive so stacking paths, Momentum, relics and perfect
+// timing never multiplies every other investment. Matchups remain separate.
+export function artPower(
+  player: PlayerState,
+  art: MartialArtDef,
+  pathPower: number,
+  relicMultiplier: number,
+  timing: { perfect: number; good: number; critical: boolean },
+) {
+  const blade = art.damageType === 'slash' || art.id === 'basic_slash';
+  const weapon = blade ? getWeaponClassDef(player).slashDamageMult : 1;
+  const multiplier =
+    relicMultiplier +
+    pathPower / 100 +
+    (player.upgradedMartialArts.includes(art.id) ? 0.25 : 0) +
+    (player.momentum >= 100 ? 0.35 : 0) +
+    timing.perfect * 0.45 + timing.good * 0.18 +
+    (timing.critical ? 0.32 : 0) +
+    (timing.perfect === 1 && hasMeridian(player, 'arm_keen_wrist') ? 0.18 : 0);
+  return player.atk * art.powerMultiplier * art.hits * weapon * multiplier;
+}
+
+// Damage before the HP floor, shared by the hand preview and real strikes.
+// Flat damage is added once per art, after armor and matchup modifiers.
+export function strikeDamage(
+  player: PlayerState, enemy: EnemyRuntime, power: number, affinity: number,
+  hits = 1, firstAttack = false, flatBonus = 0,
+) {
+  const weapon = player.equippedGear?.weapon;
+  const ignore = Math.max(getWeaponClassDef(player).defenseIgnorePct, weapon === 'dragon_spine_qiang' ? 0.4 : 0);
+  const armor = enemy.def * (1 - ignore) * 0.45 * hits;
+  const staggered = enemy.staggeredTurns > 0;
+  const status = getStatusDamageTakenMultiplier(enemy.statuses, staggered);
+  const cleaver = weapon === 'crimson_cleaver_dao' && staggered ? 1.2 : 1;
+  const piercer = weapon === 'gale_piercer_qiang' && firstAttack ? 1.2 : 1;
+  return Math.max(6, Math.round((power - armor) * status * affinity * cleaver * piercer) + flatBonus);
+}
+
 export function computeDamagePreview(
   player: PlayerState,
   skill: MartialArtDef,
@@ -654,7 +700,7 @@ export function computeDamagePreview(
   if (!enemy || !enemy.alive) return null;
   if (options?.isExecute) {
     const canExec = canExecuteEnemy(player, enemy);
-    const dmg = Math.round(enemy.hp);
+    const dmg = canExec ? enemy.hp : 0;
     return {
       label: 'EXECUTE',
       minDamage: dmg,
@@ -679,57 +725,22 @@ export function computeDamagePreview(
   const weak = computeWeaknessMultiplier(skill.damageType, enemy);
   const upgraded = player.upgradedMartialArts.includes(skill.id);
   const upgradeMult = upgraded ? 1.25 : 1.0;
-  const statusMult = getStatusDamageTakenMultiplier(enemy.statuses);
-  const staggerMult = enemy.staggeredTurns > 0 ? 1.4 : 1.0;
-  const daoStaggerBonus =
-    enemy.staggeredTurns > 0 && player.equippedGear?.weapon === 'crimson_cleaver_dao' ? 1.2 : 1.0;
-  const firstAtkBonus =
-    options?.isFirstAttack && player.equippedGear?.weapon === 'gale_piercer_qiang' ? 1.2 : 1.0;
-  const momentumBonus = (player.momentum ?? 0) >= 100 ? 1.35 : 1.0;
-  const empowerBonus = player.empoweredNextAttack ? 1.45 : 1.0;
-  const curseSealBonus = player.relics.includes('shattered_vow_seal') ? 1.28 : 1.0;
-  const demonicBonus =
-    player.relics.includes('demonic_scripture') && player.hp <= player.maxHp * 0.45 ? 1.4 : 1.0;
-  const emberBonus =
-    player.relics.includes('ember_talisman') &&
-    (skill.damageType === 'fire' || skill.damageType === 'thunder')
-      ? 1.18
-      : 1.0;
-
-  const wDef = getWeaponClassDef(player);
-  const wClassDamageBonus =
-    skill.damageType === 'slash' || skill.id === 'basic_slash' ? wDef.slashDamageMult : 1.0;
-  const ignoreDefPct = Math.max(
-    wDef.defenseIgnorePct,
-    player.equippedGear?.weapon === 'dragon_spine_qiang' ? 0.4 : 0
-  );
-  const effDef = enemy.def * (1 - ignoreDefPct);
-  const basePerHit = player.atk * skill.powerMultiplier * upgradeMult;
-  const totalMult =
-    weak.mult *
-    statusMult *
-    staggerMult *
-    daoStaggerBonus *
-    firstAtkBonus;
-  const power = basePerHit * (1 + path.power / 100) * wClassDamageBonus *
-    momentumBonus *
-    empowerBonus *
-    curseSealBonus *
-    demonicBonus *
-    emberBonus;
-
-  const estimate = (timing: number) => Math.max(6,
-    Math.round((power * timing - effDef * 0.45) * skill.hits * totalMult) + (player.guardCounterBonus ?? 0)
-  );
-  const protectedForm = (enemy.archetypeId === 'tutor_wen' && enemy.phase === 1) || (enemy.archetypeId==='cheonma' && enemy.phase<3);
-  const minDamage = estimate(1);
-  const maxDamage = estimate(skill.qteCount === 0 ? 1.32 : 1.45 * 1.32 * (hasMeridian(player, 'arm_keen_wrist') ? 1.18 : 1));
+  const { damageMultiplier } = runRelicTriggerBus(player, {
+    type: 'on_compute_damage', isCounter: false, damageType: skill.damageType,
+  });
+  const estimate = (perfect: number, critical: boolean) => {
+    const power = artPower(player, skill, path.power, damageMultiplier, { perfect, good: 0, critical });
+    return strikeDamage(player, enemy, power, weak.mult, skill.hits, options?.isFirstAttack, player.guardCounterBonus);
+  };
+  const protectedPhase = protectedForm(enemy);
+  const minDamage = estimate(0, false);
+  const maxDamage = estimate(skill.qteCount ? 1 : 0, player.critChance > 0);
   const postureDamage = Math.round(
     (Math.round(skill.postureDamage * upgradeMult) + path.posture + (player.momentum >= 100 ? 20 : 0)) *
       getPlayerPostureMultiplier(player) * getStatusPostureTakenMultiplier(enemy.statuses)
   );
   const notes: string[] = [];
-  if (protectedForm) notes.push(enemy.archetypeId==='cheonma'?'Cheonma must shed this form':'Wen must shed his first form');
+  if (protectedPhase) notes.push('Next phase protected');
   if (path.labels) notes.push(path.labels);
   if (weak.tag === 'weak') notes.push('Weakness +35%');
   if (weak.tag === 'resist') notes.push('Resisted -28%');
@@ -739,8 +750,8 @@ export function computeDamagePreview(
 
   return {
     label: skill.name,
-    minDamage: protectedForm ? enemy.hp - afterWound(enemy, minDamage) : minDamage,
-    maxDamage: protectedForm ? enemy.hp - afterWound(enemy, maxDamage) : maxDamage,
+    minDamage: enemy.hp - afterWound(enemy, minDamage),
+    maxDamage: enemy.hp - afterWound(enemy, maxDamage),
     postureDamage,
     tag: weak.tag,
     canExecute: canExecuteEnemy(player, enemy),
@@ -998,6 +1009,7 @@ export interface ResonanceTriggerResult {
   healHp: number;
   apRestore: number;
   qiRestore: number;
+  intentSpent: number;
   nextStatuses: ActiveStatusEffect[];
 }
 
@@ -1011,6 +1023,7 @@ export function evaluateResonances(
   }
 ): ResonanceTriggerResult {
   const triggered: ResonanceDef[] = [];
+  let intentSpent = 0;
   let totalBonusDamage = 0;
   let totalPostureDamage = 0;
   let healHp = 0;
@@ -1023,8 +1036,9 @@ export function evaluateResonances(
     if (context.kind === 'parry') {
       if (
         def.triggerKind === 'parry_intent' &&
-        context.swordIntent >= (def.minSwordIntent ?? 2)
+        context.swordIntent - intentSpent >= (def.minSwordIntent ?? 2)
       ) {
+        intentSpent += def.minSwordIntent ?? 2;
         triggered.push(def);
         totalBonusDamage += Math.round(def.bonusDamage * bonusMult);
         totalPostureDamage += Math.round(def.postureDamage * bonusMult);
@@ -1061,6 +1075,7 @@ export function evaluateResonances(
 
   return {
     triggered,
+    intentSpent,
     totalBonusDamage,
     totalPostureDamage,
     healHp,
@@ -1343,10 +1358,10 @@ export function applyStatusToList(
   return [...list, { id, stacks: Math.min(5, stacks), turnsRemaining: turns, sourceName }];
 }
 
-export function getStatusDamageTakenMultiplier(statuses: ActiveStatusEffect[]): number {
+export function getStatusDamageTakenMultiplier(statuses: ActiveStatusEffect[], staggered = false): number {
   let mult = 1.0;
   if (statuses.some((s) => s.id === 'bleed')) mult += 0.15;
-  if (statuses.some((s) => s.id === 'stun')) mult += 0.4;
+  if (staggered || statuses.some((s) => s.id === 'stun')) mult += 0.4;
   return mult;
 }
 
@@ -1485,6 +1500,8 @@ export function pickNextEnemyPattern(
     const alternatives = candidates.filter((p) => p.id !== enemy.nextPatternId && !p.isUltimate);
     if (alternatives.length) return pickRandom(alternatives, rng);
   }
+  const fresh = candidates.filter(p => p.id !== enemy.nextPatternId);
+  if (fresh.length) return pickRandom(fresh, rng);
   const safePool = candidates.length > 0 ? candidates : pool;
   return pickRandom(safePool, rng);
 }
@@ -1501,7 +1518,9 @@ export function buildEnemyRuntime(
   const scale = tpl.tier === 'boss' ? 1.0 : 1 + Math.max(0, layer - 1) * 0.06;
   const maxHp = Math.round(tpl.maxHp * scale * asc.enemyHpMult);
   const atk = Math.round(tpl.atk * (1 + Math.max(0, layer - 1) * 0.04) * asc.enemyAtkMult);
-  const maxPosture = Math.round(tpl.maxPosture * asc.enemyPostureMult);
+  // At the summit, a single counter should not break an entire elite guard.
+  const postureScale = tpl.tier === 'boss' ? 1 : 1 + Math.min(0.24, Math.max(0, layer - 1) * 0.018);
+  const maxPosture = Math.round(tpl.maxPosture * postureScale * asc.enemyPostureMult);
 
   const runtime: EnemyRuntime = {
     uid,

@@ -49,7 +49,8 @@ export function openingBonus(art: MartialArtDef, enemy?: Pick<EnemyRuntime, 'ope
       : '';
   return { spend, create, posture, power, shield, label, next: create || (!spend && !!enemy?.opening) };
 }
-export const linkRule = 'Switch arts to gain 12 Momentum. A basic attack breaks the link.';
+export const linkRule =
+  'Switch arts to gain 12 Momentum. Repeating the same attack art costs 20% base power. A basic resets both.';
 export const threefoldRule =
   'Use three different arts. The second refunds 1 AP. The third gains +25% power and +15 posture, or +18 shield for Flowing Water. Basics preserve the sequence. Repeating an art restarts it.';
 export const pathRank = (p: PlayerState, id: PathId) => p.paths.filter((x) => x === id).length;
@@ -63,6 +64,7 @@ export function pathBonus(
   const attack = !basic && !art.isDefensive;
   const link = !basic && !!p.lastArt && p.lastArt !== art.id;
   // A basic recharges resources without advancing Threefold or earning another refund.
+  const repeated = attack && p.lastArt === art.id;
   const restart = !basic && p.artChain.includes(art.id);
   const refund = !basic && !restart && p.artChain.length === 1 ? 1 : 0;
   const finish = !basic && !restart && p.artChain.length === 2;
@@ -71,13 +73,14 @@ export function pathBonus(
   const lake = attack && p.mirrorReady ? pathRank(p, 'bt_still_mirror') : 0;
   const ash = attack && enemy?.statuses.length ? pathRank(p, 'bt_crimson_temper') : 0;
   const opening = openingBonus(art, enemy);
-  const power = opening.power + 18 * jade + 20 * ash + (finish && attack ? 25 : 0);
+  const power = opening.power - (repeated ? 20 : 0) + 18 * jade + 20 * ash + (finish && attack ? 25 : 0);
   const posture = opening.posture + 6 * storm * (art.hits - 1) + 10 * lake + (finish && attack ? 15 : 0);
   const shield = opening.shield + 8 * lake + (finish && art.isDefensive ? 18 : 0),
     heal = 4 * ash;
   const momentum = (link ? 12 : 0) + (perfect ? 10 * storm : 0);
   const labels = [
     opening.label,
+    repeated && 'Repeat −20% base power · Switch arts or use a basic',
     refund && 'Threefold · Refund 1 AP',
     finish && (attack ? 'Threefold · +25% power / +15 posture' : 'Threefold · +18 shield'),
     restart && p.equippedMartialArts.length >= 3 && 'Threefold restarts',
@@ -90,7 +93,20 @@ export function pathBonus(
   ]
     .filter(Boolean)
     .join(' · ');
-  return { opening, power, posture, shield, heal, momentum, labels, link, refund, finish, restart };
+  return {
+    opening,
+    repeated,
+    power,
+    posture,
+    shield,
+    heal,
+    momentum,
+    labels,
+    link,
+    refund,
+    finish,
+    restart,
+  };
 }
 
 // Stances can carry both charges. Repeated primers refresh, never multiply them.

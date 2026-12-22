@@ -329,13 +329,18 @@ export function hasForm(id: string): id is keyof typeof forms {
 
 // Regular foes can be finished before they shed. Wen retains one third of
 // his life on a huge hit, so a burst build still earns a shorter second act.
+export function protectedForm(foe: EnemyRuntime) {
+  return foe.tier === 'boss' && (foe.phase === 1 || (foe.archetypeId === 'cheonma' && foe.phase === 2));
+}
+
 export function afterWound(foe: EnemyRuntime, damage: number) {
   if (foe.archetypeId==='cheonma') {
     // Let burst damage carry past each threshold, never past a whole form.
     const reserve = Math.ceil(foe.maxHp * (foe.phase===1 ? .50 : foe.phase===2 ? .2 : 0));
     return Math.max(Math.min(reserve,foe.hp),foe.hp-damage);
   }
-  const floor = foe.archetypeId === 'tutor_wen' && foe.phase === 1 ? Math.ceil(foe.maxHp / 3) : 0;
+  // Keep the next moveset playable without discarding all overflow damage.
+  const floor = protectedForm(foe) ? Math.ceil(foe.maxHp / (foe.archetypeId === 'tutor_wen' ? 3 : 4)) : 0;
   return Math.max(Math.min(floor, foe.hp), foe.hp - damage);
 }
 

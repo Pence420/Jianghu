@@ -805,3 +805,5 @@ for (const [id, {weapon}] of Object.entries(cast)) {
     console.log('Verified ending collection across reload, duplicate victories and history rollover.');
   } finally { delete globalThis.window; }
 }
+
+await import('./balance.mjs');
